@@ -211,6 +211,7 @@ Checked on 2026-11-04 at 13:42 UTC with `npm view <pkg> time dist-tags`; the gat
 | `pino-pretty` | 13.2.0 | 2026-10-04 | None. A devDependency of the API, used only with `LOG_PRETTY` | — |
 | `prettier` | 3.9.10 | 2026-10-10 | None. 4.0 is an alpha | — |
 | `prisma` | **7.10.1** | 2026-10-15 | **Yes.** Decided by F04 on 2026-11-05: npm's `latest` tag points at the prerelease 8.0.0-rc.30 (2026-11-03), and "latest" in this policy is never a prerelease (decision 1), so the pin is 7.10.1, the newest stable release (tag `prev`). `prisma`, `@prisma/client` and `@prisma/adapter-pg` move together (Renovate's `prisma` group). Prisma 7.10.1 lists Node 20.19+, 22.12+ and 24.0+ as supported; every F04 command (`generate`, `migrate deploy`, `migrate diff`, `migrate dev`) worked on Node 26.13.0. The CLI was published without provenance (decision 3). `partialIndexes` is still a preview feature | A stable 8.0.0 has passed the gate |
+| `effect` (override) | **3.22.5** | 2026-11-19 | **Yes**, a pnpm `overrides` entry (2026-11-29): the weekly audit of 2026-11-23 failed on GHSA-7589-6fvf-x4pw (high, ReDoS in `Schema.TemplateLiteral`, effect up to 3.22.0), which `@prisma/config` 7.10.1 brings in with its exact pin 3.20.0; orval's `@orval/effect` (peer `>=3`) shares that copy. 3.22.5 is the newest 3.x and has provenance like 3.20.0; `latest` is 4.1.7, a major version Prisma 7 does not accept. The Prisma CLI's `generate` and `migrate`, the integration suite and the generated client were checked with it | The pinned `prisma` brings effect 3.22.1 or later itself |
 | `reflect-metadata` | 0.2.2 | 2024-03-29 | None | — |
 | `rxjs` | 7.8.2 | 2025-02-22 | None. A later major exists only as a prerelease (`next` is 9.0.0-beta.1) | — |
 | `supertest` | 7.3.1 | 2026-10-02 | None | — |
@@ -237,7 +238,7 @@ Recorded for later items (not in the catalog yet):
 
 ## Accepted risks
 
-`pnpm audit` on 2026-11-04 reports one advisory, and it is accepted. It is moderate, so it lies below the `--audit-level=high` gate of CI's `pnpm audit --prod` (every push and weekly, F02) and needs no `auditConfig.ignoreGhsas` entry: on 2026-11-05 `pnpm audit --prod --audit-level=high` exits 0 and lists it as the one moderate advisory. A new high or critical advisory fails CI.
+`pnpm audit` on 2026-11-04 reports one advisory, and it is accepted. It is moderate, so it lies below the `--audit-level=high` gate of CI's `pnpm audit --prod` (every push and weekly, F02) and needs no `auditConfig.ignoreGhsas` entry: on 2026-11-05 `pnpm audit --prod --audit-level=high` exits 0 and lists it as the one moderate advisory. A new high or critical advisory fails CI. The first one, GHSA-7589-6fvf-x4pw in `effect` under Prisma's config loader (weekly run of 2026-11-23), is fixed with the `effect` override of the version table, not accepted (2026-11-29).
 
 | Advisory | Package | Where | Why accepted | Revisit when |
 |---|---|---|---|---|
