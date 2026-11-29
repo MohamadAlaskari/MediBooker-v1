@@ -345,7 +345,7 @@ function Days({
       <div
         role="radiogroup"
         aria-label={t('days')}
-        className="grid grid-cols-[repeat(7,minmax(var(--spacing-touch-target),1fr))] gap-1 overflow-x-auto pb-1"
+        className="relative grid grid-cols-[repeat(7,minmax(var(--spacing-touch-target),1fr))] gap-1 overflow-x-auto pb-1"
         {...ROVING_GROUP}
       >
         {shown.map(({ date, hasFreeTimes }) => {

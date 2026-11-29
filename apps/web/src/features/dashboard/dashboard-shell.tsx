@@ -82,7 +82,8 @@ export function DashboardShell({
             })}
           </ul>
         </nav>
-        <div className="flex flex-wrap items-center gap-3 desktop:mt-auto desktop:flex-col desktop:flex-nowrap desktop:items-stretch">
+        {/* min-w-0: a long e-mail address is cut short here instead of widening the page. */}
+        <div className="flex min-w-0 flex-wrap items-center gap-3 desktop:mt-auto desktop:flex-col desktop:flex-nowrap desktop:items-stretch">
           <p className="min-w-0 text-body-small text-text-secondary">
             <span className="block truncate text-label-default text-text-primary" dir="ltr">
               {me.data?.email ?? ''}

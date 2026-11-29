@@ -183,7 +183,7 @@ export function PatientsPage(): ReactNode {
             {data.items.length === 0 ? (
               <p className="p-5 text-body-default text-text-secondary">{t('empty')}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[56rem] border-collapse">
                   <thead className="bg-bg-subtle text-text-secondary">
                     <tr>

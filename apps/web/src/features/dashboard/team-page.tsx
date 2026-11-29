@@ -488,7 +488,7 @@ export function TeamPage(): ReactNode {
           }}
         >
           {/* Five views are wider than a phone: the row of tabs scrolls, not the page. */}
-          <div className="overflow-x-auto p-1">
+          <div className="relative overflow-x-auto p-1">
             <TabList aria-label={t('filters')}>
               {TEAM_FILTERS.map((id) => (
                 <Tab key={id} id={id}>
@@ -504,7 +504,7 @@ export function TeamPage(): ReactNode {
             <TabPanel key={id} id={id}>
               <section
                 aria-label={t('table')}
-                className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
+                className="relative overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
               >
                 <TeamTable
                   members={members.filter((member) => inView(id, member))}

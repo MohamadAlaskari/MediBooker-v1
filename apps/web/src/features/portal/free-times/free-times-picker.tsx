@@ -187,7 +187,7 @@ function WeekStrip({
       // is what keeps a scrolling box from cutting off the rings, and its scroll padding the same for
       // a day the focus brings into view.
       className={cn(
-        '-mx-3 grid scroll-px-1 grid-cols-[repeat(7,minmax(var(--spacing-touch-target),1fr))] overflow-x-auto px-1 pb-1 tablet:mx-0 tablet:gap-1',
+        'relative -mx-3 grid scroll-px-1 grid-cols-[repeat(7,minmax(var(--spacing-touch-target),1fr))] overflow-x-auto px-1 pb-1 tablet:mx-0 tablet:gap-1',
         FOCUS_RING,
       )}
       {...ROVING_GROUP}

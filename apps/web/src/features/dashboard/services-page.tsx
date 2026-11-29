@@ -586,7 +586,7 @@ export function ServicesPage(): ReactNode {
       )}
       <section
         aria-label={t('table')}
-        className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
+        className="relative overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
       >
         {data === undefined || format === undefined ? (
           list.isError ? (

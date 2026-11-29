@@ -43,12 +43,48 @@ export async function expectAccessible(page: Page, state = 'the end of the test'
   }
 }
 
+/**
+ * The page fits the window's width: only a box of its own scrolls sideways (06 §1). Something
+ * absolutely positioned inside a scrolling box that is no containing block, such as an sr-only text
+ * in a table, escapes it and widens the page, which axe does not see.
+ */
+async function expectNoSidewaysScrolling(page: Page, state: string): Promise<void> {
+  const { scrollWidth, clientWidth, outside } = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    // What reaches past the window, positioned elements first: the likely cause, for the message.
+    const found: { readonly placed: boolean; readonly name: string }[] = [];
+    for (const element of document.querySelectorAll('body *')) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || (box.left >= -1 && box.right <= width + 1)) continue;
+      const { position } = getComputedStyle(element);
+      const classes = (element.getAttribute('class') ?? '').slice(0, 60);
+      found.push({
+        placed: position === 'absolute' || position === 'fixed',
+        name: `${position} ${element.tagName.toLowerCase()}.${classes} [${String(Math.round(box.left))}..${String(Math.round(box.right))}]`,
+      });
+    }
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: width,
+      outside: found
+        .toSorted((a, b) => Number(b.placed) - Number(a.placed))
+        .slice(0, 4)
+        .map(({ name }) => name),
+    };
+  });
+  expect(
+    scrollWidth,
+    `${state}: the page scrolls sideways; past the window: ${outside.join('; ')}`,
+  ).toBeLessThanOrEqual(clientWidth);
+}
+
 /** The same at both widths of 06 §1, and back to the width the test had. */
 export async function expectAccessibleAtBothWidths(page: Page, state: string): Promise<void> {
   const before = page.viewportSize();
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: HEIGHT });
     await expectAccessible(page, `${state} at ${String(width)} px`);
+    await expectNoSidewaysScrolling(page, `${state} at ${String(width)} px`);
   }
   if (before !== null) await page.setViewportSize(before);
 }

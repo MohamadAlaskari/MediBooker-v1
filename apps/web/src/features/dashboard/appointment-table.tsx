@@ -147,7 +147,7 @@ export function AppointmentTable({
           <FormError error={change.error} />
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[52rem] border-collapse">
           <thead className="bg-bg-subtle text-text-secondary">
             <tr>

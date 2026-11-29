@@ -386,7 +386,7 @@ export function CalendarPage(): ReactNode {
         ) : grid.rows.length === 0 ? (
           <p className="text-body-default text-text-secondary">{t('empty')}</p>
         ) : (
-          <div className="flex flex-col gap-3 overflow-x-auto">
+          <div className="relative flex flex-col gap-3 overflow-x-auto">
             {data.truncated ? (
               <p role="note" className="text-body-small text-text-secondary">
                 {t('truncated')}
