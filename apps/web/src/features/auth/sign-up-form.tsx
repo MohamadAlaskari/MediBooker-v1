@@ -12,8 +12,9 @@ import { Controller, useForm } from 'react-hook-form';
 import * as zod from 'zod';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
+import { isInvitationPath } from '@/lib/safe-return-path';
 import { announceSignIn } from '@/lib/session-broadcast';
-import { useFragmentForLinks } from './fragment';
+import { useFragmentForLinks, useReturnPath } from './fragment';
 import {
   AuthForm,
   EmailField,
@@ -37,13 +38,17 @@ const MIN_PASSWORD_LENGTH = 10;
 
 /**
  * Screen 09. A sign-up runs without a break: the account is created and the person is signed in at
- * once (the user's decision, RT-89). When the sign-in fails, the address already had an account.
+ * once (the user's decision, RT-89). When the sign-in fails, the address already had an account. On
+ * the way to an invitation to the team it asks no patient details: the invitation's page comes next
+ * and confirms the address with the link (M03 part 2).
  */
 export function SignUpForm(): ReactNode {
   const t = useTranslations('auth');
   const locale = useLocale();
   const router = useRouter();
   const fragment = useFragmentForLinks();
+  const returnPath = useReturnPath();
+  const invited = isInvitationPath(returnPath);
   const error = useValidationError();
   const { control, handleSubmit, setError } = useForm<Values>({
     resolver: zodResolver(SCHEMA, { error }),
@@ -71,7 +76,9 @@ export function SignUpForm(): ReactNode {
               },
               onSuccess: () => {
                 announceSignIn();
-                router.replace(`/${locale}/sign-up/details${fragment}`);
+                // A new document: the invitation's page reads its fragment afresh.
+                if (isInvitationPath(returnPath)) window.location.replace(returnPath);
+                else router.replace(`/${locale}/sign-up/details${fragment}`);
               },
             },
           );
@@ -81,8 +88,11 @@ export function SignUpForm(): ReactNode {
   });
   return (
     <>
-      <SignUpSteps current="account" />
-      <PageHeading title={t('signUp.title')} body={t('signUp.body')} />
+      {invited ? null : <SignUpSteps current="account" />}
+      <PageHeading
+        title={t('signUp.title')}
+        body={invited ? t('signUp.invitedBody') : t('signUp.body')}
+      />
       <AuthForm onSubmit={submit}>
         <EmailField
           control={control}

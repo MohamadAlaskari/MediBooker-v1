@@ -22,6 +22,7 @@ import { dbInstantOf } from '../../common/time/convert.js';
 import type { AccountNotificationTemplate } from '../../generated/platform/enums.js';
 import type { MembershipStatus, StaffRole } from '../../generated/practice/enums.js';
 import { AccountNotifications } from '../notifications/account-notifications.js';
+import { requireStillManaging } from './management-lock.js';
 import type { ChangeTeamRoleDto, TeamDoctorDto, TeamDto, TeamMemberDto } from './team.dto.js';
 
 /** The audit actions of the team page (W15, D17): constants, each with its subject. */
@@ -43,6 +44,12 @@ const PLATFORM_AUDIT = {
   sessionsEnded: 'auth.sessions.revoke-by-practice',
   secondFactorReset: 'auth.second-factor.reset-by-practice',
 } as const;
+
+/**
+ * One notice of the team (E13, E14) per member, template and hour: switching a role back and forth
+ * must not flood a mailbox or the mail quota (the review of M03 part 1). E15 goes for every reset.
+ */
+const NOTICE_WINDOW_MS = 60 * 60 * 1000;
 
 interface Member {
   readonly id: string;
@@ -82,7 +89,7 @@ function providerProblem(): DomainException {
 
 /** A change of access the index follows: written in the practice's transaction (ADR 0005 §1.4). */
 interface AccessEvent {
-  readonly userId: string;
+  readonly member: Member;
   readonly version: bigint;
   readonly change: AccessChange;
 }
@@ -223,7 +230,7 @@ export class Team {
       throw error;
     }
     if (changed !== undefined && changed.userId !== actor.userId) {
-      await this.tell(changed.userId, 'TEAM_ROLE_CHANGED');
+      await this.tell(changed, 'TEAM_ROLE_CHANGED');
     }
     return this.memberOf(actor, membershipId);
   }
@@ -267,7 +274,7 @@ export class Team {
         }
         const change: AccessChange = { userId: member.userId, capacity: 'STAFF', active: false };
         return {
-          userId: member.userId,
+          member,
           version: await this.relay.recordAccessChange(change),
           change,
         };
@@ -275,7 +282,7 @@ export class Team {
     );
     if (event !== undefined) {
       await this.relay.applyNow(practice.id, event.version, event.change);
-      await this.endSessions(actor, event.userId);
+      await this.endSessions(actor, event.member);
     }
     return this.memberOf(actor, membershipId);
   }
@@ -317,7 +324,7 @@ export class Team {
         });
         const change: AccessChange = { userId: member.userId, capacity: 'STAFF', active: true };
         return {
-          userId: member.userId,
+          member,
           version: await this.relay.recordAccessChange(change),
           change,
         };
@@ -325,7 +332,7 @@ export class Team {
     );
     if (event !== undefined) {
       await this.relay.applyNow(practice.id, event.version, event.change);
-      await this.tell(event.userId, 'TEAM_ROLE_CHANGED');
+      await this.tell(event.member, 'TEAM_ROLE_CHANGED');
     }
     return this.memberOf(actor, membershipId);
   }
@@ -349,9 +356,31 @@ export class Team {
     if (member === null) throw new DomainException('NOT_FOUND');
     if (member.userId === actor.userId) throw new DomainException('NOT_ON_YOURSELF');
     if (member.status !== 'ACTIVE') throw new DomainException('CONFLICT');
+    const account = await this.platform.user.findUnique({
+      where: { id: member.userId },
+      select: { totpEnabledAt: true, totpSecretEncrypted: true },
+    });
+    if (account === null) throw new DomainException('NOT_FOUND');
+    // Nothing set up: nothing to take away, to log or to tell.
+    if (account.totpEnabledAt === null && account.totpSecretEncrypted === null) {
+      return this.memberOf(actor, membershipId);
+    }
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
+    // The practice's own row first, under the lock of the team and with the caller's management
+    // checked again (the review of M03 part 1): a reset never goes without the row that names its
+    // member; a reset the platform then refuses leaves a row of the attempt.
+    await this.practiceTx.withTransaction(async () => {
+      const locked = await this.lockedMember(membershipId);
+      if (locked.status !== 'ACTIVE') throw new DomainException('CONFLICT');
+      await this.audit.record({
+        userId: actor.userId,
+        action: TEAM_AUDIT.secondFactorReset,
+        subjectId: member.id,
+        ipHash,
+      });
+    });
     const now = dbInstantOf(this.clock.now());
-    const reset = await this.platformTx.withTransaction(async () => {
+    await this.platformTx.withTransaction(async () => {
       const db = this.platformTx.tx;
       await db.$queryRaw`SELECT 1 FROM users WHERE id = ${member.userId}::uuid FOR UPDATE`;
       const user = await db.user.findUnique({
@@ -359,8 +388,8 @@ export class Team {
         select: { totpEnabledAt: true, totpSecretEncrypted: true, emailVerifiedAt: true },
       });
       if (user === null) throw new DomainException('NOT_FOUND');
-      // Nothing set up: nothing to take away, and nothing to tell.
-      if (user.totpEnabledAt === null && user.totpSecretEncrypted === null) return false;
+      // Taken away meanwhile by another reset: nothing more to do.
+      if (user.totpEnabledAt === null && user.totpSecretEncrypted === null) return;
       await db.user.update({
         where: { id: member.userId },
         data: { totpSecretEncrypted: null, totpEnabledAt: null, totpLastStep: null },
@@ -382,18 +411,7 @@ export class Team {
           dedupeKey: `team-notice:${randomUUID()}`,
         });
       }
-      return true;
     });
-    if (reset) {
-      await this.practiceTx.withTransaction(() =>
-        this.audit.record({
-          userId: actor.userId,
-          action: TEAM_AUDIT.secondFactorReset,
-          subjectId: member.id,
-          ipHash,
-        }),
-      );
-    }
     return this.memberOf(actor, membershipId);
   }
 
@@ -403,11 +421,19 @@ export class Team {
    */
   private async lockedMember(membershipId: string): Promise<Member> {
     const db = this.practiceTx.tx;
+    // The caller's own row in the same ordered set: one who has just lost management is no longer
+    // among the managers, and a lock taken after the others could close a cycle with another
+    // manager's change (the security review of M03 part 2a).
+    const caller = requirePracticeContext(this.cls).staff;
+    const callerId = caller?.membershipId ?? membershipId;
     await db.$queryRaw`SELECT id FROM memberships
-      WHERE id = ${membershipId}::uuid OR (manages_practice AND status = 'ACTIVE')
+      WHERE id = ${membershipId}::uuid OR id = ${callerId}::uuid
+        OR (manages_practice AND status = 'ACTIVE')
       ORDER BY id FOR UPDATE`;
     const member = await db.membership.findUnique({ where: { id: membershipId }, select: MEMBER });
     if (member === null) throw new DomainException('NOT_FOUND');
+    // Another manager may have taken the caller's management away since the request began.
+    if (caller !== undefined) await requireStillManaging(this.practiceTx, caller.membershipId);
     return member;
   }
 
@@ -439,11 +465,11 @@ export class Team {
    * change in force, is logged, and is the answer: the page does not say the sessions ended, and a
    * session that lives on ends at the latest when the access comes back (reactivate).
    */
-  private async endSessions(actor: Actor, userId: string): Promise<void> {
+  private async endSessions(actor: Actor, member: Member): Promise<void> {
     try {
       await this.platformTx.withTransaction(async () => {
-        await this.revokeSessionsOf(actor, userId);
-        await this.enqueueIfConfirmed(userId, 'TEAM_ACCESS_ENDED');
+        await this.revokeSessionsOf(actor, member.userId);
+        await this.enqueueIfConfirmed(member, 'TEAM_ACCESS_ENDED');
       });
     } catch (error) {
       this.logger.error({ err: error }, 'team access ended, its sessions and e-mail did not');
@@ -471,29 +497,33 @@ export class Team {
   }
 
   /** E13, after the change has committed; a failure leaves the change in force, and is logged. */
-  private async tell(userId: string, template: AccountNotificationTemplate): Promise<void> {
+  private async tell(member: Member, template: AccountNotificationTemplate): Promise<void> {
     try {
-      await this.platformTx.withTransaction(() => this.enqueueIfConfirmed(userId, template));
+      await this.platformTx.withTransaction(() => this.enqueueIfConfirmed(member, template));
     } catch (error) {
       this.logger.error({ err: error }, 'team change made, its e-mail not queued');
     }
   }
 
-  /** Only to a confirmed address, as every account e-mail but the confirmation (A02). */
+  /**
+   * Only to a confirmed address, as every account e-mail but the confirmation (A02), and once per
+   * member, template and hour (NOTICE_WINDOW_MS).
+   */
   private async enqueueIfConfirmed(
-    userId: string,
+    member: Member,
     template: AccountNotificationTemplate,
   ): Promise<void> {
     const user = await this.platformTx.tx.user.findUnique({
-      where: { id: userId },
+      where: { id: member.userId },
       select: { emailVerifiedAt: true },
     });
     // No account any more, or an address nobody confirmed: no e-mail.
     if ((user?.emailVerifiedAt ?? null) === null) return;
-    await this.notifications.enqueue({
-      userId,
+    const window = Math.floor(this.clock.now().epochMilliseconds / NOTICE_WINDOW_MS);
+    await this.notifications.enqueueOnce({
+      userId: member.userId,
       template,
-      dedupeKey: `team-notice:${randomUUID()}`,
+      dedupeKey: `team-notice:${member.id}:${template}:${String(window)}`,
     });
   }
 }

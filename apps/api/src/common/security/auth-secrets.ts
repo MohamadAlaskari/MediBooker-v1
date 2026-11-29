@@ -57,4 +57,17 @@ export class AuthSecrets {
   accountTokenOf(accountTokenId: string): Promise<string> {
     return this.derive('account-token', accountTokenId);
   }
+
+  /**
+   * The link's token of an invitation to a practice's team (E09, M03 part 2), for one version of
+   * it: derived, so no table or queue holds it, and a resend's new version makes the older link
+   * worthless. The practice is part of it, so a token never names another practice's invitation.
+   */
+  staffInvitationTokenOf(
+    practiceId: string,
+    invitationId: string,
+    version: number,
+  ): Promise<string> {
+    return this.derive('staff-invitation', `${practiceId}:${invitationId}:${String(version)}`);
+  }
 }

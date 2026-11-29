@@ -460,6 +460,33 @@ describe('the team page of practice management on real databases (M03, D17)', ()
     });
   });
 
+  describe('two managers at the same moment', () => {
+    it('let one take the other’s management, never both: the other’s own is checked again (the review of M03 part 1)', async () => {
+      const first = await member('MANAGER');
+      const second = await member('MANAGER');
+      const firstId = await membershipIdOf(first);
+      const secondId = await membershipIdOf(second);
+      for (let round = 0; round < 5; round += 1) {
+        const [one, other] = await Promise.all([
+          changeRole(first, secondId, { role: 'STAFF', managesPractice: false }),
+          changeRole(second, firstId, { role: 'STAFF', managesPractice: false }),
+        ]);
+        expect([one.status, other.status].sort()).toEqual([200, 403]);
+        const managing = await inPractice<{ id: string }>(
+          'SELECT id FROM memberships WHERE id = ANY($1::uuid[]) AND manages_practice',
+          [[firstId, secondId]],
+        );
+        expect(managing).toHaveLength(1);
+        // Two managers again for the next round.
+        for (const who of [first, second]) {
+          await app
+            .get(StaffRoles)
+            .setRole(who.email, 'STAFF', 'local:test', { managesPractice: true });
+        }
+      }
+    });
+  });
+
   describe("the operator's command", () => {
     it('gives practice management to an existing member, and audits it', async () => {
       const reception = await member('STAFF');
@@ -468,6 +495,31 @@ describe('the team page of practice management on real databases (M03, D17)', ()
         .setRole(reception.email, 'STAFF', 'local:test', { managesPractice: true });
       expect(outcome).toMatchObject({ result: 'SET', role: 'STAFF', managesPractice: true });
       expect(await auditCount('staff.management.grant', await membershipIdOf(reception))).toBe(1);
+    });
+
+    it('keeps management as it is without MANAGE or NOMANAGE, and NONE ends every session', async () => {
+      const roles = app.get(StaffRoles);
+      const reception = await member('STAFF');
+      await roles.setRole(reception.email, 'STAFF', 'local:test', { managesPractice: true });
+      await expect(roles.setRole(reception.email, 'DOCTOR', 'local:test')).resolves.toMatchObject({
+        result: 'SET',
+        role: 'DOCTOR',
+        managesPractice: true,
+      });
+      await expect(
+        roles.setRole(reception.email, 'STAFF', 'local:test', { managesPractice: false }),
+      ).resolves.toMatchObject({ result: 'SET', managesPractice: false });
+      const open = (): Promise<number> =>
+        platform().session.count({ where: { userId: reception.userId, revokedAt: null } });
+      expect(await open()).toBeGreaterThan(0);
+      await expect(roles.setRole(reception.email, null, 'local:test')).resolves.toEqual({
+        result: 'REMOVED',
+      });
+      expect(await open()).toBe(0);
+      await as(
+        request(server()).get(`${API}/practices/${practice.practiceId}/me/membership`),
+        reception.token,
+      ).expect(401);
     });
   });
 });

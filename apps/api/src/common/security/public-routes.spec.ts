@@ -402,6 +402,19 @@ function idScopesWithoutRule(routes: readonly MappedRoute[]): string[] {
     .map(({ handler }) => handler);
 }
 
+/**
+ * An invitation's route admits any signed-in account and leaves the check to its handler (M03 part
+ * 2): only the acceptance of an invitation may do that (02 §5).
+ */
+function invitationRulesOutsideAcceptance(routes: readonly MappedRoute[]): string[] {
+  return routes
+    .filter(
+      ({ path, practiceAccess }) =>
+        practiceAccess === 'invitation' && !path.endsWith('-invitations/accept'),
+    )
+    .map(({ handler }) => handler);
+}
+
 @Controller('practices/:practiceId/things')
 class RuleBreakingController {
   @Public() // test-only: public outside the allowed paths, and under a practice without a scope
@@ -419,6 +432,18 @@ class RuleBreakingController {
   @PracticeScoped('id') // test-only: a practice by its id, and no rule of who may reach it
   @Get('anyone')
   anyone(): void {
+    // a route handler's body does not matter here
+  }
+
+  @PracticeScoped('id', { invitation: 'staff' }) // test-only: an invitation's rule on another route
+  @Post('invitations')
+  invite(): void {
+    // a route handler's body does not matter here
+  }
+
+  @PracticeScoped('id', { invitation: 'staff' }) // test-only: the one place the rule belongs
+  @Post('staff-invitations/accept')
+  accept(): void {
     // a route handler's body does not matter here
   }
 }
@@ -460,6 +485,7 @@ describe('the route rules (02 §11)', () => {
     expect(practicePathsWithoutScope(routes)).toEqual([]);
     expect(slugScopesOutsidePublicPaths(routes)).toEqual([]);
     expect(idScopesWithoutRule(routes)).toEqual([]);
+    expect(invitationRulesOutsideAcceptance(routes)).toEqual([]);
     expect(inputsWithoutValidation(routes)).toEqual([]);
   });
 
@@ -469,6 +495,7 @@ describe('the route rules (02 §11)', () => {
     expect(practicePathsWithoutScope(routes)).toEqual(['RuleBreakingController.open']);
     expect(slugScopesOutsidePublicPaths(routes)).toEqual(['RuleBreakingController.bySlug']);
     expect(idScopesWithoutRule(routes)).toEqual(['RuleBreakingController.anyone']);
+    expect(invitationRulesOutsideAcceptance(routes)).toEqual(['RuleBreakingController.invite']);
     expect(inputsWithoutValidation(routes)).toEqual(['InputRulesController.untyped']);
   });
 });

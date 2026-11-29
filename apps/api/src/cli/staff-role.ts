@@ -1,12 +1,14 @@
 /**
  * Control menu "Konto für die Praxisverwaltung freischalten", or by hand:
- * `node dist/cli/staff-role.js <e-mail> [STAFF|DOCTOR|NONE] [MANAGE] [<doctor id>]`. Gives an
- * existing account with a confirmed address its place in the practice of this installation
+ * `node dist/cli/staff-role.js <e-mail> [STAFF|DOCTOR|NONE] [MANAGE|NOMANAGE] [<doctor id>]`. Gives
+ * an existing account with a confirmed address its place in the practice of this installation
  * (PRACTICE_SLUG, ADR 0016): a base role (D17), the practice team (STAFF) or a doctor (DOCTOR); with
- * MANAGE also practice management; with a doctor id the doctor it is (M04). Only the e-mail: the
- * practice team with practice management, the first manager before anyone in the practice can give
- * a role. NONE ends the membership. One JSON line with the result and never the address; exit 1 when
- * nothing changed. Reads the environment of the API, like main.ts.
+ * MANAGE also practice management, with NOMANAGE without it, and without either as it was; with a
+ * doctor id the doctor it is (M04). Only the e-mail: the practice team with practice management, the
+ * first manager before anyone in the practice can give a role. NONE ends the membership and every
+ * session of the account. Nothing takes practice management from the last active member who has it
+ * (LAST_PRACTICE_MANAGER). One JSON line with the result and never the address; exit 1 when nothing
+ * changed. Reads the environment of the API, like main.ts.
  */
 import { userInfo } from 'node:os';
 import { NestFactory } from '@nestjs/core';

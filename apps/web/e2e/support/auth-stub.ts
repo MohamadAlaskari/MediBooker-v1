@@ -419,6 +419,36 @@ export function deskAccessOf(request: IncomingMessage): DeskAccess {
   };
 }
 
+/**
+ * An accepted invitation (M03 part 2): the account joins the installation's practice in the place it
+ * names, and the link confirmed its address, as the API does.
+ */
+export function joinTeam(
+  email: string,
+  place: {
+    readonly role: 'STAFF' | 'DOCTOR';
+    readonly managesPractice: boolean;
+    readonly providerId: string | null;
+  },
+): void {
+  const account = accounts.get(email);
+  if (account === undefined) return;
+  account.role = place.role;
+  account.managesPractice = place.managesPractice;
+  if (place.providerId !== null) account.providerId = place.providerId;
+  account.verified = true;
+}
+
+/** Whether an account of the installation is on the team already. */
+export function isOnTheTeam(email: string): boolean {
+  return accounts.get(email)?.role !== undefined;
+}
+
+/** Whether a password is the account's: the acceptance of an invitation asks for it (M03 part 2a). */
+export function passwordMatches(email: string, password: string): boolean {
+  return accounts.get(email)?.password === password;
+}
+
 /** Takes the requests about accounts, and answers whether it did. */
 export function handleAccounts(
   pathname: string,

@@ -32,4 +32,15 @@ export class AccountNotifications {
       data: { ...request, nextAttemptAt: dbInstantOf(this.clock.now()) },
     });
   }
+
+  /**
+   * As enqueue, but a reason whose dedupe key is queued already queues nothing, and the transaction
+   * goes on: a notice of the team per member, template and hour (the review of M03 part 1).
+   */
+  async enqueueOnce(request: AccountNotificationRequest): Promise<void> {
+    await this.txHost.tx.accountNotification.createMany({
+      data: [{ ...request, nextAttemptAt: dbInstantOf(this.clock.now()) }],
+      skipDuplicates: true,
+    });
+  }
 }

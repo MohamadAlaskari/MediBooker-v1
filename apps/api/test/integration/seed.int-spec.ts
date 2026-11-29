@@ -26,8 +26,9 @@ describe('the seed (08 F04)', () => {
   }
 
   /**
-   * What only people fill, at run time: the seed adds no patient and nothing they cause, and no
-   * member of the team, whom only the operator's command adds to an account (A04).
+   * What only people fill, at run time: the seed adds no patient and nothing they cause, no member
+   * of the team, whom only the operator's command or an invitation adds (A04, M03 part 2), and no
+   * invitation or e-mail of the practice.
    */
   const FILLED_AT_RUN_TIME: ReadonlySet<string> = new Set([
     'patients',
@@ -36,6 +37,8 @@ describe('the seed (08 F04)', () => {
     'appointments',
     'idempotency_keys',
     'memberships',
+    'staff_invitations',
+    'notification_outbox',
   ]);
 
   /** P01: every other practice table has rows, and the registry names and publishes the practice. */

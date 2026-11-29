@@ -15,8 +15,11 @@ export type PracticeScope = 'id' | 'slug';
  * account with a confirmed address, on a published practice, without a row there (B07: the free
  * times); signing up asks for no proof of the address, so without one it would be public. `staff`:
  * an active membership of the practice with this capability (D17: `team`, `planning` or
- * `management`), and a sign-in with both factors (A04). A route names exactly one of them;
- * `confirmed` goes only with `patient`.
+ * `management`), and a sign-in with both factors (A04). `invitation`: a signed-in account, on a
+ * practice that serves signed-in requests, published or not (M03 part 2): the handler checks the
+ * token and the invited address in the practice's database and answers every failure with the same
+ * 404; only a route that ends in `-invitations/accept` may name it (architecture test). A route names
+ * exactly one of them; `confirmed` goes only with `patient`.
  */
 export interface PracticeScopedOptions {
   readonly patient?: true;
@@ -24,9 +27,11 @@ export interface PracticeScopedOptions {
   readonly confirmed?: true;
   readonly join?: true;
   readonly staff?: StaffCapability;
+  readonly invitation?: 'staff';
 }
 
-export type PracticeAccess = 'patient' | 'confirmed-patient' | 'account' | 'join' | 'staff';
+export type PracticeAccess =
+  'patient' | 'confirmed-patient' | 'account' | 'join' | 'staff' | 'invitation';
 
 /**
  * The one rule a route names. Two would silently become one of them, which could be the weaker one
@@ -38,12 +43,14 @@ function accessOf(options: PracticeScopedOptions): PracticeAccess | undefined {
     options.join === true,
     options.account === true,
     options.patient === true,
+    options.invitation !== undefined,
   ].filter(Boolean).length;
   if (named > 1) throw new Error('a practice route names one access rule');
   if (options.confirmed === true && options.patient !== true) {
     throw new Error('confirmed goes with patient: join and account confirm by themselves');
   }
   if (options.staff !== undefined) return 'staff';
+  if (options.invitation !== undefined) return 'invitation';
   if (options.join === true) return 'join';
   if (options.account === true) return 'account';
   if (options.patient !== true) return undefined;
@@ -93,7 +100,8 @@ export function practiceAccessOf(
     access === 'confirmed-patient' ||
     access === 'account' ||
     access === 'join' ||
-    access === 'staff'
+    access === 'staff' ||
+    access === 'invitation'
     ? access
     : undefined;
 }

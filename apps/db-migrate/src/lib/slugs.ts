@@ -54,6 +54,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'signup',
   'sitemap',
   'staff',
+  'staff-invitation',
+  'staff-invitations',
   'static',
   'support',
   'unsubscribe',

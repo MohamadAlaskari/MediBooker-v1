@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isolated, renderAccountEmail } from './account-email.js';
+import { renderAccountEmail } from './account-email.js';
+import { isolated } from './email-layout.js';
 
 const WEB = 'https://site.example';
 const PRACTICE = 'Al Noor Medical Centre';

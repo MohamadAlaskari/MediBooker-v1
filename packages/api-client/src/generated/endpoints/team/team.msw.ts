@@ -18,13 +18,26 @@ import type {
 } from 'msw';
 
 import type {
+  AcceptStaffInvitationDto,
   ChangeTeamRoleDto,
+  CreateStaffInvitationDto,
+  MembershipDto,
+  StaffInvitationDto,
+  StaffInvitationsDto,
   TeamDto,
   TeamMemberDto
 } from '../../model';
 
 
 export const getListTeamResponseMock = (overrideResponse: Partial<Extract<TeamDto, object>> = {}): TeamDto => ({doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})})), members: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean()})), ...overrideResponse})
+
+export const getListStaffInvitationsResponseMock = (overrideResponse: Partial<Extract<StaffInvitationsDto, object>> = {}): StaffInvitationsDto => ({hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), invitations: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const)})), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getCreateStaffInvitationResponseMock = (overrideResponse: Partial<Extract<StaffInvitationDto, object>> = {}): StaffInvitationDto => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
+
+export const getAcceptStaffInvitationResponseMock = (overrideResponse: Partial<Extract<MembershipDto, object>> = {}): MembershipDto => ({managesPractice: faker.datatype.boolean(), providerId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
+
+export const getResendStaffInvitationResponseMock = (overrideResponse: Partial<Extract<StaffInvitationDto, object>> = {}): StaffInvitationDto => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
 
 export const getDeactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
 
@@ -43,6 +56,64 @@ export const getListTeamMockHandler = (overrideResponse?: TeamDto | ((info: Para
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getListTeamResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getListStaffInvitationsMockHandler = (overrideResponse?: StaffInvitationsDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<StaffInvitationsDto> | StaffInvitationsDto), options?: RequestHandlerOptions) => {
+  return http.get<{ practiceId: string }>('*/api/v1/practices/:practiceId/staff-invitations', async (info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListStaffInvitationsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateStaffInvitationMockHandler = (overrideResponse?: StaffInvitationDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, CreateStaffInvitationDto>>[0]) => Promise<StaffInvitationDto> | StaffInvitationDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string }, CreateStaffInvitationDto>('*/api/v1/practices/:practiceId/staff-invitations', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, CreateStaffInvitationDto>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateStaffInvitationResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getAcceptStaffInvitationMockHandler = (overrideResponse?: MembershipDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, AcceptStaffInvitationDto>>[0]) => Promise<MembershipDto> | MembershipDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string }, AcceptStaffInvitationDto>('*/api/v1/practices/:practiceId/staff-invitations/accept', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, AcceptStaffInvitationDto>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAcceptStaffInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getResendStaffInvitationMockHandler = (overrideResponse?: StaffInvitationDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; invitationId: string }>>[0]) => Promise<StaffInvitationDto> | StaffInvitationDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string; invitationId: string }>('*/api/v1/practices/:practiceId/staff-invitations/:invitationId/resend', async (info: Parameters<HttpResponseResolver<{ practiceId: string; invitationId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getResendStaffInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRevokeStaffInvitationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ practiceId: string; invitationId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string; invitationId: string }>('*/api/v1/practices/:practiceId/staff-invitations/:invitationId/revoke', async (info: Parameters<HttpResponseResolver<{ practiceId: string; invitationId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -96,6 +167,11 @@ export const getResetTeamSecondFactorMockHandler = (overrideResponse?: TeamMembe
 }
 export const getTeamMock = () => [
   getListTeamMockHandler(),
+  getListStaffInvitationsMockHandler(),
+  getCreateStaffInvitationMockHandler(),
+  getAcceptStaffInvitationMockHandler(),
+  getResendStaffInvitationMockHandler(),
+  getRevokeStaffInvitationMockHandler(),
   getDeactivateTeamMemberMockHandler(),
   getReactivateTeamMemberMockHandler(),
   getChangeTeamRoleMockHandler(),

@@ -466,7 +466,8 @@ describe('staff and their second factor on real databases (08 A04)', () => {
       await roles().setRole(who.email, 'DOCTOR', OPERATOR);
       await membership(tokens.accessToken).expect(200);
       expect(await roles().setRole(who.email, null, OPERATOR)).toEqual({ result: 'REMOVED' });
-      await membership(tokens.accessToken).expect(404);
+      // NONE ends every session of the account as well, as the team page does (M03 part 2a).
+      await membership(tokens.accessToken).expect(401);
       const [row] = await platform().practiceAccess.findMany({ where: { userId: who.userId } });
       expect(row?.active).toBe(false);
     });

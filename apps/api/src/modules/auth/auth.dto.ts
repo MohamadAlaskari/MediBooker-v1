@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './domain/password-policy.js';
 
-const MAX_EMAIL_LENGTH = 254;
+export const MAX_EMAIL_LENGTH = 254;
 const MAX_TOKEN_LENGTH = 256;
 /** A code of the app or a recovery code, with what a person may type around it. */
 const MAX_CODE_LENGTH = 32;
@@ -19,7 +19,7 @@ const MAX_CODE_LENGTH = 32;
  * ASCII for a new account. The column compares through `lower()`, which turns the Kelvin sign and
  * the dotted capital I into plain letters: a look-alike could take the address of its owner.
  */
-const NEW_ACCOUNT_EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/;
+export const NEW_ACCOUNT_EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/;
 
 export class RegisterDto {
   @ApiProperty({

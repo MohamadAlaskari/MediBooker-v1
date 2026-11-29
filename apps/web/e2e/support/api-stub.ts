@@ -10,6 +10,7 @@ import { handleBooking, publicPracticeFor } from './booking-stub.ts';
 import { handleDeskBooking } from './desk-booking-stub.ts';
 import { handleDeskLists } from './desk-lists-stub.ts';
 import { handleDesk } from './desk-stub.ts';
+import { handleInvitations } from './invitation-stub.ts';
 import { handleSchedule } from './schedule-stub.ts';
 import { handleSetup } from './setup-stub.ts';
 import { handleTeam } from './team-stub.ts';
@@ -59,6 +60,7 @@ const server = createServer((request, response) => {
   if (handleSetup(pathname, request, response, () => deskAccessOf(request))) return;
   if (handleSchedule(pathname, request, response, () => deskAccessOf(request))) return;
   if (handleTeam(pathname, request, response, () => deskAccessOf(request))) return;
+  if (handleInvitations(pathname, request, response, () => deskAccessOf(request))) return;
   if (handleAccounts(pathname, searchParams, request, response)) return;
   // Everything public only reads.
   if (request.method !== 'GET') {

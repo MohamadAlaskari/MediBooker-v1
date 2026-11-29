@@ -52,6 +52,9 @@
     "LAST_PRACTICE_MANAGER": "The practice needs at least one active person with practice management. Give it to someone else first.",
     "NOT_ON_YOURSELF": "You cannot do this to your own account here.",
     "DOCTOR_ALREADY_LINKED": "Another account is already linked to this doctor.",
+    "ALREADY_A_MEMBER": "This person is already on the team. A deactivated member can be reactivated in the list.",
+    "ALREADY_INVITED": "This address has an open invitation already. You can send it again from the list of invitations.",
+    "INVITATION_LIMIT_REACHED": "There are too many open invitations, or this one was sent too often. Withdraw invitations that are no longer needed.",
     "SLOT_HAS_APPOINTMENT": "An appointment holds this time. Please cancel or move it first."
   },
   "validation": {
@@ -207,7 +210,8 @@
       "steps": "Step {current} of {total}",
       "stepAccount": "Account",
       "stepDetails": "Details",
-      "stepVerify": "Verify"
+      "stepVerify": "Verify",
+      "invitedBody": "Create your account with the address the invitation was sent to. Then you accept the invitation."
     },
     "details": {
       "title": "About you",
@@ -342,6 +346,22 @@
       "noLinkTitle": "This link does not work",
       "noLinkBody": "Please open the link from the e-mail again. A link works once and for 7 days; after that, choose a new password instead.",
       "newPassword": "Choose a new password"
+    },
+    "staffInvitation": {
+      "title": "Invitation to the team",
+      "loading": "Loading …",
+      "signedOutBody": "To accept it, sign in with the e-mail address the invitation was sent to, or create an account with it.",
+      "signIn": "Sign in",
+      "signUp": "Create an account",
+      "signedInBody": "You are signed in as {email}. Enter the password of this account to accept the invitation: the account must have the address the invitation was sent to.",
+      "accept": "Accept the invitation",
+      "notYou": "Not your account, or not the invited address? Sign out, and sign in with the right one.",
+      "unusableTitle": "This invitation cannot be used",
+      "unusableBody": "It may have run out, been withdrawn or used already, or been sent to another address than the one of this account. Ask the practice for a new invitation.",
+      "acceptedTitle": "Welcome to the team",
+      "acceptedBody": "Next you set up two-step sign-in with an authenticator app.",
+      "incompleteTitle": "This link is not complete",
+      "incompleteBody": "Please open the link from the e-mail again. It works for 7 days."
     }
   },
   "privacyPage": {
@@ -400,7 +420,14 @@
       "subject": "The authenticator app was removed from your account",
       "heading": "The authenticator app was removed from your account",
       "body": "Practice management at {practice} removed the authenticator app and the recovery codes from your account, and every sign-in ended. When you next sign in, you set up an authenticator app again. If you did not ask for this, please contact the practice at once."
-    }
+    },
+    "staffInvitation": {
+      "subject": "Join the team of {practice}",
+      "heading": "You are invited to the team",
+      "body": "Practice management at {practice} invites you to join its team. Sign in with this e-mail address, or create an account with it, and accept the invitation. Then you set up two-step sign-in with an authenticator app.",
+      "action": "Accept the invitation"
+    },
+    "footerInvitation": "You receive this e-mail because practice management at {practice} invited this address to its team. If you did not expect it, you can ignore it: nothing happens without you."
   },
   "portal": {
     "nav": {
@@ -973,7 +1000,7 @@
       "title": "Team",
       "summary": "{count, plural, one {# person} other {# people}} · {doctors, plural, one {# doctor} other {# doctors}}",
       "filters": "Show",
-      "filter": "{filter, select, DOCTORS {Doctors} STAFF {Practice team} MANAGEMENT {Practice management} INACTIVE {Deactivated} other {All}}",
+      "filter": "{filter, select, DOCTORS {Doctors} STAFF {Practice team} MANAGEMENT {Practice management} INACTIVE {Deactivated} INVITATIONS {Invitations} other {All}}",
       "table": "The practice's team",
       "person": "Person",
       "role": "Role",
@@ -997,11 +1024,15 @@
       "reactivate": "Reactivate",
       "resetSecondFactor": "Reset two-step sign-in",
       "joinTitle": "Adding people",
-      "joinBody": "For now, the operator of this installation gives a confirmed account its place in the team. Invitations by e-mail follow.",
+      "joinBody": "Invite people by e-mail. They accept with an account of that address, and then set up two-step sign-in.",
       "roleNews": "The role of {name} was saved.",
       "deactivatedNews": "{name} was deactivated, and every sign-in of the account has ended.",
       "reactivatedNews": "{name} has access to the team’s pages again.",
-      "resetNews": "Two-step sign-in was reset for {name}. They set it up again at their next sign-in."
+      "resetNews": "Two-step sign-in was reset for {name}. They set it up again at their next sign-in.",
+      "invite": "Invite",
+      "invitedNews": "An invitation was sent to {email}.",
+      "resentNews": "The invitation to {email} was sent again. The earlier link no longer works.",
+      "withdrawnNews": "The invitation to {email} was withdrawn."
     },
     "roleForm": {
       "title": "Change role",
@@ -1024,6 +1055,46 @@
       "reactivateBody": "They get their access to the team’s pages back, with the role they had. A doctor is linked again with Change role.",
       "resetTitle": "Reset two-step sign-in for {name}?",
       "resetBody": "Their authenticator app and recovery codes are removed, and every sign-in ends. At their next sign-in they set up an app again. Do this only once you are sure it is really them, for example in person; if someone else may know their password, have them change it first.",
+      "cancel": "Cancel"
+    },
+    "invitations": {
+      "table": "Open invitations",
+      "address": "Address",
+      "role": "Role",
+      "doctor": "Doctor",
+      "validity": "Link",
+      "validUntil": "Valid until {date}",
+      "expired": "Run out",
+      "linkedLater": "Linked later",
+      "none": "—",
+      "empty": "No open invitations.",
+      "loading": "Loading the invitations",
+      "resend": "Send again",
+      "withdraw": "Withdraw"
+    },
+    "inviteForm": {
+      "title": "Invite to the team",
+      "description": "We send an invitation by e-mail. Its link works for 7 days.",
+      "email": "E-mail address",
+      "emailHint": "The person accepts signed in with this address.",
+      "invalidEmail": "Please enter a valid e-mail address.",
+      "linkLater": "Link later",
+      "language": "Language of the e-mail",
+      "send": "Send invitation",
+      "role": "Role",
+      "staff": "Practice team",
+      "doctor": "Doctor",
+      "doctorLink": "Doctor of this account",
+      "linkedElsewhere": "{name} · linked to another account",
+      "management": "Practice management",
+      "managementHint": "Services, the team, exports and the settings of the practice.",
+      "cancel": "Cancel"
+    },
+    "invitationConfirm": {
+      "resendTitle": "Send the invitation to {email} again?",
+      "resendBody": "It goes out with a new link that works for 7 days. The earlier link stops working.",
+      "withdrawTitle": "Withdraw the invitation to {email}?",
+      "withdrawBody": "Its link stops working at once. You can invite the address again later.",
       "cancel": "Cancel"
     }
   }

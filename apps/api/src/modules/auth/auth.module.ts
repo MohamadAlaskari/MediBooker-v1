@@ -28,6 +28,7 @@ import { UnconfirmedAccountsJob } from './unconfirmed-accounts.job.js';
     SecondFactor,
     { provide: Authenticator, useClass: SessionAuthenticator },
   ],
-  exports: [Authenticator],
+  // The acceptance of an invitation counts a password like a sign-in (M03 part 2a).
+  exports: [Authenticator, SignInAttempts],
 })
 export class AuthModule {}

@@ -15,6 +15,7 @@ import { TEAM_AUDIT, Team } from './team.service.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
 const NOW = Temporal.Instant.from('2026-11-13T09:00:00Z');
+const HOUR_OF_NOW = Math.floor(NOW.epochMilliseconds / 3_600_000);
 
 const MANAGER = '00000000-0000-4000-8000-000000000001';
 const DOCTOR = '00000000-0000-4000-8000-000000000002';
@@ -61,7 +62,16 @@ function setUp({
   ];
   const byId = (id: string): Row | undefined => rows.find((row) => row.id === id);
   const practiceDb = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    // The caller's management, locked (management-lock.ts); every other lock answers no rows.
+    $queryRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (!strings.join('?').includes('FOR SHARE')) return Promise.resolve([]);
+      const row = byId(String(values[0]));
+      return Promise.resolve(
+        row === undefined
+          ? []
+          : [{ manages_practice: row.managesPractice, active: row.status === 'ACTIVE' }],
+      );
+    }),
     membership: {
       findMany: vi.fn(() => Promise.resolve(rows.map((row) => ({ ...row })))),
       findUnique: vi.fn(({ where }: { where: { id: string } }) => {
@@ -113,6 +123,12 @@ function setUp({
   };
   const platform = {
     user: {
+      findUnique: vi.fn(() =>
+        Promise.resolve({
+          totpEnabledAt: secondFactor ? new Date('2026-11-02T00:00:00Z') : null,
+          totpSecretEncrypted: secondFactor ? 'sealed' : null,
+        }),
+      ),
       findMany: vi.fn(() =>
         Promise.resolve(
           rows
@@ -141,7 +157,10 @@ function setUp({
     ipHashOf: vi.fn().mockResolvedValue('ip-hash'),
   };
   const platformAudit = { record: vi.fn().mockResolvedValue(undefined) };
-  const notifications = { enqueue: vi.fn().mockResolvedValue(undefined) };
+  const notifications = {
+    enqueue: vi.fn().mockResolvedValue(undefined),
+    enqueueOnce: vi.fn().mockResolvedValue(undefined),
+  };
   const logger = { setContext: vi.fn(), error: vi.fn() };
   const practiceTx = {
     tx: practiceDb,
@@ -164,12 +183,13 @@ function setUp({
     cls,
     logger as unknown as PinoLogger,
   );
-  const inPractice = <T>(work: () => Promise<T>) =>
+  /** As a request of the caller's membership, MANAGER unless another is named. */
+  const inPractice = <T>(work: () => Promise<T>, membershipId = MANAGER) =>
     cls.run(() => {
       cls.set('practice', {
         practice: { id: 'practice-a', market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId: MANAGER, role: 'STAFF', managesPractice: true, providerId: null },
+        staff: { membershipId, role: 'STAFF', managesPractice: true, providerId: null },
       });
       return work();
     });
@@ -179,6 +199,7 @@ function setUp({
     gone,
     rows,
     practiceDb,
+    platform,
     platformDb,
     relay,
     audit,
@@ -283,9 +304,12 @@ describe('Team.changeRole', () => {
       staffMemberId: OMAR,
     });
     expect(actions()).toEqual([TEAM_AUDIT.role, TEAM_AUDIT.grant, TEAM_AUDIT.link]);
-    expect(notifications.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: `user-${RECEPTION}`, template: 'TEAM_ROLE_CHANGED' }),
-    );
+    expect(notifications.enqueueOnce).toHaveBeenCalledWith({
+      userId: `user-${RECEPTION}`,
+      template: 'TEAM_ROLE_CHANGED',
+      dedupeKey: `team-notice:${RECEPTION}:TEAM_ROLE_CHANGED:${String(HOUR_OF_NOW)}`,
+    });
+    expect(notifications.enqueue).not.toHaveBeenCalled();
     expect(saved).toMatchObject({ id: RECEPTION, role: 'DOCTOR', doctor: { id: OMAR } });
   });
 
@@ -346,19 +370,53 @@ describe('Team.changeRole', () => {
     ).rejects.toThrow('connection lost');
   });
 
-  it('tells nobody of one’s own change, and keeps a change whose e-mail failed', async () => {
+  it('keeps a change whose e-mail failed, and tells nobody of one’s own change', async () => {
     const { team, inPractice, rows, notifications, logger } = setUp();
-    rows.push(rowOf(UNKNOWN, { managesPractice: true }));
-    await inPractice(() =>
-      team.changeRole(ACTOR, MANAGER, { role: 'DOCTOR', managesPractice: false }, undefined),
-    );
-    expect(notifications.enqueue).not.toHaveBeenCalled();
-    notifications.enqueue.mockRejectedValueOnce(new Error('platform down'));
+    notifications.enqueueOnce.mockRejectedValueOnce(new Error('platform down'));
     await inPractice(() =>
       team.changeRole(ACTOR, RECEPTION, { role: 'STAFF', managesPractice: true }, undefined),
     );
     expect(rows.find(({ id }) => id === RECEPTION)?.managesPractice).toBe(true);
     expect(logger.error).toHaveBeenCalledTimes(1);
+    notifications.enqueueOnce.mockClear();
+    // With another manager now, the caller may give up its own management.
+    await inPractice(() =>
+      team.changeRole(ACTOR, MANAGER, { role: 'DOCTOR', managesPractice: false }, undefined),
+    );
+    expect(notifications.enqueueOnce).not.toHaveBeenCalled();
+  });
+
+  it('refuses the caller once another manager took its management away (403)', async () => {
+    const { team, inPractice, rows, practiceDb } = setUp();
+    // Taken away after the request began: the route saw a manager, the transaction does not.
+    rows[0] = rowOf(MANAGER, { managesPractice: false });
+    await expect(
+      inPractice(() =>
+        team.changeRole(ACTOR, RECEPTION, { role: 'STAFF', managesPractice: true }, undefined),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      inPractice(() => team.deactivate(ACTOR, RECEPTION, undefined)),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      inPractice(() => team.resetSecondFactor(ACTOR, DOCTOR, undefined)),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(practiceDb.membership.update).not.toHaveBeenCalled();
+  });
+
+  it('queues one notice per member, template and hour: a role switched back and forth tells once', async () => {
+    const { team, inPractice, notifications } = setUp();
+    await inPractice(() =>
+      team.changeRole(ACTOR, RECEPTION, { role: 'DOCTOR', managesPractice: false }, undefined),
+    );
+    await inPractice(() =>
+      team.changeRole(ACTOR, RECEPTION, { role: 'STAFF', managesPractice: false }, undefined),
+    );
+    const keys = notifications.enqueueOnce.mock.calls.map(
+      ([request]) => (request as { readonly dedupeKey: string }).dedupeKey,
+    );
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it('sends no e-mail to an address nobody confirmed', async () => {
@@ -366,7 +424,7 @@ describe('Team.changeRole', () => {
     await inPractice(() =>
       team.changeRole(ACTOR, RECEPTION, { role: 'STAFF', managesPractice: true }, undefined),
     );
-    expect(notifications.enqueue).not.toHaveBeenCalled();
+    expect(notifications.enqueueOnce).not.toHaveBeenCalled();
   });
 });
 
@@ -404,8 +462,11 @@ describe('Team.deactivate', () => {
     expect(platformAudit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'auth.sessions.revoke-by-practice' }),
     );
-    expect(notifications.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({ template: 'TEAM_ACCESS_ENDED' }),
+    expect(notifications.enqueueOnce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        template: 'TEAM_ACCESS_ENDED',
+        dedupeKey: `team-notice:${DOCTOR}:TEAM_ACCESS_ENDED:${String(HOUR_OF_NOW)}`,
+      }),
     );
     expect(saved).toMatchObject({ id: DOCTOR, active: false, doctor: null });
   });
@@ -427,14 +488,14 @@ describe('Team.deactivate', () => {
     await expect(
       inPractice(() => team.deactivate({ ...ACTOR, userId: 'user-other' }, MANAGER, undefined)),
     ).rejects.toMatchObject({ code: 'LAST_PRACTICE_MANAGER' });
-    notifications.enqueue.mockClear();
+    notifications.enqueueOnce.mockClear();
     platformDb.session.updateMany.mockRejectedValueOnce(new Error('platform down'));
     await expect(inPractice(() => team.deactivate(ACTOR, RECEPTION, undefined))).rejects.toThrow(
       'platform down',
     );
     // The access has ended all the same; nobody is told that the sessions did.
     expect(rows[2]?.status).toBe('DISABLED');
-    expect(notifications.enqueue).not.toHaveBeenCalled();
+    expect(notifications.enqueueOnce).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 });
@@ -459,7 +520,7 @@ describe('Team.reactivate', () => {
     expect(relay.recordAccessChange).toHaveBeenCalledWith(
       expect.objectContaining({ active: true }),
     );
-    expect(notifications.enqueue).toHaveBeenCalledWith(
+    expect(notifications.enqueueOnce).toHaveBeenCalledWith(
       expect.objectContaining({ template: 'TEAM_ROLE_CHANGED' }),
     );
     expect(saved).toMatchObject({ id: GONE, active: true });
@@ -526,6 +587,14 @@ describe('Team.resetSecondFactor', () => {
     expect(actions()).toEqual([TEAM_AUDIT.secondFactorReset]);
   });
 
+  it('writes the practice’s row that names the member before the platform removes the app', async () => {
+    const { team, inPractice, platformDb, audit } = setUp();
+    await inPractice(() => team.resetSecondFactor(ACTOR, DOCTOR, undefined));
+    const [written] = audit.record.mock.invocationCallOrder;
+    const [removed] = platformDb.user.update.mock.invocationCallOrder;
+    expect(written).toBeLessThan(removed ?? 0);
+  });
+
   it('changes nothing for an account without an app, and tells no unconfirmed address', async () => {
     const without = setUp({ secondFactor: false });
     await without.inPractice(() => without.team.resetSecondFactor(ACTOR, DOCTOR, undefined));
@@ -539,11 +608,17 @@ describe('Team.resetSecondFactor', () => {
     expect(unconfirmed.actions()).toEqual([TEAM_AUDIT.secondFactorReset]);
   });
 
-  it('answers NOT_FOUND when the account is gone', async () => {
-    const { team, inPractice, platformDb } = setUp();
-    platformDb.user.findUnique.mockResolvedValueOnce(null as never);
+  it('answers NOT_FOUND when the account is gone, before or during the reset', async () => {
+    const before = setUp();
+    before.platform.user.findUnique.mockResolvedValueOnce(null as never);
     await expect(
-      inPractice(() => team.resetSecondFactor(ACTOR, DOCTOR, undefined)),
+      before.inPractice(() => before.team.resetSecondFactor(ACTOR, DOCTOR, undefined)),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(before.actions()).toEqual([]);
+    const during = setUp();
+    during.platformDb.user.findUnique.mockResolvedValueOnce(null as never);
+    await expect(
+      during.inPractice(() => during.team.resetSecondFactor(ACTOR, DOCTOR, undefined)),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

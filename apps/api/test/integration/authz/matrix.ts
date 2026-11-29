@@ -29,6 +29,13 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   deactivateTeamMember: { account: 403 },
   reactivateTeamMember: { account: 403 },
   resetTeamSecondFactor: { account: 403 },
+  // Invitations (M03 part 2): practice management, MFA_REQUIRED before anything else; accepting
+  // needs a sign-in only, and an unknown practice or token is the same 404 as every other failure.
+  listStaffInvitations: { account: 403 },
+  createStaffInvitation: { account: 403 },
+  resendStaffInvitation: { account: 403 },
+  revokeStaffInvitation: { account: 403 },
+  acceptStaffInvitation: { account: 404 },
   getProfile: { account: 200 },
   updateProfile: { account: 200 },
   listMyPractices: { account: 200 },

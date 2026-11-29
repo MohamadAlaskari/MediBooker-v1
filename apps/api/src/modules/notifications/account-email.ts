@@ -1,13 +1,7 @@
-import { createColorTheme } from '@medibooker/design-tokens';
-import { DEFAULT_LOCALE, getDirection, isLocale, messages } from '@medibooker/i18n';
+import { DEFAULT_LOCALE, isLocale, messages } from '@medibooker/i18n';
 import { createTranslator } from 'use-intl/core';
 import type { AccountNotificationTemplate } from '../../generated/platform/enums.js';
-
-export interface RenderedEmail {
-  readonly subject: string;
-  readonly text: string;
-  readonly html: string;
-}
+import { isolated, laidOut, type RenderedEmail } from './email-layout.js';
 
 /** Where an e-mail's link leads, and how long it works. */
 interface TemplateLink {
@@ -99,27 +93,6 @@ function written(locale: string, details: AccountEmailDetails): string {
   }).format(details.at.epochMilliseconds);
 }
 
-/** FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE, as numbers: no such character in this file. */
-const FSI = String.fromCodePoint(0x2068);
-const PDI = String.fromCodePoint(0x2069);
-
-/**
- * A name the practice chose, isolated from the sentence around it: Latin in Arabic and the other
- * way round keep their order, and the name cannot turn the rest of the line (the security review
- * of A04 part 2a).
- */
-export function isolated(text: string): string {
-  return `${FSI}${text}${PDI}`;
-}
-
-function escaped(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
-
 /**
  * An account e-mail, rendered when it is sent, in the language of the account: RTL HTML and plain
  * text, inline colours and no tracking. The link names the token in its fragment, so it reaches no
@@ -156,9 +129,6 @@ export function renderAccountEmail(
         : t('deviceNamed', { name: isolated(deviceName) }),
   });
   const footer = t(security ? 'footerSecurity' : 'footer', { practice: isolated(practiceName) });
-  const { bg, text } = createColorTheme('light');
-  const direction = getDirection(locale);
-  const paragraph = `margin:0 0 16px;font:16px/24px sans-serif;color:${text.secondary}`;
   const action =
     entry.link === undefined || token === undefined
       ? undefined
@@ -167,29 +137,12 @@ export function renderAccountEmail(
           link: `${webUrl}/${locale}/${entry.link.page}#token=${token}`,
           validity: t(entry.link.validity),
         };
-  const lines =
-    action === undefined
-      ? [heading, '', body, '', footer]
-      : [heading, '', body, '', action.link, '', action.validity, '', footer];
-  const button =
-    action === undefined
-      ? ''
-      : `<p style="margin:0 0 16px"><a href="${escaped(action.link)}" style="display:inline-block;padding:12px 24px;background:${bg.brand};color:${text.onBrand};border-radius:8px;font:bold 16px/24px sans-serif;text-decoration:none">${escaped(action.label)}</a></p>
-<p style="${paragraph}">${escaped(action.validity)}</p>
-`;
-  return {
+  return laidOut({
+    locale,
     subject,
-    text: lines.join('\n'),
-    html: `<!doctype html>
-<html lang="${locale}" dir="${direction}">
-<body style="margin:0;padding:24px;background:${bg.canvas}">
-<div style="max-width:560px;margin:0 auto;padding:24px;background:${bg.surface};border-radius:12px;text-align:start">
-<h1 style="margin:0 0 16px;font:bold 24px/32px sans-serif;color:${text.primary}">${escaped(heading)}</h1>
-<p style="${paragraph}">${escaped(body)}</p>
-${button}<p style="margin:0;font:12px/18px sans-serif;color:${text.secondary}">${escaped(footer)}</p>
-</div>
-</body>
-</html>
-`,
-  };
+    heading,
+    body,
+    footer,
+    ...(action === undefined ? {} : { action }),
+  });
 }

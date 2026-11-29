@@ -66,7 +66,10 @@ interface PracticeScopedRequest {
  * (BR-09), and so does an `{ account: true }` route, which reads the caller first. A `{ staff: capability }` route needs a sign-in with both factors first (`MFA_REQUIRED`,
  * whatever the index says), then a STAFF index row, and then an active membership in the practice
  * database, whose base role and practice management give the capability it names
- * (`staff-capability.ts`, D17): otherwise 403. The route's guard has verified the caller.
+ * (`staff-capability.ts`, D17): otherwise 403. An `{ invitation: 'staff' }` route needs a signed-in
+ * caller and a practice that serves signed-in requests, published or not; the registry check comes
+ * before any client, and the handler answers every failure of the invitation with the same 404. The
+ * route's guard has verified the caller.
  *
  * A PracticeUnavailableError is answered with 503 and `Retry-After`, as is a query that fails in
  * the handler because the practice's connection failed, whose client is closed, or because its
@@ -144,8 +147,9 @@ export class PracticeContextInterceptor implements NestInterceptor {
       await this.requireIndexRow(practiceId, 'STAFF');
     }
     const published = access === 'join' || access === 'account';
-    // A route for an account reads the caller first: a public route would have none.
-    if (access === 'account') this.actor();
+    // A route for an account reads the caller first: a public route would have none. An invitation
+    // needs no row and no publication: its handler checks the token and the address (M03 part 2).
+    if (access === 'account' || access === 'invitation') this.actor();
     const resolution = published
       ? await this.resolver.resolvePublished(practiceId)
       : await this.resolver.resolve(practiceId, 'request');

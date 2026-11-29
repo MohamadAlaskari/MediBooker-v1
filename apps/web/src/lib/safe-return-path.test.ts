@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inLocale, safeReturnPath } from './safe-return-path';
+import { inLocale, isInvitationPath, safeReturnPath } from './safe-return-path';
 
 describe('inLocale', () => {
   it.each([
@@ -44,5 +44,31 @@ describe('safeReturnPath', () => {
   it('rejects no value at all', () => {
     expect(safeReturnPath(null)).toBeUndefined();
     expect(safeReturnPath(undefined)).toBeUndefined();
+  });
+});
+
+describe('the way back to an invitation (M03 part 2)', () => {
+  const PRACTICE = '00000000-0000-4000-8000-0000000000aa';
+  const INVITATION = `/ar/staff-invitation#practice=${PRACTICE}&token=Abc_09-xyz`;
+
+  it('keeps the invitation page with exactly its practice and token, and knows it', () => {
+    expect(safeReturnPath(INVITATION)).toBe(INVITATION);
+    expect(isInvitationPath(INVITATION)).toBe(true);
+    expect(isInvitationPath(inLocale(INVITATION, 'en'))).toBe(true);
+    expect(isInvitationPath('/ar/book/al-noor')).toBe(false);
+    expect(isInvitationPath(undefined)).toBe(false);
+  });
+
+  it.each([
+    `/ar/staff-invitation#token=Abc&practice=${PRACTICE}`,
+    `/ar/staff-invitation#practice=${PRACTICE}&token=Abc&next=//evil.example`,
+    `/ar/staff-invitation#practice=${PRACTICE.toUpperCase()}&token=Abc`,
+    `/ar/staff-invitation#practice=${PRACTICE}&token=`,
+    `/ar/staff-invitation#practice=${PRACTICE}&token=a%2Fb`,
+    `/ar/book#practice=${PRACTICE}&token=Abc`,
+    `/de/staff-invitation#practice=${PRACTICE}&token=Abc`,
+    `//evil.example/staff-invitation#practice=${PRACTICE}&token=Abc`,
+  ])('rejects %j', (path) => {
+    expect(safeReturnPath(path)).toBeUndefined();
   });
 });

@@ -20,22 +20,45 @@ describe("the words of the operator's role command (D17)", () => {
       managesPractice: true,
       providerId: DOCTOR_ID,
     });
-    expect(parseStaffRoleArguments(['DOCTOR'])).toMatchObject({
+  });
+
+  it('leaves practice management as it is without MANAGE or NOMANAGE, and takes it with NOMANAGE', () => {
+    expect(parseStaffRoleArguments(['DOCTOR'])).toEqual({
+      kind: 'set',
       role: 'DOCTOR',
+      managesPractice: undefined,
+      providerId: undefined,
+    });
+    expect(parseStaffRoleArguments(['nomanage', 'STAFF'])).toMatchObject({
+      role: 'STAFF',
       managesPractice: false,
     });
   });
 
   it('ends a membership with NONE, and with nothing else', () => {
-    expect(parseStaffRoleArguments(['NONE'])).toMatchObject({ kind: 'set', role: null });
-    expect(parseStaffRoleArguments(['NONE', 'MANAGE'])).toEqual({
-      kind: 'error',
-      result: 'UNKNOWN_ROLE',
+    expect(parseStaffRoleArguments(['NONE'])).toEqual({
+      kind: 'set',
+      role: null,
+      managesPractice: undefined,
+      providerId: undefined,
     });
+    for (const words of [
+      ['NONE', 'MANAGE'],
+      ['NONE', 'NOMANAGE'],
+      ['NONE', DOCTOR_ID],
+    ]) {
+      expect(parseStaffRoleArguments(words)).toEqual({ kind: 'error', result: 'UNKNOWN_ROLE' });
+    }
   });
 
-  it('refuses a word it does not know, the old ADMIN, a repeat and a broken doctor id', () => {
-    for (const words of [['ADMIN'], ['STAFF', 'DOCTOR'], ['MANAGE', 'MANAGE'], ['boss']]) {
+  it('refuses a word it does not know, the old ADMIN, a repeat, both kinds of management and a broken doctor id', () => {
+    for (const words of [
+      ['ADMIN'],
+      ['STAFF', 'DOCTOR'],
+      ['MANAGE', 'MANAGE'],
+      ['MANAGE', 'NOMANAGE'],
+      ['boss'],
+    ]) {
       expect(parseStaffRoleArguments(words)).toEqual({ kind: 'error', result: 'UNKNOWN_ROLE' });
     }
     expect(parseStaffRoleArguments(['DOCTOR', '20000000-0000-4000'])).toEqual({

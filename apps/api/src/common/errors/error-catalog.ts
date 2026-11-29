@@ -33,6 +33,12 @@ export const ERROR_CATALOG = {
   },
   NOT_ON_YOURSELF: { status: 409, title: 'Not on your own membership' },
   DOCTOR_ALREADY_LINKED: { status: 409, title: 'Another account is this doctor already' },
+  ALREADY_A_MEMBER: { status: 409, title: 'The address or account is on the team already' },
+  ALREADY_INVITED: { status: 409, title: 'An open invitation for this address exists' },
+  INVITATION_LIMIT_REACHED: {
+    status: 409,
+    title: 'Too many open invitations, or sends of this one',
+  },
   SLOT_NOT_AVAILABLE: { status: 409, title: 'Slot not available' },
   SLOT_HAS_APPOINTMENT: { status: 409, title: 'An appointment holds this time' },
   APPOINTMENT_OVERLAP: { status: 409, title: 'Appointment overlaps another one' },

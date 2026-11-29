@@ -4,10 +4,14 @@ import {
   countsOf,
   doctorChoicesOf,
   filterOf,
+  freeDoctorsOf,
   inView,
+  invitationOf,
+  inviteLocaleOf,
   nameOf,
   roleChangeOf,
   sortedTeam,
+  tabOf,
   type TeamFilter,
 } from './team-view';
 
@@ -116,5 +120,53 @@ describe('roleChangeOf', () => {
       role: 'STAFF',
       managesPractice: true,
     });
+  });
+});
+
+describe('the invitations of W15 and W16 (M03 part 2)', () => {
+  it('knows the invitations tab among the views, and takes anything else as everyone', () => {
+    expect(tabOf('INVITATIONS')).toBe('INVITATIONS');
+    expect(tabOf('DOCTORS')).toBe('DOCTORS');
+    expect(tabOf('nonsense')).toBe('ALL');
+  });
+
+  it('offers a doctor no account is yet, and shows a linked one as taken', () => {
+    expect(
+      freeDoctorsOf({
+        doctors: [
+          { id: 'd1', name: 'Dr. Lina', membershipId: null },
+          { id: 'd2', name: 'Dr. Omar', membershipId: 'm1' },
+        ],
+      }),
+    ).toEqual([
+      { id: 'd1', name: 'Dr. Lina', taken: false },
+      { id: 'd2', name: 'Dr. Omar', taken: true },
+    ]);
+  });
+
+  it('sends a doctor only with a doctor, and the address without spaces', () => {
+    const choice = {
+      email: ' sara@clinic.example ',
+      role: 'DOCTOR',
+      managesPractice: true,
+      doctorId: 'd1',
+      locale: 'ar',
+    } as const;
+    expect(invitationOf(choice)).toEqual({
+      email: 'sara@clinic.example',
+      role: 'DOCTOR',
+      managesPractice: true,
+      locale: 'ar',
+      providerId: 'd1',
+    });
+    expect(invitationOf({ ...choice, role: 'STAFF' })).not.toHaveProperty('providerId');
+    expect(invitationOf({ ...choice, doctorId: null })).not.toHaveProperty('providerId');
+  });
+
+  it("starts the e-mail in the page's language when the practice writes it", () => {
+    expect(inviteLocaleOf(['ar', 'en'], 'en')).toBe('en');
+    expect(inviteLocaleOf(['ar'], 'en')).toBe('ar');
+    expect(inviteLocaleOf([], 'en')).toBe('en');
+    expect(inviteLocaleOf(['xx'], 'yy')).toBe('ar');
   });
 });

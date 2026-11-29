@@ -259,6 +259,7 @@ model StaffMember {
   availabilityExceptions AvailabilityException[]
   slots                  Slot[]
   membership             Membership?
+  invitations            StaffInvitation[]
 
   @@map("staff_members")
 }
@@ -597,7 +598,106 @@ model Membership {
   /// class: personal
   updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  staffMember StaffMember? @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
+  staffMember StaffMember?      @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
+  invitations StaffInvitation[]
 
   @@map("memberships")
+}
+
+/// Which e-mail a row of the practice's notification outbox sends (ADR 0005 §1.2). N01 adds the
+/// appointment e-mails.
+enum NotificationTemplate {
+  /// E09: practice management invited a person to the team (M03 part 2)
+  STAFF_INVITATION
+
+  @@map("notification_template")
+}
+
+/// Where a queued e-mail of the practice stands.
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("notification_status")
+}
+
+/// An invitation to the team (E09, M03 part 2): practice management names an address, a base role,
+/// practice management, and for a doctor the doctor; the person accepts it signed in with that
+/// address. The link's token is derived when the e-mail is sent and stored nowhere: the row holds its
+/// hash, and a resend makes a new one.
+model StaffInvitation {
+  /// class: personal
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// class: personal (trimmed and in lower case; CHECK in the migration)
+  email           String
+  /// class: personal
+  role            StaffRole
+  /// class: personal
+  managesPractice Boolean   @default(false) @map("manages_practice")
+  /// class: personal (only for DOCTOR: the doctor the account will be; CHECK in the migration)
+  staffMemberId   String?   @map("staff_member_id") @db.Uuid
+  /// class: public (the language of the e-mail)
+  locale          String
+  /// class: secret (SHA-256 of the link's token)
+  tokenHash       String    @unique(map: "staff_invitations_token_hash_key") @map("token_hash")
+  /// class: public (each resend counts up: the link of an older one stops working)
+  tokenVersion    Int       @default(1) @map("token_version")
+  /// class: public (how often it was sent; capped)
+  sendCount       Int       @default(1) @map("send_count") @db.SmallInt
+  /// class: personal (the account of practice management that invited)
+  invitedById     String    @map("invited_by_id") @db.Uuid
+  /// class: personal
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
+  /// class: personal (seven days after its last send)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// class: personal
+  acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(3)
+  /// class: personal (the account that accepted it)
+  acceptedById    String?   @map("accepted_by_id") @db.Uuid
+  /// class: personal (the membership it made or found)
+  membershipId    String?   @map("membership_id") @db.Uuid
+  /// class: personal (practice management withdrew it)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  staffMember   StaffMember?         @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
+  membership    Membership?          @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  notifications NotificationOutbox[]
+
+  @@unique([email], map: "staff_invitations_open_email_key", where: raw("((accepted_at IS NULL) AND (revoked_at IS NULL))"))
+  @@index([staffMemberId])
+  @@index([membershipId])
+  @@map("staff_invitations")
+}
+
+/// An e-mail of the practice to send (ADR 0005 §1.2): queued in the transaction of its reason, and
+/// rendered only when it is sent, from what the database says then. It holds no text, no address and
+/// no token.
+model NotificationOutbox {
+  /// class: personal
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// class: public
+  template          NotificationTemplate
+  /// class: personal (E09: the invitation it sends)
+  staffInvitationId String?              @map("staff_invitation_id") @db.Uuid
+  /// class: public (E09: the token version of its link; an older one is not sent any more)
+  tokenVersion      Int?                 @map("token_version")
+  /// class: personal (one e-mail per reason)
+  dedupeKey         String               @unique(map: "notification_outbox_dedupe_key_key") @map("dedupe_key")
+  /// class: public
+  status            NotificationStatus   @default(PENDING)
+  /// class: public
+  attempts          Int                  @default(0) @db.SmallInt
+  /// class: public (also the lease of a run that is sending it)
+  nextAttemptAt     DateTime             @map("next_attempt_at") @db.Timestamptz(3)
+  /// class: public
+  sentAt            DateTime?            @map("sent_at") @db.Timestamptz(3)
+  /// class: public
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  staffInvitation StaffInvitation? @relation(fields: [staffInvitationId], references: [id], onDelete: Cascade)
+
+  @@index([staffInvitationId])
+  @@index([nextAttemptAt], map: "notification_outbox_due_idx", where: raw("(status = 'PENDING'::notification_status)"))
+  @@map("notification_outbox")
 }

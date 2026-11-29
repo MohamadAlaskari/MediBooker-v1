@@ -422,13 +422,14 @@ describe('the practice desk on real databases (08 M05)', () => {
       expect(passwordOnly.body).toMatchObject({ code: 'MFA_REQUIRED' });
     });
 
-    it('answers 404 in another practice and after the membership ends', async () => {
+    it('answers 404 in another practice, and ends every session with the membership', async () => {
       const team = await member();
       const elsewhere = await day(team, world.lindenhof()).expect(404);
       expect(elsewhere.body).toMatchObject({ code: 'NOT_FOUND' });
+      // The operator's NONE ends the sessions too, as the team page does (M03 part 2a).
       await world.app().get(StaffRoles).setRole(team.email, null, 'local:test');
-      const ended = await day(team, world.alNoor()).expect(404);
-      expect(ended.body).toMatchObject({ code: 'NOT_FOUND' });
+      const ended = await day(team, world.alNoor()).expect(401);
+      expect(ended.body).toMatchObject({ code: 'UNAUTHENTICATED' });
     });
   });
 });

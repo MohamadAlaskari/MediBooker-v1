@@ -38,6 +38,133 @@ export const ListTeamResponse = zod.object({
 })
 
 /**
+ * @summary The open invitations to the team; practice management only
+ */
+export const ListStaffInvitationsParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const ListStaffInvitationsResponse = zod.object({
+  "hourCycle": zod.string().describe('The practice\'s hour cycle'),
+  "invitations": zod.array(zod.object({
+  "canResend": zod.boolean().describe('It may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When practice management invited'),
+  "doctor": zod.union([zod.object({
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "name": zod.string().describe('Title, first and last name, as the practice wrote them')
+}),zod.null()]).describe('The doctor the account will be'),
+  "email": zod.email(),
+  "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
+  "id": zod.uuid(),
+  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
+  "role": zod.enum(['STAFF', 'DOCTOR'])
+})).describe('Open invitations, newest first: neither accepted nor withdrawn, also run out'),
+  "locales": zod.array(zod.string()).describe('The practice\'s languages, for the e-mail\'s'),
+  "numberingSystem": zod.string().describe('The practice\'s digits'),
+  "timeZone": zod.string().describe('The practice\'s IANA time zone')
+})
+
+/**
+ * @summary Invites an address to the team and sends E09; ALREADY_A_MEMBER, ALREADY_INVITED and INVITATION_LIMIT_REACHED refuse it
+ */
+export const CreateStaffInvitationParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const createStaffInvitationBodyEmailMax = 254;
+
+
+export const createStaffInvitationBodyEmailRegExp = new RegExp('^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$');
+
+
+export const CreateStaffInvitationBody = zod.object({
+  "email": zod.email().max(createStaffInvitationBodyEmailMax).regex(createStaffInvitationBodyEmailRegExp).describe('The address it goes to; the person accepts signed in with it'),
+  "locale": zod.enum(['ar', 'en']).describe('The language of the e-mail'),
+  "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
+  "providerId": zod.uuid().optional().describe('Only with DOCTOR: the doctor the account will be, one that no account is yet; without it the doctor is linked later'),
+  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team')
+})
+
+export const CreateStaffInvitationResponse = zod.object({
+  "canResend": zod.boolean().describe('It may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When practice management invited'),
+  "doctor": zod.union([zod.object({
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "name": zod.string().describe('Title, first and last name, as the practice wrote them')
+}),zod.null()]).describe('The doctor the account will be'),
+  "email": zod.email(),
+  "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
+  "id": zod.uuid(),
+  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
+  "role": zod.enum(['STAFF', 'DOCTOR'])
+})
+
+/**
+ * @summary Accepts an invitation, signed in with the invited address and with its password, and confirms that address; every failure of the link is the same 404, a wrong password INVALID_CREDENTIALS, a deactivated member ALREADY_A_MEMBER
+ */
+export const AcceptStaffInvitationParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const acceptStaffInvitationBodyPasswordMax = 1024;
+
+export const acceptStaffInvitationBodyTokenMax = 128;
+
+
+
+export const AcceptStaffInvitationBody = zod.object({
+  "password": zod.string().max(acceptStaffInvitationBodyPasswordMax).describe('The password of this account'),
+  "token": zod.string().min(1).max(acceptStaffInvitationBodyTokenMax)
+})
+
+export const AcceptStaffInvitationResponse = zod.object({
+  "managesPractice": zod.boolean().describe('Practice management (D17): services, the team, settings, exports, the audit log'),
+  "providerId": zod.uuid().nullable().describe('The doctor this account is: a doctor changes only its own working hours (M04)'),
+  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill')
+})
+
+/**
+ * @summary Sends an open invitation again with a new link, for seven days; the older link stops working
+ */
+export const ResendStaffInvitationParams = zod.object({
+  "invitationId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const ResendStaffInvitationResponse = zod.object({
+  "canResend": zod.boolean().describe('It may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}).describe('When practice management invited'),
+  "doctor": zod.union([zod.object({
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "name": zod.string().describe('Title, first and last name, as the practice wrote them')
+}),zod.null()]).describe('The doctor the account will be'),
+  "email": zod.email(),
+  "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
+  "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
+  "id": zod.uuid(),
+  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
+  "role": zod.enum(['STAFF', 'DOCTOR'])
+})
+
+/**
+ * @summary Withdraws an open invitation: its link stops working at once
+ */
+export const RevokeStaffInvitationParams = zod.object({
+  "invitationId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const RevokeStaffInvitationResponse = zod.void()
+
+/**
  * @summary Ends a member's access and every session of its account; not one's own
  */
 export const DeactivateTeamMemberParams = zod.object({

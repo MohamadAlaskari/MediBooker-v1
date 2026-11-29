@@ -5,12 +5,13 @@ import {
   reactivateTeamMember,
   resetTeamSecondFactor,
   useChangeTeamRole,
+  useListStaffInvitations,
   useListTeam,
   type TeamDto,
   type TeamMemberDto,
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Info, KeyRound, Pencil, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -25,33 +26,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
-import { isPracticeQueryOf } from './setup-view';
+import { InvitationsTable, InviteDialog } from './team-invitations';
+import { useAfterTeamChange } from './team-queries';
 import {
   countsOf,
   doctorChoicesOf,
-  filterOf,
   inView,
   nameOf,
   roleChangeOf,
   sortedTeam,
+  tabOf,
   TEAM_FILTERS,
-  type TeamFilter,
+  TEAM_TABS,
+  type TeamTab,
 } from './team-view';
 
 const LABEL = 'text-label-default text-text-primary';
 const HEADER = 'px-5 py-3 text-start text-body-small text-text-secondary';
 /** The key of "not linked" among the doctors: no doctor has it, as theirs are UUIDs. */
 const NO_DOCTOR = 'none';
-
-/** After a change of the team every answer of the practice may differ, the own place too. */
-function useAfterTeamChange(): () => Promise<void> {
-  const { practiceId } = useDesk();
-  const queryClient = useQueryClient();
-  return () =>
-    queryClient.invalidateQueries({
-      predicate: ({ queryKey }) => isPracticeQueryOf(practiceId, queryKey),
-    });
-}
 
 /**
  * The role form (W15, D17): a base role, for a doctor the doctor it is, and practice management.
@@ -252,12 +245,19 @@ function MemberAction({
   const { practiceId } = useDesk();
   const afterChange = useAfterTeamChange();
   const action = ACTIONS[kind];
-  const run = useMutation({
-    mutationFn: () => action.run(practiceId, member.id),
-    onSettled: afterChange,
-  });
   const [isOpen, setOpen] = useState(false);
   const name = isolate(nameOf(member));
+  const run = useMutation({
+    mutationFn: () => action.run(practiceId, member.id),
+    // The news and the closing in the hook, not in a call: a button that leaves the list with the
+    // change (a reset, a deactivation, a withdrawn invitation) unmounts, and react-query skips the
+    // callbacks of a call whose component is gone.
+    onSuccess: () => {
+      setOpen(false);
+      onDone(t(action.news, { name }));
+    },
+    onSettled: afterChange,
+  });
   const { Icon } = action;
   return (
     <DialogTrigger
@@ -287,12 +287,7 @@ function MemberAction({
                 variant={action.variant}
                 isPending={run.isPending}
                 onPress={() => {
-                  run.mutate(undefined, {
-                    onSuccess: () => {
-                      close();
-                      onDone(t(action.news, { name }));
-                    },
-                  });
+                  run.mutate();
                 }}
               >
                 {t(action.label)}
@@ -435,14 +430,20 @@ function TeamTable({
 /**
  * W15: the practice's team, for practice management (D17): who is on it, in which role, which
  * doctor an account is, whether its second factor is set up; the views by place; and changing a
- * role, deactivating and reactivating, and resetting a lost authenticator app.
+ * role, deactivating and reactivating, and resetting a lost authenticator app. With M03 part 2 the
+ * invitations (W16, E09): inviting, and the open invitations as a view of their own, sent again or
+ * withdrawn.
  */
 export function TeamPage(): ReactNode {
   const t = useTranslations('dashboard.team');
+  const invitationsTable = useTranslations('dashboard.invitations');
   const locale = useLocale();
   const { practiceId, managesPractice } = useDesk();
   const team = useListTeam(practiceId, { query: { enabled: managesPractice, retry: false } });
-  const [filter, setFilter] = useState<TeamFilter>('ALL');
+  const invitations = useListStaffInvitations(practiceId, {
+    query: { enabled: managesPractice, retry: false },
+  });
+  const [tab, setTab] = useState<TeamTab>('ALL');
   const [news, setNews] = useState('');
   const newsRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -451,16 +452,30 @@ export function TeamPage(): ReactNode {
   const data = team.data;
   const members = data === undefined ? [] : sortedTeam(data.members, locale);
   const counts = countsOf(members);
+  const countOf = (id: TeamTab): number =>
+    id === 'INVITATIONS' ? (invitations.data?.invitations.length ?? 0) : counts[id];
   const number = new Intl.NumberFormat(locale);
   return (
     <>
-      <header className="mb-6">
-        <p className="text-body-default text-text-secondary">
-          {data === undefined
-            ? String.fromCodePoint(0xa0)
-            : t('summary', { count: counts.ALL, doctors: counts.DOCTORS })}
-        </p>
-        <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-body-default text-text-secondary">
+            {data === undefined
+              ? String.fromCodePoint(0xa0)
+              : t('summary', { count: counts.ALL, doctors: counts.DOCTORS })}
+          </p>
+          <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
+        </div>
+        {managesPractice && data !== undefined ? (
+          <InviteDialog
+            team={data}
+            locales={invitations.data?.locales ?? []}
+            onDone={(sent) => {
+              setNews(sent);
+              setTab('INVITATIONS');
+            }}
+          />
+        ) : null}
       </header>
       <p
         ref={newsRef}
@@ -482,19 +497,19 @@ export function TeamPage(): ReactNode {
         )
       ) : (
         <Tabs
-          selectedKey={filter}
+          selectedKey={tab}
           onSelectionChange={(key) => {
-            setFilter(filterOf(key));
+            setTab(tabOf(key));
           }}
         >
-          {/* Five views are wider than a phone: the row of tabs scrolls, not the page. */}
+          {/* Six views are wider than a phone: the row of tabs scrolls, not the page. */}
           <div className="relative overflow-x-auto p-1">
             <TabList aria-label={t('filters')}>
-              {TEAM_FILTERS.map((id) => (
+              {TEAM_TABS.map((id) => (
                 <Tab key={id} id={id}>
                   <span className="whitespace-nowrap">{t('filter', { filter: id })}</span>
                   <Badge variant="neutral" className="ms-2">
-                    {number.format(counts[id])}
+                    {number.format(countOf(id))}
                   </Badge>
                 </Tab>
               ))}
@@ -514,6 +529,24 @@ export function TeamPage(): ReactNode {
               </section>
             </TabPanel>
           ))}
+          <TabPanel id="INVITATIONS">
+            <section
+              aria-label={invitationsTable('table')}
+              className="relative overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
+            >
+              {invitations.data !== undefined ? (
+                <InvitationsTable list={invitations.data} onDone={setNews} />
+              ) : invitations.isError ? (
+                <div className="p-4">
+                  <FormError error={invitations.error} />
+                </div>
+              ) : (
+                <p role="status" className="p-4 text-body-default text-text-secondary">
+                  {invitationsTable('loading')}
+                </p>
+              )}
+            </section>
+          </TabPanel>
         </Tabs>
       )}
       <Alert className="mt-6 flex gap-3 bg-bg-info-subtle">
