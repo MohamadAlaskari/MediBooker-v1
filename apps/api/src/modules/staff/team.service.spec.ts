@@ -11,6 +11,7 @@ import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
 import type { AccountNotifications } from '../notifications/account-notifications.js';
+import { CONSENT_END_AUDIT } from './consent-end.js';
 import { TEAM_AUDIT, Team } from './team.service.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
@@ -61,6 +62,7 @@ function setUp({
     rowOf(GONE, { status: 'DISABLED' }),
   ];
   const byId = (id: string): Row | undefined => rows.find((row) => row.id === id);
+  const consents = new Set([LINA]);
   const practiceDb = {
     // The caller's management, locked (management-lock.ts); every other lock answers no rows.
     $queryRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -104,6 +106,14 @@ function setUp({
       findFirst: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(where.id === LINA || where.id === OMAR ? { id: where.id } : null),
       ),
+    },
+    // Dr. Lina agreed to her listing (BR-24); nobody agreed for Dr. Omar.
+    staffConsent: {
+      updateMany: vi.fn(({ where }: { where: { staffMemberId: string } }) => {
+        const count = consents.has(where.staffMemberId) ? 1 : 0;
+        consents.delete(where.staffMemberId);
+        return Promise.resolve({ count });
+      }),
     },
   };
   const platformDb = {
@@ -149,6 +159,8 @@ function setUp({
   const relay = {
     recordAccessChange: vi.fn().mockResolvedValue(7n),
     applyNow: vi.fn().mockResolvedValue(undefined),
+    recordRevocation: vi.fn().mockResolvedValue(8n),
+    journalNow: vi.fn().mockResolvedValue(undefined),
   };
   const audit = {
     record: vi
@@ -314,7 +326,7 @@ describe('Team.changeRole', () => {
   });
 
   it('takes a doctor’s link and management away, and keeps a link that is left out', async () => {
-    const { team, inPractice, rows, actions } = setUp();
+    const { team, inPractice, rows, actions, relay } = setUp();
     rows[1] = rowOf(DOCTOR, { role: 'DOCTOR', staffMemberId: LINA, managesPractice: true });
     await inPractice(() =>
       team.changeRole(ACTOR, DOCTOR, { role: 'DOCTOR', managesPractice: true }, undefined),
@@ -325,7 +337,37 @@ describe('Team.changeRole', () => {
       team.changeRole(ACTOR, DOCTOR, { role: 'STAFF', managesPractice: false }, undefined),
     );
     expect(rows[1]).toMatchObject({ role: 'STAFF', managesPractice: false, staffMemberId: null });
-    expect(actions()).toEqual([TEAM_AUDIT.role, TEAM_AUDIT.revoke, TEAM_AUDIT.unlink]);
+    // A consent is the person's: the doctor this account stopped being is listed no longer.
+    expect(actions()).toEqual([
+      TEAM_AUDIT.role,
+      TEAM_AUDIT.revoke,
+      TEAM_AUDIT.unlink,
+      CONSENT_END_AUDIT.link,
+    ]);
+    const taken = { kind: 'CONSENT_WITHDRAWN', subjectId: LINA, occurredAt: NOW.toString() };
+    expect(relay.recordRevocation).toHaveBeenCalledWith(taken);
+    expect(relay.journalNow).toHaveBeenCalledWith('practice-a', 8n, taken);
+  });
+
+  it('ends no consent when the link stays, nor of a doctor nobody agreed for', async () => {
+    const { team, inPractice, actions, relay } = setUp();
+    await inPractice(() =>
+      team.changeRole(ACTOR, DOCTOR, { role: 'DOCTOR', managesPractice: true }, undefined),
+    );
+    expect(actions()).toEqual([TEAM_AUDIT.grant]);
+    await inPractice(() =>
+      team.changeRole(
+        ACTOR,
+        RECEPTION,
+        { role: 'DOCTOR', managesPractice: false, providerId: OMAR },
+        undefined,
+      ),
+    );
+    await inPractice(() =>
+      team.changeRole(ACTOR, RECEPTION, { role: 'STAFF', managesPractice: false }, undefined),
+    );
+    expect(actions()).not.toContain(CONSENT_END_AUDIT.link);
+    expect(relay.recordRevocation).not.toHaveBeenCalled();
   });
 
   it('refuses a doctor the practice does not have', async () => {
@@ -444,13 +486,27 @@ describe('Team.deactivate', () => {
       setUp();
     const saved = await inPractice(() => team.deactivate(ACTOR, DOCTOR, '203.0.113.9'));
     expect(rows[1]).toMatchObject({ status: 'DISABLED', staffMemberId: null });
-    expect(actions()).toEqual([TEAM_AUDIT.deactivate, TEAM_AUDIT.unlink]);
+    // A doctor who leaves is listed no longer: the consent was the person's.
+    expect(actions()).toEqual([TEAM_AUDIT.deactivate, TEAM_AUDIT.unlink, CONSENT_END_AUDIT.link]);
+    expect(relay.recordRevocation).toHaveBeenCalledWith({
+      kind: 'CONSENT_WITHDRAWN',
+      subjectId: LINA,
+      occurredAt: NOW.toString(),
+    });
     expect(relay.recordAccessChange).toHaveBeenCalledWith({
       userId: `user-${DOCTOR}`,
       capacity: 'STAFF',
       active: false,
     });
     expect(relay.applyNow).toHaveBeenCalledWith('practice-a', 7n, expect.anything());
+    // For a restore from before now (ADR 0005 §8): the membership, by id only.
+    const taken = {
+      kind: 'MEMBERSHIP_REMOVED',
+      subjectId: DOCTOR,
+      occurredAt: '2026-11-13T09:00:00Z',
+    };
+    expect(relay.recordRevocation).toHaveBeenCalledWith(taken);
+    expect(relay.journalNow).toHaveBeenCalledWith('practice-a', 8n, taken);
     expect(platformDb.session.updateMany).toHaveBeenCalledWith({
       where: { userId: `user-${DOCTOR}`, revokedAt: null },
       data: { revokedAt: new Date('2026-11-13T09:00:00Z') },

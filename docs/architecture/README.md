@@ -93,7 +93,7 @@ Each file covers one area and links to the others instead of repeating them. Pro
 | F09 File storage: the port `ObjectStorage`, Azure Blob Storage, Azurite in development ([ADR 0015](../adr/0015-object-storage.md)) | Committed (`95e5b8e`) |
 | I01 One installation per practice: its page at the root of its domain ([ADR 0016](../adr/0016-one-installation-per-practice.md)) | Committed (`f1af019`) |
 | I02 The practice's brand: its name and colours on every page, "Powered by MediBooker", e-mails in its name | Committed (`7f2c8ac`) |
-| A04 for the dashboard Staff roles, two-step sign-in with an authenticator app and recovery codes, the operator's role command, the dashboard's start | Committed (`d1aeeee`); invitations with M03 part 2a (this commit), the rest later |
+| A04 for the dashboard Staff roles, two-step sign-in with an authenticator app and recovery codes, the operator's role command, the dashboard's start | Committed (`d1aeeee`); invitations with M03 part 2a (`46a2c2f`), the rest later |
 | M05, the team's day The day of the practice with its figures, an appointment with the patient's note, check-in, completion, no-show and a cancel with a reason, the dashboard's frame and its sign-out after 15 minutes | Committed (`aadecdd`) |
 | M05, the team's lists The appointments of a week with filters, the patients with a search in Arabic and Latin letters however written, one patient's record | Committed (`0ab8005`) |
 | M05, booking for a patient The team books on the phone and at the desk, also for a patient without an account | Committed (`09fc376`) |

@@ -55,6 +55,9 @@ export const REVIEWED_LOG_FIELDS: ReadonlyMap<string, ValueRule> = new Map([
   // P04: how a run over all practices went, for the nightly job's log line and its alert.
   ['succeeded', isNumber],
   ['failed', isNumber],
+  // M03 part 2b: the integration outbox event the relay could not read, by its id (its type is a
+  // `reasonCode`); never its payload.
+  ['eventId', isNumber],
 ]);
 
 const ALLOWED_FIELDS: ReadonlyMap<string, ValueRule> = new Map([

@@ -39,6 +39,7 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'Too many open invitations, or sends of this one',
   },
+  DOCTOR_LIMIT_REACHED: { status: 409, title: 'The practice has as many doctors as it can' },
   SLOT_NOT_AVAILABLE: { status: 409, title: 'Slot not available' },
   SLOT_HAS_APPOINTMENT: { status: 409, title: 'An appointment holds this time' },
   APPOINTMENT_OVERLAP: { status: 409, title: 'Appointment overlaps another one' },

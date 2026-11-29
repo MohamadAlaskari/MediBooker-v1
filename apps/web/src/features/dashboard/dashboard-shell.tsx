@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   ClipboardList,
   HeartPulse,
+  IdCard,
   LayoutGrid,
   Settings,
   UserCog,
@@ -24,17 +25,20 @@ const PRODUCT = 'MediBooker';
  * The frame of the practice dashboard (W1): the practice's name, the way through the dashboard, who
  * is signed in and in which role, and the way out. A bar above the page on a small screen, a column
  * at the start of the reading direction from the desktop width on. The team (W15) is there for
- * practice management only (D17).
+ * practice management only (D17), one's own public profile for a doctor's account (M03 part 2b).
  */
 export function DashboardShell({
   brand,
   role,
   managesPractice,
+  hasProfile = false,
   children,
 }: {
   readonly brand?: string | undefined;
   readonly role: MembershipDtoRole;
   readonly managesPractice: boolean;
+  /** The account is a doctor of the practice: it decides on its own public profile. */
+  readonly hasProfile?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const t = useTranslations('dashboard.shell');
@@ -50,6 +54,7 @@ export function DashboardShell({
     { href: `${home}/patients`, label: t('patients'), Icon: Users },
     { href: `${home}/services`, label: t('services'), Icon: HeartPulse },
     ...(managesPractice ? [{ href: `${home}/team`, label: t('team'), Icon: UserCog }] : []),
+    ...(hasProfile ? [{ href: `${home}/profile`, label: t('profile'), Icon: IdCard }] : []),
     { href: `${home}/settings`, label: t('settings'), Icon: Settings },
   ];
   return (

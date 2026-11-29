@@ -8,6 +8,66 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary One's own profile as the practice's page would show it, and one's consent to it
+ */
+export const GetMyPublicProfileParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const getMyPublicProfileResponseLanguagesMax = 12;
+
+
+
+export const GetMyPublicProfileResponse = zod.object({
+  "consent": zod.union([zod.object({
+  "givenAt": zod.iso.datetime({"offset":true}),
+  "textVersion": zod.string().describe('The version of the text agreed to')
+}),zod.null()]),
+  "doctorId": zod.uuid().describe('The doctor this account is: a decision names it'),
+  "firstName": zod.string(),
+  "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
+  "languages": zod.array(zod.string()).max(getMyPublicProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string(),
+  "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
+  "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
+  "textVersion": zod.enum(['2026-11']).describe('The version of the text the page shows now: a consent is given to it'),
+  "title": zod.string().nullable()
+})
+
+/**
+ * @summary Gives or withdraws one's own consent to the listing on the practice's page, at once; nobody can for someone else
+ */
+export const DecideMyPublicProfileParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const DecideMyPublicProfileBody = zod.object({
+  "consent": zod.boolean().describe('True: the page may list the profile; false: it no longer does'),
+  "doctorId": zod.uuid().describe('The doctor whose profile the person saw (MyPublicProfileDto.doctorId); CONFLICT when the account is another doctor by now. Never who decides: that is the token'),
+  "textVersion": zod.enum(['2026-11']).optional().describe('With consent true: the version of the text the person read, the current one')
+})
+
+export const decideMyPublicProfileResponseLanguagesMax = 12;
+
+
+
+export const DecideMyPublicProfileResponse = zod.object({
+  "consent": zod.union([zod.object({
+  "givenAt": zod.iso.datetime({"offset":true}),
+  "textVersion": zod.string().describe('The version of the text agreed to')
+}),zod.null()]),
+  "doctorId": zod.uuid().describe('The doctor this account is: a decision names it'),
+  "firstName": zod.string(),
+  "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
+  "languages": zod.array(zod.string()).max(decideMyPublicProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string(),
+  "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
+  "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
+  "textVersion": zod.enum(['2026-11']).describe('The version of the text the page shows now: a consent is given to it'),
+  "title": zod.string().nullable()
+})
+
+/**
  * @summary The practice's team and its doctors; practice management only
  */
 export const ListTeamParams = zod.object({
@@ -163,6 +223,116 @@ export const RevokeStaffInvitationParams = zod.object({
 })
 
 export const RevokeStaffInvitationResponse = zod.void()
+
+/**
+ * @summary The practice's doctors with their profiles; practice management only
+ */
+export const ListDoctorProfilesParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const listDoctorProfilesResponseDoctorsItemLanguagesMax = 12;
+
+
+
+export const ListDoctorProfilesResponse = zod.object({
+  "doctors": zod.array(zod.object({
+  "consent": zod.boolean().describe('The person\'s own consent to the listing on the practice\'s page is in force; only the person gives or withdraws it (BR-24)'),
+  "firstName": zod.string(),
+  "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
+  "id": zod.uuid(),
+  "languages": zod.array(zod.string()).max(listDoctorProfilesResponseDoctorsItemLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
+  "title": zod.string().nullable()
+})),
+  "locales": zod.array(zod.string()).describe('The languages the practice writes texts in')
+})
+
+/**
+ * @summary Adds a doctor's profile; the page lists it only after the person's own consent (BR-24); DOCTOR_LIMIT_REACHED at 200
+ */
+export const CreateDoctorProfileParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const createDoctorProfileBodyFirstNameMax = 60;
+
+export const createDoctorProfileBodyLanguagesMax = 12;
+
+export const createDoctorProfileBodyLastNameMax = 60;
+
+export const createDoctorProfileBodyTitleMax = 30;
+
+
+
+export const CreateDoctorProfileBody = zod.object({
+  "firstName": zod.string().max(createDoctorProfileBodyFirstNameMax),
+  "languages": zod.array(zod.string()).max(createDoctorProfileBodyLanguagesMax).optional().describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string().max(createDoctorProfileBodyLastNameMax),
+  "specialty": zod.record(zod.string(), zod.string()).optional().describe('At most 80 characters per language of the practice'),
+  "title": zod.string().max(createDoctorProfileBodyTitleMax).nullish()
+})
+
+export const createDoctorProfileResponseLanguagesMax = 12;
+
+
+
+export const CreateDoctorProfileResponse = zod.object({
+  "consent": zod.boolean().describe('The person\'s own consent to the listing on the practice\'s page is in force; only the person gives or withdraws it (BR-24)'),
+  "firstName": zod.string(),
+  "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
+  "id": zod.uuid(),
+  "languages": zod.array(zod.string()).max(createDoctorProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
+  "title": zod.string().nullable()
+})
+
+/**
+ * @summary Changes a doctor's profile, or hides it from the page and shows it again
+ */
+export const UpdateDoctorProfileParams = zod.object({
+  "doctorId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const updateDoctorProfileBodyFirstNameMax = 60;
+
+export const updateDoctorProfileBodyLanguagesMax = 12;
+
+export const updateDoctorProfileBodyLastNameMax = 60;
+
+export const updateDoctorProfileBodyTitleMax = 30;
+
+
+
+export const UpdateDoctorProfileBody = zod.object({
+  "firstName": zod.string().max(updateDoctorProfileBodyFirstNameMax).optional(),
+  "hidden": zod.boolean().optional().describe('True takes the profile off the practice\'s page whatever the person decided; false gives it back to the person\'s consent'),
+  "languages": zod.array(zod.string()).max(updateDoctorProfileBodyLanguagesMax).optional().describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string().max(updateDoctorProfileBodyLastNameMax).optional(),
+  "specialty": zod.record(zod.string(), zod.string()).optional().describe('At most 80 characters per language of the practice'),
+  "title": zod.string().max(updateDoctorProfileBodyTitleMax).nullish()
+})
+
+export const updateDoctorProfileResponseLanguagesMax = 12;
+
+
+
+export const UpdateDoctorProfileResponse = zod.object({
+  "consent": zod.boolean().describe('The person\'s own consent to the listing on the practice\'s page is in force; only the person gives or withdraws it (BR-24)'),
+  "firstName": zod.string(),
+  "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
+  "id": zod.uuid(),
+  "languages": zod.array(zod.string()).max(updateDoctorProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
+  "lastName": zod.string(),
+  "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
+  "title": zod.string().nullable()
+})
 
 /**
  * @summary Ends a member's access and every session of its account; not one's own

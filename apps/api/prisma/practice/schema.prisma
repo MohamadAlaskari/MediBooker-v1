@@ -279,8 +279,11 @@ model StaffConsent {
   givenAt       DateTime         @map("given_at") @db.Timestamptz(3)
   /// class: personal
   withdrawnAt   DateTime?        @map("withdrawn_at") @db.Timestamptz(3)
+  /// class: personal (the membership whose account gave it, as proof; null before M03 part 2b)
+  givenById     String?          @map("given_by_membership_id") @db.Uuid
 
   staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Restrict)
+  givenBy     Membership? @relation(fields: [givenById], references: [id], onDelete: SetNull)
 
   @@unique([staffMemberId, type], map: "staff_consents_active_key", where: raw("(withdrawn_at IS NULL)"))
   @@map("staff_consents")
@@ -600,6 +603,7 @@ model Membership {
 
   staffMember StaffMember?      @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
   invitations StaffInvitation[]
+  consents    StaffConsent[]
 
   @@map("memberships")
 }

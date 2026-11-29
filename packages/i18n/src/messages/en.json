@@ -55,6 +55,7 @@
     "ALREADY_A_MEMBER": "This person is already on the team. A deactivated member can be reactivated in the list.",
     "ALREADY_INVITED": "This address has an open invitation already. You can send it again from the list of invitations.",
     "INVITATION_LIMIT_REACHED": "There are too many open invitations, or this one was sent too often. Withdraw invitations that are no longer needed.",
+    "DOCTOR_LIMIT_REACHED": "The practice has as many doctor profiles as it can have.",
     "SLOT_HAS_APPOINTMENT": "An appointment holds this time. Please cancel or move it first."
   },
   "validation": {
@@ -578,7 +579,8 @@
       "patients": "Patients",
       "services": "Services",
       "team": "Team",
-      "settings": "Settings"
+      "settings": "Settings",
+      "profile": "My public profile"
     },
     "today": {
       "greeting": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}",
@@ -1000,7 +1002,7 @@
       "title": "Team",
       "summary": "{count, plural, one {# person} other {# people}} · {doctors, plural, one {# doctor} other {# doctors}}",
       "filters": "Show",
-      "filter": "{filter, select, DOCTORS {Doctors} STAFF {Practice team} MANAGEMENT {Practice management} INACTIVE {Deactivated} INVITATIONS {Invitations} other {All}}",
+      "filter": "{filter, select, DOCTORS {Doctors} STAFF {Practice team} MANAGEMENT {Practice management} INACTIVE {Deactivated} INVITATIONS {Invitations} PROFILES {Doctor profiles} other {All}}",
       "table": "The practice's team",
       "person": "Person",
       "role": "Role",
@@ -1096,6 +1098,76 @@
       "withdrawTitle": "Withdraw the invitation to {email}?",
       "withdrawBody": "Its link stops working at once. You can invite the address again later.",
       "cancel": "Cancel"
+    },
+    "profiles": {
+      "table": "The doctors' profiles",
+      "loading": "Loading the doctors' profiles",
+      "empty": "No doctor profile yet. Add one, then link it to the doctor's account.",
+      "add": "Add doctor profile",
+      "edit": "Edit",
+      "name": "Doctor",
+      "specialty": "Specialty",
+      "languages": "Languages",
+      "account": "Account",
+      "noAccount": "No account linked",
+      "page": "Practice page",
+      "listing": "{listing, select, LISTED {Listed} HIDDEN {Hidden by practice management} other {Not agreed yet}}",
+      "hide": "Hide from the page",
+      "show": "Show on the page again",
+      "addedNews": "The profile of {name} was added. It appears on the practice page only after the doctor agrees in their own profile.",
+      "savedNews": "The profile of {name} was saved.",
+      "hiddenNews": "The profile of {name} is no longer on the practice page.",
+      "shownNews": "The profile of {name} is on the practice page again, if the doctor agreed.",
+      "consentHintTitle": "Only the doctor decides",
+      "consentHintBody": "A profile appears on the practice page only after the doctor agrees under \"My public profile\". Practice management can hide a profile, but cannot agree for anyone."
+    },
+    "profileForm": {
+      "addTitle": "Add a doctor profile",
+      "editTitle": "Edit the profile of {name}",
+      "description": "What the practice page and the booking show of a doctor, once the doctor agrees.",
+      "title": "Title",
+      "titleHint": "For example Dr. Optional.",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "specialty": "Specialty ({language})",
+      "languages": "Languages spoken",
+      "required": "Enter this.",
+      "tooLong": "At most {max} characters.",
+      "invalid": "This cannot be saved as written.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "add": "Add"
+    },
+    "profileConfirm": {
+      "hideTitle": "Hide the profile of {name}?",
+      "hideBody": "The practice page no longer shows this doctor, whatever the doctor agreed. The times stay bookable under \"any doctor\".",
+      "showTitle": "Show the profile of {name} again?",
+      "showBody": "The practice page shows this doctor again if the doctor has agreed.",
+      "cancel": "Cancel"
+    },
+    "publicProfile": {
+      "title": "My public profile",
+      "loading": "Loading your profile",
+      "noProfile": "Your account is not linked to a doctor profile. Practice management links it on the team page.",
+      "preview": "What the practice page shows",
+      "noSpecialty": "No specialty given",
+      "languages": "Languages: {languages}",
+      "listingTitle": "{state, select, LISTED {Your profile is on the practice page} HIDDEN {Practice management hid your profile} TEAM_NOT_SHOWN {The practice page shows no team at the moment} other {Your profile is not on the practice page}}",
+      "listingBody": "{state, select, LISTED {Patients see it on the practice’s public page. You can withdraw your consent at any time.} HIDDEN {The page does not show it, whatever you decide. Your decision stays and applies when it is shown again.} TEAM_NOT_SHOWN {Your decision applies as soon as the page shows its team again.} other {It appears only after you agree below.}}",
+      "renew": "The text below changed since you agreed. Agree again to the current text.",
+      "consentTitle": "Before you agree",
+      "consentIntro": "With your consent, the practice's public page lists your profile:",
+      "consentFields": "your title, name, specialty and the languages you speak, without a photo;",
+      "consentPublic": "the page is on the public internet, and search engines can show it;",
+      "consentWithdraw": "you can withdraw your consent here at any time, and the practice page leaves your profile out at once;",
+      "consentCopies": "copies others made before, such as a search engine's, cannot be recalled at once; the page asks search engines not to keep copies;",
+      "consentAnyDoctor": "your free times can still appear without your name under \"any doctor\".",
+      "consentVersion": "Text version {version}",
+      "agree": "Agree and list my profile",
+      "agreeAgain": "Agree to the current text",
+      "withdraw": "Withdraw my consent",
+      "agreedNews": "Your consent was saved.",
+      "withdrawnNews": "Your consent was withdrawn. The practice page no longer shows your profile."
     }
   }
 }

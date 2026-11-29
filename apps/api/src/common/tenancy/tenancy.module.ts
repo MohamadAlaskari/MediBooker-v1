@@ -17,6 +17,7 @@ import { PracticeResolver } from './practice-resolver.js';
 import { PracticeRunner } from './practice-runner.js';
 import { PracticeSecrets } from './practice-secrets.js';
 import { PublishedPractices } from './published-practices.js';
+import { RevocationJournal } from './revocation-journal.js';
 
 /**
  * The tenancy layer (02 §5): the connection manager, practice resolution for
@@ -41,6 +42,7 @@ import { PublishedPractices } from './published-practices.js';
     PracticeRunner,
     PracticeSecrets,
     PublishedPractices,
+    RevocationJournal,
     { provide: APP_INTERCEPTOR, useClass: PracticeContextInterceptor },
   ],
   exports: [
@@ -54,6 +56,7 @@ import { PublishedPractices } from './published-practices.js';
     PracticeKeys,
     PracticeRunner,
     PublishedPractices,
+    RevocationJournal,
   ],
 })
 export class TenancyModule {}

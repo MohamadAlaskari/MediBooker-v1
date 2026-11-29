@@ -95,8 +95,11 @@ export function roleChangeOf(choice: RoleChoice): ChangeTeamRoleDto {
     : { role: 'STAFF', managesPractice: choice.managesPractice };
 }
 
-/** The tabs of W15: the views of the members, and the open invitations (M03 part 2). */
-export const TEAM_TABS = [...TEAM_FILTERS, 'INVITATIONS'] as const;
+/**
+ * The tabs of W15: the views of the members, the open invitations (M03 part 2a) and the doctors'
+ * profiles (part 2b).
+ */
+export const TEAM_TABS = [...TEAM_FILTERS, 'INVITATIONS', 'PROFILES'] as const;
 export type TeamTab = (typeof TEAM_TABS)[number];
 
 /** A tab's key as a tab; anything else is everyone. */

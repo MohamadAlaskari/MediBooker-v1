@@ -27,8 +27,14 @@ import type {
   AcceptStaffInvitationDto,
   ChangeTeamRoleDto,
   CreateStaffInvitationDto,
+  DoctorProfileDto,
+  DoctorProfileInputDto,
+  DoctorProfilePatchDto,
+  DoctorProfilesDto,
   MembershipDto,
+  MyPublicProfileDto,
   ProblemDetailsDto,
+  PublicProfileDecisionDto,
   StaffInvitationDto,
   StaffInvitationsDto,
   TeamDto,
@@ -58,7 +64,195 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListTeamUrl = (practiceId: string,) => {
+export const getGetMyPublicProfileUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/me/public-profile`
+}
+
+/**
+ * @summary One's own profile as the practice's page would show it, and one's consent to it
+ */
+export const getMyPublicProfile = async (practiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MyPublicProfileDto> => {
+
+  return apiFetch<MyPublicProfileDto>(getGetMyPublicProfileUrl(practiceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyPublicProfileQueryKey = (practiceId: string,) => {
+    return [
+    `/api/v1/practices/${practiceId}/me/public-profile`
+    ] as const;
+    }
+
+
+export const getGetMyPublicProfileQueryOptions = <TData = Awaited<ReturnType<typeof getMyPublicProfile>>, TError = ErrorType<ProblemDetailsDto>>(practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyPublicProfileQueryKey(practiceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyPublicProfile>>> = ({ signal }) => getMyPublicProfile(practiceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: practiceId !== null && practiceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyPublicProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getMyPublicProfile>>>
+export type GetMyPublicProfileQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useGetMyPublicProfile<TData = Awaited<ReturnType<typeof getMyPublicProfile>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPublicProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPublicProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPublicProfile<TData = Awaited<ReturnType<typeof getMyPublicProfile>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyPublicProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyPublicProfile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyPublicProfile<TData = Awaited<ReturnType<typeof getMyPublicProfile>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One's own profile as the practice's page would show it, and one's consent to it
+ */
+
+export function useGetMyPublicProfile<TData = Awaited<ReturnType<typeof getMyPublicProfile>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyPublicProfile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyPublicProfileQueryOptions(practiceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDecideMyPublicProfileUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/me/public-profile`
+}
+
+/**
+ * @summary Gives or withdraws one's own consent to the listing on the practice's page, at once; nobody can for someone else
+ */
+export const decideMyPublicProfile = async (practiceId: string,
+    publicProfileDecisionDto: PublicProfileDecisionDto, options?: Parameters<typeof apiFetch>[1]): Promise<MyPublicProfileDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<MyPublicProfileDto>(getDecideMyPublicProfileUrl(practiceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publicProfileDecisionDto)
+  }
+);}
+
+
+
+
+
+export const getDecideMyPublicProfileMutationKey = () => ['decideMyPublicProfile'] as const;
+
+export const getDecideMyPublicProfileMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMyPublicProfile>>, TError,DecideMyPublicProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideMyPublicProfile>>, TError,DecideMyPublicProfileMutationVariables, TContext> => {
+
+const mutationKey = getDecideMyPublicProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideMyPublicProfile>>, DecideMyPublicProfileMutationVariables> = (props) => {
+          const {practiceId,data} = props ?? {};
+
+          return  decideMyPublicProfile(practiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideMyPublicProfileMutationResult = NonNullable<Awaited<ReturnType<typeof decideMyPublicProfile>>>
+    export type DecideMyPublicProfileMutationBody = PublicProfileDecisionDto
+    export type DecideMyPublicProfileMutationError = ErrorType<ProblemDetailsDto>
+    export type DecideMyPublicProfileMutationVariables = {practiceId: string;data: PublicProfileDecisionDto}
+
+    /**
+ * @summary Gives or withdraws one's own consent to the listing on the practice's page, at once; nobody can for someone else
+ */
+export const useDecideMyPublicProfile = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMyPublicProfile>>, TError,DecideMyPublicProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideMyPublicProfile>>,
+        TError,
+        DecideMyPublicProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideMyPublicProfileMutationOptions(options), queryClient);
+    }
+    export const getListTeamUrl = (practiceId: string,) => {
 
 
 
@@ -583,6 +777,284 @@ export const useRevokeStaffInvitation = <TError = ErrorType<ProblemDetailsDto>,
         TContext
       > => {
       return useMutation(getRevokeStaffInvitationMutationOptions(options), queryClient);
+    }
+    export const getListDoctorProfilesUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/staff/doctors`
+}
+
+/**
+ * @summary The practice's doctors with their profiles; practice management only
+ */
+export const listDoctorProfiles = async (practiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorProfilesDto> => {
+
+  return apiFetch<DoctorProfilesDto>(getListDoctorProfilesUrl(practiceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDoctorProfilesQueryKey = (practiceId: string,) => {
+    return [
+    `/api/v1/practices/${practiceId}/staff/doctors`
+    ] as const;
+    }
+
+
+export const getListDoctorProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listDoctorProfiles>>, TError = ErrorType<ProblemDetailsDto>>(practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDoctorProfilesQueryKey(practiceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDoctorProfiles>>> = ({ signal }) => listDoctorProfiles(practiceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: practiceId !== null && practiceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListDoctorProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listDoctorProfiles>>>
+export type ListDoctorProfilesQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useListDoctorProfiles<TData = Awaited<ReturnType<typeof listDoctorProfiles>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDoctorProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listDoctorProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDoctorProfiles<TData = Awaited<ReturnType<typeof listDoctorProfiles>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listDoctorProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listDoctorProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListDoctorProfiles<TData = Awaited<ReturnType<typeof listDoctorProfiles>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The practice's doctors with their profiles; practice management only
+ */
+
+export function useListDoctorProfiles<TData = Awaited<ReturnType<typeof listDoctorProfiles>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDoctorProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListDoctorProfilesQueryOptions(practiceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreateDoctorProfileUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/staff/doctors`
+}
+
+/**
+ * @summary Adds a doctor's profile; the page lists it only after the person's own consent (BR-24); DOCTOR_LIMIT_REACHED at 200
+ */
+export const createDoctorProfile = async (practiceId: string,
+    doctorProfileInputDto: DoctorProfileInputDto, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorProfileDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DoctorProfileDto>(getCreateDoctorProfileUrl(practiceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(doctorProfileInputDto)
+  }
+);}
+
+
+
+
+
+export const getCreateDoctorProfileMutationKey = () => ['createDoctorProfile'] as const;
+
+export const getCreateDoctorProfileMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDoctorProfile>>, TError,CreateDoctorProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDoctorProfile>>, TError,CreateDoctorProfileMutationVariables, TContext> => {
+
+const mutationKey = getCreateDoctorProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDoctorProfile>>, CreateDoctorProfileMutationVariables> = (props) => {
+          const {practiceId,data} = props ?? {};
+
+          return  createDoctorProfile(practiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDoctorProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createDoctorProfile>>>
+    export type CreateDoctorProfileMutationBody = DoctorProfileInputDto
+    export type CreateDoctorProfileMutationError = ErrorType<ProblemDetailsDto>
+    export type CreateDoctorProfileMutationVariables = {practiceId: string;data: DoctorProfileInputDto}
+
+    /**
+ * @summary Adds a doctor's profile; the page lists it only after the person's own consent (BR-24); DOCTOR_LIMIT_REACHED at 200
+ */
+export const useCreateDoctorProfile = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDoctorProfile>>, TError,CreateDoctorProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createDoctorProfile>>,
+        TError,
+        CreateDoctorProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateDoctorProfileMutationOptions(options), queryClient);
+    }
+    export const getUpdateDoctorProfileUrl = (practiceId: string,
+    doctorId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/staff/doctors/${doctorId}`
+}
+
+/**
+ * @summary Changes a doctor's profile, or hides it from the page and shows it again
+ */
+export const updateDoctorProfile = async (practiceId: string,
+    doctorId: string,
+    doctorProfilePatchDto: DoctorProfilePatchDto, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorProfileDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DoctorProfileDto>(getUpdateDoctorProfileUrl(practiceId,doctorId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(doctorProfilePatchDto)
+  }
+);}
+
+
+
+
+
+export const getUpdateDoctorProfileMutationKey = () => ['updateDoctorProfile'] as const;
+
+export const getUpdateDoctorProfileMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDoctorProfile>>, TError,UpdateDoctorProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDoctorProfile>>, TError,UpdateDoctorProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateDoctorProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDoctorProfile>>, UpdateDoctorProfileMutationVariables> = (props) => {
+          const {practiceId,doctorId,data} = props ?? {};
+
+          return  updateDoctorProfile(practiceId,doctorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDoctorProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateDoctorProfile>>>
+    export type UpdateDoctorProfileMutationBody = DoctorProfilePatchDto
+    export type UpdateDoctorProfileMutationError = ErrorType<ProblemDetailsDto>
+    export type UpdateDoctorProfileMutationVariables = {practiceId: string;doctorId: string;data: DoctorProfilePatchDto}
+
+    /**
+ * @summary Changes a doctor's profile, or hides it from the page and shows it again
+ */
+export const useUpdateDoctorProfile = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDoctorProfile>>, TError,UpdateDoctorProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDoctorProfile>>,
+        TError,
+        UpdateDoctorProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateDoctorProfileMutationOptions(options), queryClient);
     }
     export const getDeactivateTeamMemberUrl = (practiceId: string,
     membershipId: string,) => {

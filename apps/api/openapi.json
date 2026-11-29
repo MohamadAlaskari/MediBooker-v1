@@ -2022,6 +2022,189 @@
         ],
         "type": "object"
       },
+      "DoctorProfileDto": {
+        "properties": {
+          "consent": {
+            "description": "The person's own consent to the listing on the practice's page is in force; only the person gives or withdraws it (BR-24)",
+            "type": "boolean"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "hidden": {
+            "description": "Practice management hid the profile from the page",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "languages": {
+            "description": "ISO 639 codes of the languages the doctor speaks, for example ar and en",
+            "example": [
+              "ar",
+              "en"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "membershipId": {
+            "description": "The membership whose account is this doctor; null when none is",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "specialty": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per language of the practice; a language without one is left out",
+            "type": "object"
+          },
+          "title": {
+            "example": "Dr.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "firstName",
+          "lastName",
+          "specialty",
+          "languages",
+          "hidden",
+          "consent",
+          "membershipId"
+        ],
+        "type": "object"
+      },
+      "DoctorProfileInputDto": {
+        "properties": {
+          "firstName": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "languages": {
+            "description": "ISO 639 codes of the languages the doctor speaks, for example ar and en",
+            "example": [
+              "ar",
+              "en"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "lastName": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "specialty": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "At most 80 characters per language of the practice",
+            "example": {
+              "ar": "طب عام",
+              "en": "General practice"
+            },
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 30,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName"
+        ],
+        "type": "object"
+      },
+      "DoctorProfilePatchDto": {
+        "properties": {
+          "firstName": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "hidden": {
+            "description": "True takes the profile off the practice's page whatever the person decided; false gives it back to the person's consent",
+            "type": "boolean"
+          },
+          "languages": {
+            "description": "ISO 639 codes of the languages the doctor speaks, for example ar and en",
+            "example": [
+              "ar",
+              "en"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "lastName": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "specialty": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "At most 80 characters per language of the practice",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 30,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "DoctorProfilesDto": {
+        "properties": {
+          "doctors": {
+            "items": {
+              "$ref": "#/components/schemas/DoctorProfileDto"
+            },
+            "type": "array"
+          },
+          "locales": {
+            "description": "The languages the practice writes texts in",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "doctors",
+          "locales"
+        ],
+        "type": "object"
+      },
       "EmailDto": {
         "properties": {
           "email": {
@@ -2058,6 +2241,7 @@
           "ALREADY_A_MEMBER",
           "ALREADY_INVITED",
           "INVITATION_LIMIT_REACHED",
+          "DOCTOR_LIMIT_REACHED",
           "SLOT_NOT_AVAILABLE",
           "SLOT_HAS_APPOINTMENT",
           "APPOINTMENT_OVERLAP",
@@ -2345,6 +2529,85 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "MyPublicProfileDto": {
+        "properties": {
+          "consent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicProfileConsentDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doctorId": {
+            "description": "The doctor this account is: a decision names it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "hidden": {
+            "description": "Practice management hid the profile from the page",
+            "type": "boolean"
+          },
+          "languages": {
+            "description": "ISO 639 codes of the languages the doctor speaks, for example ar and en",
+            "example": [
+              "ar",
+              "en"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "specialty": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per language of the practice",
+            "type": "object"
+          },
+          "teamShown": {
+            "description": "The practice's page shows its team at all",
+            "type": "boolean"
+          },
+          "textVersion": {
+            "description": "The version of the text the page shows now: a consent is given to it",
+            "enum": [
+              "2026-11"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "doctorId",
+          "title",
+          "firstName",
+          "lastName",
+          "specialty",
+          "languages",
+          "consent",
+          "hidden",
+          "teamShown",
+          "textVersion"
         ],
         "type": "object"
       },
@@ -2901,6 +3164,48 @@
         },
         "required": [
           "slug"
+        ],
+        "type": "object"
+      },
+      "PublicProfileConsentDto": {
+        "properties": {
+          "givenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "textVersion": {
+            "description": "The version of the text agreed to",
+            "type": "string"
+          }
+        },
+        "required": [
+          "textVersion",
+          "givenAt"
+        ],
+        "type": "object"
+      },
+      "PublicProfileDecisionDto": {
+        "properties": {
+          "consent": {
+            "description": "True: the page may list the profile; false: it no longer does",
+            "type": "boolean"
+          },
+          "doctorId": {
+            "description": "The doctor whose profile the person saw (MyPublicProfileDto.doctorId); CONFLICT when the account is another doctor by now. Never who decides: that is the token",
+            "format": "uuid",
+            "type": "string"
+          },
+          "textVersion": {
+            "description": "With consent true: the version of the text the person read, the current one",
+            "enum": [
+              "2026-11"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "consent",
+          "doctorId"
         ],
         "type": "object"
       },
@@ -9622,6 +9927,234 @@
         ]
       }
     },
+    "/api/v1/practices/{practiceId}/me/public-profile": {
+      "get": {
+        "operationId": "getMyPublicProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPublicProfileDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One's own profile as the practice's page would show it, and one's consent to it",
+        "tags": [
+          "team"
+        ]
+      },
+      "patch": {
+        "operationId": "decideMyPublicProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicProfileDecisionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPublicProfileDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gives or withdraws one's own consent to the listing on the practice's page, at once; nobody can for someone else",
+        "tags": [
+          "team"
+        ]
+      }
+    },
     "/api/v1/practices/{practiceId}/opening-hours": {
       "get": {
         "operationId": "getOpeningHours",
@@ -12212,6 +12745,363 @@
           }
         ],
         "summary": "Withdraws an open invitation: its link stops working at once",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/staff/doctors": {
+      "get": {
+        "operationId": "listDoctorProfiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorProfilesDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The practice's doctors with their profiles; practice management only",
+        "tags": [
+          "team"
+        ]
+      },
+      "post": {
+        "operationId": "createDoctorProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorProfileInputDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorProfileDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adds a doctor's profile; the page lists it only after the person's own consent (BR-24); DOCTOR_LIMIT_REACHED at 200",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/staff/doctors/{doctorId}": {
+      "patch": {
+        "operationId": "updateDoctorProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doctorId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoctorProfilePatchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorProfileDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Changes a doctor's profile, or hides it from the page and shows it again",
         "tags": [
           "team"
         ]

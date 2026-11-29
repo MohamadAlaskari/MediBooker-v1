@@ -9,11 +9,13 @@ import type { AccessChange } from '../../common/tenancy/practice-access-index.js
 import { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import { PracticeRunner } from '../../common/tenancy/practice-runner.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
+import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf } from '../../common/time/convert.js';
 import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
 import type { StaffRole } from '../../generated/practice/enums.js';
+import { endConsentOf, type Revoked } from './consent-end.js';
 
 /** The doctor named for the link is none of the practice's doctors: nothing changes. */
 class NoSuchDoctorError extends Error {
@@ -68,6 +70,10 @@ export interface StaffRoleOptions {
 interface Written {
   readonly version: bigint;
   readonly managesPractice: boolean;
+  /** A membership ended: the revocation journal's entry after the commit (ADR 0005 §8). */
+  readonly revoked?: { readonly version: bigint; readonly taken: Revocation };
+  /** The consent of a doctor this account stopped being, ended (BR-24). */
+  readonly ended?: Revoked;
 }
 
 /**
@@ -119,6 +125,12 @@ export class StaffRoles {
             this.write(user.id, role, managesPractice, operator, change, providerId),
           );
           if (done !== undefined) await this.relay.applyNow(practiceId, done.version, change);
+          if (done?.revoked !== undefined) {
+            await this.relay.journalNow(practiceId, done.revoked.version, done.revoked.taken);
+          }
+          if (done?.ended !== undefined) {
+            await this.relay.journalNow(practiceId, done.ended.version, done.ended.taken);
+          }
           return done;
         },
         { purpose: 'job' },
@@ -168,7 +180,7 @@ export class StaffRoles {
       ORDER BY id FOR UPDATE`;
     const before = await db.membership.findUnique({
       where: { userId },
-      select: { managesPractice: true, status: true },
+      select: { managesPractice: true, status: true, staffMemberId: true },
     });
     const managedBefore = before?.status === 'ACTIVE' && before.managesPractice;
     const managesAfter = role !== null && (managesPractice ?? before?.managesPractice ?? false);
@@ -210,9 +222,9 @@ export class StaffRoles {
         });
       }
     }
-    const { id } = await db.membership.findUniqueOrThrow({
+    const { id, staffMemberId: linkAfter } = await db.membership.findUniqueOrThrow({
       where: { userId },
-      select: { id: true },
+      select: { id: true, staffMemberId: true },
     });
     await this.audit.recordOperator({
       operator,
@@ -227,7 +239,33 @@ export class StaffRoles {
         subjectId: providerId,
       });
     }
-    return { version: await this.relay.recordAccessChange(change), managesPractice: managesAfter };
+    // A consent is the person's: the doctor this account stops being is listed no longer (BR-24).
+    const linkBefore = before?.staffMemberId ?? null;
+    const ended =
+      linkBefore !== null && linkBefore !== linkAfter
+        ? await endConsentOf(
+            { txHost: this.practiceTx, relay: this.relay, clock: this.clock },
+            linkBefore,
+            'link',
+            (action, subjectId) => this.audit.recordOperator({ operator, action, subjectId }),
+          )
+        : undefined;
+    const version = await this.relay.recordAccessChange(change);
+    if (role !== null) {
+      return { version, managesPractice: managesAfter, ...(ended === undefined ? {} : { ended }) };
+    }
+    // For a restore of the practice's database from before now (ADR 0005 §8).
+    const taken: Revocation = {
+      kind: 'MEMBERSHIP_REMOVED',
+      subjectId: id,
+      occurredAt: this.clock.now().toString(),
+    };
+    return {
+      version,
+      managesPractice: managesAfter,
+      revoked: { version: await this.relay.recordRevocation(taken), taken },
+      ...(ended === undefined ? {} : { ended }),
+    };
   }
 
   /**

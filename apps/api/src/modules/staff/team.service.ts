@@ -17,11 +17,13 @@ import type { AccessChange } from '../../common/tenancy/practice-access-index.js
 import { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import { requirePracticeContext } from '../../common/tenancy/practice-context.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
+import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf } from '../../common/time/convert.js';
 import type { AccountNotificationTemplate } from '../../generated/platform/enums.js';
 import type { MembershipStatus, StaffRole } from '../../generated/practice/enums.js';
 import { AccountNotifications } from '../notifications/account-notifications.js';
+import { endConsentOf, type Revoked } from './consent-end.js';
 import { requireStillManaging } from './management-lock.js';
 import type { ChangeTeamRoleDto, TeamDoctorDto, TeamDto, TeamMemberDto } from './team.dto.js';
 
@@ -92,6 +94,12 @@ interface AccessEvent {
   readonly member: Member;
   readonly version: bigint;
   readonly change: AccessChange;
+}
+
+/** What the revocation journal gets after the commit (ADR 0005 §8). */
+interface RevocationEvent {
+  readonly version: bigint;
+  readonly taken: Revocation;
 }
 
 /**
@@ -188,8 +196,9 @@ export class Team {
     if (input.role !== 'DOCTOR' && typeof input.providerId === 'string') throw providerProblem();
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     let changed: Member | undefined;
+    let ended: Revoked | undefined;
     try {
-      changed = await this.practiceTx.withTransaction(async () => {
+      ({ changed, ended } = await this.practiceTx.withTransaction(async () => {
         const member = await this.lockedMember(membershipId);
         // A deactivated member comes back first, with its place as it was.
         if (member.status !== 'ACTIVE') throw new DomainException('CONFLICT');
@@ -205,7 +214,7 @@ export class Team {
           member.role === input.role &&
           member.managesPractice === input.managesPractice &&
           member.staffMemberId === link;
-        if (same) return undefined;
+        if (same) return { changed: undefined, ended: undefined };
         await this.practiceTx.tx.membership.update({
           where: { id: member.id },
           data: { role: input.role, managesPractice: input.managesPractice, staffMemberId: link },
@@ -220,14 +229,22 @@ export class Team {
           if (member.staffMemberId !== null) await record(TEAM_AUDIT.unlink, member.staffMemberId);
           if (link !== null) await record(TEAM_AUDIT.link, link);
         }
-        return member;
-      });
+        // A consent is the person's: the doctor this account stops being is listed no longer.
+        const gone =
+          member.staffMemberId !== null && member.staffMemberId !== link
+            ? await endConsentOf(this.consents(), member.staffMemberId, 'link', record)
+            : undefined;
+        return { changed: member, ended: gone };
+      }));
     } catch (error) {
       // Another account is this doctor already: one doctor, one account (M04).
       if (isPrismaKnownRequestError(error) && error.code === 'P2002') {
         throw new DomainException('DOCTOR_ALREADY_LINKED');
       }
       throw error;
+    }
+    if (ended !== undefined) {
+      await this.relay.journalNow(practice.id, ended.version, ended.taken);
     }
     if (changed !== undefined && changed.userId !== actor.userId) {
       await this.tell(changed, 'TEAM_ROLE_CHANGED');
@@ -249,7 +266,9 @@ export class Team {
     if (!isUuid(membershipId)) throw new DomainException('NOT_FOUND');
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     const event = await this.practiceTx.withTransaction(
-      async (): Promise<AccessEvent | undefined> => {
+      async (): Promise<
+        (AccessEvent & { readonly revoked: RevocationEvent; readonly ended?: Revoked }) | undefined
+      > => {
         const member = await this.lockedMember(membershipId);
         if (member.userId === actor.userId) throw new DomainException('NOT_ON_YOURSELF');
         if (member.status !== 'ACTIVE') return undefined;
@@ -264,24 +283,37 @@ export class Team {
           subjectId: member.id,
           ipHash,
         });
+        const record = (action: string, subjectId: string): Promise<void> =>
+          this.audit.record({ userId: actor.userId, action, subjectId, ipHash });
+        let ended: Revoked | undefined;
         if (member.staffMemberId !== null) {
-          await this.audit.record({
-            userId: actor.userId,
-            action: TEAM_AUDIT.unlink,
-            subjectId: member.staffMemberId,
-            ipHash,
-          });
+          await record(TEAM_AUDIT.unlink, member.staffMemberId);
+          // A consent is the person's: a doctor who leaves is listed no longer.
+          ended = await endConsentOf(this.consents(), member.staffMemberId, 'link', record);
         }
         const change: AccessChange = { userId: member.userId, capacity: 'STAFF', active: false };
+        const version = await this.relay.recordAccessChange(change);
+        // For a restore of the practice's database from before now (ADR 0005 §8).
+        const taken: Revocation = {
+          kind: 'MEMBERSHIP_REMOVED',
+          subjectId: member.id,
+          occurredAt: this.clock.now().toString(),
+        };
         return {
           member,
-          version: await this.relay.recordAccessChange(change),
+          version,
           change,
+          revoked: { version: await this.relay.recordRevocation(taken), taken },
+          ...(ended === undefined ? {} : { ended }),
         };
       },
     );
     if (event !== undefined) {
       await this.relay.applyNow(practice.id, event.version, event.change);
+      await this.relay.journalNow(practice.id, event.revoked.version, event.revoked.taken);
+      if (event.ended !== undefined) {
+        await this.relay.journalNow(practice.id, event.ended.version, event.ended.taken);
+      }
       await this.endSessions(actor, event.member);
     }
     return this.memberOf(actor, membershipId);
@@ -435,6 +467,11 @@ export class Team {
     // Another manager may have taken the caller's management away since the request began.
     if (caller !== undefined) await requireStillManaging(this.practiceTx, caller.membershipId);
     return member;
+  }
+
+  /** What ending a consent needs, in the team's transaction (consent-end.ts). */
+  private consents(): Parameters<typeof endConsentOf>[0] {
+    return { txHost: this.practiceTx, relay: this.relay, clock: this.clock };
   }
 
   /** Under the lock of lockedMember: some other active member keeps practice management. */

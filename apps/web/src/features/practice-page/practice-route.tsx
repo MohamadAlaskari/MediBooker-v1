@@ -30,6 +30,8 @@ export async function practiceMetadata(locale: Locale, slug: string): Promise<Me
     // It names the practice already: the layout's template would name it twice.
     title: { absolute: t('metaTitle', { name }) },
     description: practice.about ?? t('metaDescription', { name }),
+    // It lists people who agreed (BR-24): search engines keep no copy that outlives a withdrawal.
+    robots: { index: true, follow: true, noarchive: true },
     alternates: {
       canonical: practicePath(locale, practice.slug),
       languages: Object.fromEntries(

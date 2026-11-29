@@ -909,9 +909,10 @@ test.describe('the team (08 M03, W15)', () => {
     await expect(people).toHaveCount(4);
     await expectAccessibleAtBothWidths(page, 'the team');
 
-    // The views by place: the doctors, and the deactivated on their own.
+    // The views by place: the doctors, and the deactivated on their own. A tab's name begins with
+    // its view ("ملفات الأطباء", the doctors' profiles, holds "الأطباء" too), then its count.
     const view = (filter: string) =>
-      page.getByRole('tab', { name: new RegExp(selected(d.team.filter, filter)) });
+      page.getByRole('tab', { name: new RegExp(`^${selected(d.team.filter, filter)}`) });
     await view('DOCTORS').click();
     await expect(people).toHaveText([/Lina Example/]);
     await view('INACTIVE').click();

@@ -66,7 +66,12 @@ export function DashboardGate({
     const { role, managesPractice, providerId } = membership.data;
     return (
       <DeskContext.Provider value={{ practiceId, role, managesPractice, providerId }}>
-        <DashboardShell brand={brand} role={role} managesPractice={managesPractice}>
+        <DashboardShell
+          brand={brand}
+          role={role}
+          managesPractice={managesPractice}
+          hasProfile={providerId !== null}
+        >
           {children}
         </DashboardShell>
         <IdleSignOut

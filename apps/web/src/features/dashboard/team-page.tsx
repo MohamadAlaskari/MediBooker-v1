@@ -5,6 +5,7 @@ import {
   reactivateTeamMember,
   resetTeamSecondFactor,
   useChangeTeamRole,
+  useListDoctorProfiles,
   useListStaffInvitations,
   useListTeam,
   type TeamDto,
@@ -26,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/u
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
+import { DoctorProfilesPanel } from './doctor-profiles';
 import { InvitationsTable, InviteDialog } from './team-invitations';
 import { useAfterTeamChange } from './team-queries';
 import {
@@ -432,7 +434,8 @@ function TeamTable({
  * doctor an account is, whether its second factor is set up; the views by place; and changing a
  * role, deactivating and reactivating, and resetting a lost authenticator app. With M03 part 2 the
  * invitations (W16, E09): inviting, and the open invitations as a view of their own, sent again or
- * withdrawn.
+ * withdrawn. With part 2b the doctors' profiles: adding, correcting and hiding one; whether the
+ * page lists it is the doctor's own decision (BR-24).
  */
 export function TeamPage(): ReactNode {
   const t = useTranslations('dashboard.team');
@@ -443,6 +446,10 @@ export function TeamPage(): ReactNode {
   const invitations = useListStaffInvitations(practiceId, {
     query: { enabled: managesPractice, retry: false },
   });
+  const profiles = useListDoctorProfiles(practiceId, {
+    query: { enabled: managesPractice, retry: false },
+  });
+  const profilesTable = useTranslations('dashboard.profiles');
   const [tab, setTab] = useState<TeamTab>('ALL');
   const [news, setNews] = useState('');
   const newsRef = useRef<HTMLParagraphElement>(null);
@@ -453,7 +460,11 @@ export function TeamPage(): ReactNode {
   const members = data === undefined ? [] : sortedTeam(data.members, locale);
   const counts = countsOf(members);
   const countOf = (id: TeamTab): number =>
-    id === 'INVITATIONS' ? (invitations.data?.invitations.length ?? 0) : counts[id];
+    id === 'INVITATIONS'
+      ? (invitations.data?.invitations.length ?? 0)
+      : id === 'PROFILES'
+        ? (profiles.data?.doctors.length ?? 0)
+        : counts[id];
   const number = new Intl.NumberFormat(locale);
   return (
     <>
@@ -502,7 +513,7 @@ export function TeamPage(): ReactNode {
             setTab(tabOf(key));
           }}
         >
-          {/* Six views are wider than a phone: the row of tabs scrolls, not the page. */}
+          {/* Seven views are wider than a phone: the row of tabs scrolls, not the page. */}
           <div className="relative overflow-x-auto p-1">
             <TabList aria-label={t('filters')}>
               {TEAM_TABS.map((id) => (
@@ -546,6 +557,17 @@ export function TeamPage(): ReactNode {
                 </p>
               )}
             </section>
+          </TabPanel>
+          <TabPanel id="PROFILES">
+            {profiles.data !== undefined ? (
+              <DoctorProfilesPanel list={profiles.data} team={data} onDone={setNews} />
+            ) : profiles.isError ? (
+              <FormError error={profiles.error} />
+            ) : (
+              <p role="status" className="text-body-default text-text-secondary">
+                {profilesTable('loading')}
+              </p>
+            )}
           </TabPanel>
         </Tabs>
       )}

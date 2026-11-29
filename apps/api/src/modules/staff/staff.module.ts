@@ -4,6 +4,9 @@ import { SecurityModule } from '../../common/security/security.module.js';
 import { TenancyModule } from '../../common/tenancy/tenancy.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { DoctorProfilesController, PublicProfileController } from './doctor-profiles.controller.js';
+import { DoctorProfiles } from './doctor-profiles.service.js';
+import { PublicProfiles } from './public-profiles.service.js';
 import { MembershipController } from './staff.controller.js';
 import { StaffInvitationsController } from './staff-invitations.controller.js';
 import { StaffInvitations } from './staff-invitations.service.js';
@@ -13,12 +16,19 @@ import { Team } from './team.service.js';
 
 /**
  * The staff of a practice (A04): the own membership, the operator's role command, the team page of
- * practice management (M03 part 1, D17) and its invitations (M03 part 2, E09).
+ * practice management (M03 part 1, D17), its invitations (M03 part 2a, E09), and the doctors'
+ * profiles with each person's own consent to the listing on the practice's page (part 2b, BR-24).
  */
 @Module({
   imports: [AuthModule, PlatformDatabaseModule, SecurityModule, TenancyModule, NotificationsModule],
-  controllers: [MembershipController, TeamController, StaffInvitationsController],
-  providers: [StaffRoles, Team, StaffInvitations],
+  controllers: [
+    MembershipController,
+    PublicProfileController,
+    DoctorProfilesController,
+    TeamController,
+    StaffInvitationsController,
+  ],
+  providers: [StaffRoles, Team, StaffInvitations, DoctorProfiles, PublicProfiles],
   exports: [StaffRoles],
 })
 export class StaffModule {}

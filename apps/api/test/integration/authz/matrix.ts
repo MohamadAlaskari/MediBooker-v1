@@ -36,6 +36,12 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   resendStaffInvitation: { account: 403 },
   revokeStaffInvitation: { account: 403 },
   acceptStaffInvitation: { account: 404 },
+  // The doctors' profiles and one's own consent (M03 part 2b): MFA_REQUIRED before anything else.
+  listDoctorProfiles: { account: 403 },
+  createDoctorProfile: { account: 403 },
+  updateDoctorProfile: { account: 403 },
+  getMyPublicProfile: { account: 403 },
+  decideMyPublicProfile: { account: 403 },
   getProfile: { account: 200 },
   updateProfile: { account: 200 },
   listMyPractices: { account: 200 },

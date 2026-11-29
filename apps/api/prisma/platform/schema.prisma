@@ -123,8 +123,9 @@ model Practice {
   updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   cluster DatabaseCluster? @relation(fields: [clusterId], references: [id], onDelete: Restrict)
-  slugs   PracticeSlug[]
-  access  PracticeAccess[]
+  slugs       PracticeSlug[]
+  access      PracticeAccess[]
+  revocations RevocationJournal[]
 
   @@map("practices")
 }
@@ -325,6 +326,40 @@ model PracticeAccess {
   @@id([userId, practiceId, capacity])
   @@index([practiceId])
   @@map("practice_access")
+}
+
+/// What a practice took back (ADR 0005 §1.1, §8), so that a restore of its database from before can
+/// take it back again: a membership ended, a consent withdrawn, a profile practice management hid.
+/// Later: a family link revoked, a note entered in error.
+enum RevocationKind {
+  MEMBERSHIP_REMOVED
+  CONSENT_WITHDRAWN
+  PROFILE_HIDDEN
+
+  @@map("revocation_kind")
+}
+
+/// The revocation journal: ids only, one entry per event of the practice's integration outbox, at
+/// least once. Append-only for the app (migration); the practice's purge removes its entries.
+model RevocationJournal {
+  /// class: health (ADR 0005 §1.1: an allowlisted table; never in a log line with the subject)
+  practiceId    String         @map("practice_id") @db.Uuid
+  /// class: public (the outbox event's id in the practice: the key of an entry)
+  sourceVersion BigInt         @map("source_version")
+  /// class: health
+  kind          RevocationKind
+  /// class: health (the row the practice took back: a membership, a consent, a profile)
+  subjectId     String         @map("subject_id") @db.Uuid
+  /// class: health (when the practice took it back)
+  occurredAt    DateTime       @map("occurred_at") @db.Timestamptz(3)
+  /// class: public
+  recordedAt    DateTime       @map("recorded_at") @db.Timestamptz(3)
+
+  practice Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+
+  @@id([practiceId, sourceVersion])
+  @@index([practiceId, occurredAt])
+  @@map("revocation_journal")
 }
 
 /// What a person enters at sign-up (D16 option B, RT-90): one entry, copied into a practice when

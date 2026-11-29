@@ -10,6 +10,7 @@ describe('REVIEWED_LOG_FIELDS', () => {
       'reasonCode',
       'succeeded',
       'failed',
+      'eventId',
     ]);
   });
 
