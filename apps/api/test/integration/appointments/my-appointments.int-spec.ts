@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { PRACTICE_SCHEMA_REQUIRED } from '../../../src/generated/schema-versions.js';
 import { changeRegistry } from '../probes/registry.js';
 import { withClient } from '../support/sql.js';
-import { API, type Fixture, type Person, useBookingWorld } from './booking-world.js';
+import { API, type Fixture, NOW, type Person, useBookingWorld } from './booking-world.js';
 
 interface MyAppointments {
   items: { id: string; practiceId: string; startsAt: string }[];
@@ -168,10 +168,12 @@ describe('my appointments beyond the first practices (ADR 0005 §9.1)', () => {
     const who = await world.person();
     await world.join(who, world.alNoor());
     await world.join(who, world.lindenhof());
+    // An hour before the world's clock, which wrote both rows: the database's own clock runs on, and
+    // from the day of NOW on an hour before it was later than both.
     await withClient(world.platformOwnerUrl(), (platform) =>
       platform.query(
-        "UPDATE practice_access SET updated_at = now() - interval '1 hour' WHERE user_id = $1 AND practice_id = $2",
-        [who.userId, world.alNoor().practice.practiceId],
+        "UPDATE practice_access SET updated_at = $3::timestamptz - interval '1 hour' WHERE user_id = $1 AND practice_id = $2",
+        [who.userId, world.alNoor().practice.practiceId, NOW.toString()],
       ),
     );
     const response = await world
