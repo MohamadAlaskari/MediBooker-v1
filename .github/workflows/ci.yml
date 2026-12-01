@@ -391,6 +391,10 @@ jobs:
       - name: Start the development stack
         run: node scripts/medibooker.ts dev up
 
+      # The stacks start empty since 2026-12-01: the smoke test needs the demo practices.
+      - name: Fill the demo practices of the development stack
+        run: node scripts/medibooker.ts dev seed
+
       - name: Run the smoke test of the development stack
         run: node scripts/medibooker.ts dev smoke
 
