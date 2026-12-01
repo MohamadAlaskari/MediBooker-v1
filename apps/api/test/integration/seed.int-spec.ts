@@ -61,12 +61,18 @@ describe('the seed (08 F04)', () => {
       ).toEqual([]);
       const settings = await withClient(databases.superuserUrl(databaseName), async (client) => {
         const result = await client.query<Row>(
-          'SELECT time_zone AS "timeZone", default_locale AS "defaultLocale" FROM practice_settings',
+          `SELECT time_zone AS "timeZone", default_locale AS "defaultLocale",
+             supported_locales AS "supportedLocales" FROM practice_settings`,
         );
         return result.rows;
       });
+      // The languages each offers: lindenhof German and English since 2026-12-01.
       expect(settings).toEqual([
-        { timeZone: practice.timeZone, defaultLocale: practice.defaultLocale },
+        {
+          timeZone: practice.timeZone,
+          defaultLocale: practice.defaultLocale,
+          supportedLocales: practice.supportedLocales,
+        },
       ]);
     }
   }

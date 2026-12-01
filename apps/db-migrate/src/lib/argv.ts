@@ -20,11 +20,14 @@ export type Command =
   | {
       readonly kind: 'practice-create';
       readonly slug: string;
-      readonly names: { readonly ar: string; readonly en: string };
+      /** The practice's name in each language it offers. */
+      readonly names: Readonly<Record<string, string>>;
+      /** The languages it offers, the default first unless --default-locale names another. */
+      readonly locales: readonly string[];
       readonly market: string;
       readonly clusterId: string | undefined;
       readonly timeZone: string | undefined;
-      readonly defaultLocale: string | undefined;
+      readonly defaultLocale: string;
     }
   | { readonly kind: 'verify'; readonly practiceId: string | undefined }
   | { readonly kind: 'roles-reconcile'; readonly practiceId: string | undefined }
@@ -34,7 +37,7 @@ export const USAGE = [
   'medibooker-db migrate platform|all',
   'medibooker-db migrate practices [--practice <id>]',
   'medibooker-db provision <practiceId> --market <CC> [--cluster <id>] [--time-zone <IANA>] [--default-locale <locale>]',
-  'medibooker-db practice create --slug <slug> --name-ar <name> --name-en <name> --market <CC> [--cluster <id>] [--time-zone <IANA>] [--default-locale <locale>]',
+  'medibooker-db practice create --slug <slug> --name <locale>=<name> [--name <locale>=<name> …] [--locales <locale,…>] --market <CC> [--cluster <id>] [--time-zone <IANA>] [--default-locale <locale>] (--name-ar <name> and --name-en <name> stand for --name ar=… and --name en=…)',
   'medibooker-db verify [--practice <id>]',
   'medibooker-db roles reconcile [--practice <id>]',
   'medibooker-db reset-local',
@@ -52,6 +55,8 @@ const OPTIONS = {
   slug: { type: 'string' },
   'name-ar': { type: 'string' },
   'name-en': { type: 'string' },
+  name: { type: 'string', multiple: true },
+  locales: { type: 'string' },
 } as const;
 
 type OptionName = keyof typeof OPTIONS;
@@ -89,7 +94,9 @@ function practiceOption(value: string | undefined): string | undefined | null {
 
 function interpret(
   positionals: readonly string[],
-  values: Partial<Record<OptionName, string>>,
+  values: Partial<Record<Exclude<OptionName, 'name'>, string>> & {
+    readonly name?: readonly string[] | undefined;
+  },
 ): Command | undefined {
   const given = new Set(Object.keys(values));
   const allows = (...names: OptionName[]): boolean =>
@@ -131,24 +138,33 @@ function interpret(
     verb === 'practice' &&
     argument === 'create' &&
     rest.length === 0 &&
-    allows('slug', 'name-ar', 'name-en', 'market', 'cluster', 'time-zone', 'default-locale')
+    allows(
+      'slug',
+      'name',
+      'name-ar',
+      'name-en',
+      'locales',
+      'market',
+      'cluster',
+      'time-zone',
+      'default-locale',
+    )
   ) {
-    const { slug, 'name-ar': nameAr, 'name-en': nameEn, market, cluster } = values;
-    const { 'time-zone': timeZone, 'default-locale': defaultLocale } = values;
+    const { slug, market, cluster, 'time-zone': timeZone } = values;
     // The slug and the names are judged by the command, which answers why (SLUG_NOT_ALLOWED).
-    if (slug === undefined || nameAr === undefined || nameEn === undefined) return undefined;
+    if (slug === undefined) return undefined;
     if (market === undefined || !MARKET.test(market)) return undefined;
     if (cluster !== undefined && !isClusterId(cluster)) return undefined;
     if (timeZone !== undefined && !isTimeZone(timeZone)) return undefined;
-    if (defaultLocale !== undefined && !LOCALE.test(defaultLocale)) return undefined;
+    const languages = practiceLanguagesOf(values);
+    if (languages === undefined) return undefined;
     return {
       kind: 'practice-create',
       slug,
-      names: { ar: nameAr, en: nameEn },
+      ...languages,
       market,
       clusterId: cluster,
       timeZone,
-      defaultLocale,
     };
   }
   if (verb === 'verify' && argument === undefined && allows('practice')) {
@@ -161,6 +177,50 @@ function interpret(
     return { kind: 'reset-local' };
   }
   return undefined;
+}
+
+/**
+ * The languages of a new practice and its name in each: `--name <locale>=<name>` once per language
+ * (`--name-ar`, `--name-en` as before), the languages from `--locales` or else in the order of the
+ * names, the default from `--default-locale` or else the first language. Every language needs a
+ * name, and no name is for a language the practice does not offer.
+ */
+function practiceLanguagesOf(values: {
+  readonly name?: readonly string[] | undefined;
+  readonly 'name-ar'?: string | undefined;
+  readonly 'name-en'?: string | undefined;
+  readonly locales?: string | undefined;
+  readonly 'default-locale'?: string | undefined;
+}):
+  | {
+      readonly names: Readonly<Record<string, string>>;
+      readonly locales: readonly string[];
+      readonly defaultLocale: string;
+    }
+  | undefined {
+  const names = new Map<string, string>();
+  const pairs: [string, string | undefined][] = [
+    ...(values.name ?? []).map((pair): [string, string | undefined] => {
+      const at = pair.indexOf('=');
+      return at <= 0 ? ['', undefined] : [pair.slice(0, at), pair.slice(at + 1)];
+    }),
+    ...(values['name-ar'] === undefined ? [] : [['ar', values['name-ar']] as [string, string]]),
+    ...(values['name-en'] === undefined ? [] : [['en', values['name-en']] as [string, string]]),
+  ];
+  for (const [locale, name] of pairs) {
+    if (name === undefined || !LOCALE.test(locale) || names.has(locale)) return undefined;
+    names.set(locale, name);
+  }
+  const locales =
+    values.locales === undefined
+      ? [...names.keys()]
+      : values.locales.split(',').map((locale) => locale.trim());
+  if (locales.length === 0 || new Set(locales).size !== locales.length) return undefined;
+  if (locales.some((locale) => !LOCALE.test(locale) || !names.has(locale))) return undefined;
+  if (names.size !== locales.length) return undefined;
+  const defaultLocale = values['default-locale'] ?? locales[0];
+  if (defaultLocale === undefined || !locales.includes(defaultLocale)) return undefined;
+  return { names: Object.fromEntries(names), locales, defaultLocale };
 }
 
 /**

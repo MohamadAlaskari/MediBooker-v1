@@ -1,6 +1,6 @@
 # MediBooker
 
-Online appointment booking for medical practices. Patients book, reschedule and cancel appointments in a mobile app or on the web. Practice staff manage availability, appointments, patients and services in a web dashboard and see new bookings live. Languages: Arabic (default, right-to-left) and English.
+Online appointment booking for medical practices. Patients book, reschedule and cancel appointments in a mobile app or on the web. Practice staff manage availability, appointments, patients and services in a web dashboard and see new bookings live. Languages: Arabic (default, right-to-left), English and German.
 
 ## Run it
 

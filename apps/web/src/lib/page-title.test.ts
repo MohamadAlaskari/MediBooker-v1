@@ -29,10 +29,11 @@ describe('pageTitle', () => {
   it('writes the text of the page in its language; the root layout adds the practice', async () => {
     await expect(titleOf('portal.list.title', 'en')).resolves.toBe('My appointments');
     await expect(titleOf('portal.list.title', 'ar')).resolves.toBe(messages.ar.portal.list.title);
+    await expect(titleOf('portal.list.title', 'de')).resolves.toBe(messages.de.portal.list.title);
   });
 
   it('says nothing for a language that does not exist, which is a 404 anyway', async () => {
-    await expect(titleOf('portal.list.title', 'de')).resolves.toBeUndefined();
+    await expect(titleOf('portal.list.title', 'fr')).resolves.toBeUndefined();
   });
 
   it('is on every page, because axe and the tests of a page do not notice its absence', () => {

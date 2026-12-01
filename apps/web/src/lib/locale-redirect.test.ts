@@ -6,14 +6,15 @@ describe('localeRedirectPath (03 §4)', () => {
     ['/', null, '/ar'],
     ['/', 'en', '/en'],
     ['/', 'en-US,en;q=0.9,ar;q=0.8', '/en'],
-    ['/', 'de', '/ar'],
+    ['/', 'de', '/de'],
+    ['/', 'fr', '/ar'],
     ['/al-noor', 'en', '/en/al-noor'],
     ['/al-noor/team', null, '/ar/al-noor/team'],
   ])('sends %s with %s to %s', (pathname, acceptLanguage, target) => {
     expect(localeRedirectPath(pathname, acceptLanguage)).toBe(target);
   });
 
-  it.each(['/ar', '/en', '/ar/al-noor', '/de', '/de/al-noor'])(
+  it.each(['/ar', '/en', '/de', '/ar/al-noor', '/fr', '/fr/al-noor'])(
     'leaves %s to the routes: a locale, or a language that answers 404',
     (pathname) => {
       expect(localeRedirectPath(pathname, 'en')).toBeUndefined();

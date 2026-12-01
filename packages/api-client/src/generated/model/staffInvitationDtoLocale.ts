@@ -13,5 +13,6 @@ export type StaffInvitationDtoLocale = typeof StaffInvitationDtoLocale[keyof typ
 
 export const StaffInvitationDtoLocale = {
   ar: 'ar',
+  de: 'de',
   en: 'en',
 } as const;

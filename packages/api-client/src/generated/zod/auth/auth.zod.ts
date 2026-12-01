@@ -34,7 +34,7 @@ export const LoginResponse = zod.object({
   "email": zod.email(),
   "emailVerified": zod.boolean().describe('Needed before the first booking (BR-09)'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']),
+  "locale": zod.enum(['ar', 'de', 'en']),
   "mfaEnabled": zod.boolean().describe('Whether a sign-in needs the code of an authenticator app')
 }),
   "tokens": zod.object({
@@ -103,7 +103,7 @@ export const RefreshResponse = zod.object({
   "email": zod.email(),
   "emailVerified": zod.boolean().describe('Needed before the first booking (BR-09)'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']),
+  "locale": zod.enum(['ar', 'de', 'en']),
   "mfaEnabled": zod.boolean().describe('Whether a sign-in needs the code of an authenticator app')
 }),
   "tokens": zod.object({
@@ -127,7 +127,7 @@ export const registerBodyPasswordMax = 1024;
 
 export const RegisterBody = zod.object({
   "email": zod.email().max(registerBodyEmailMax).regex(registerBodyEmailRegExp),
-  "locale": zod.enum(['ar', 'en']).describe('The language of e-mails to this person'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of e-mails to this person'),
   "password": zod.string().min(registerBodyPasswordMin).max(registerBodyPasswordMax),
   "privacyNoticeVersion": zod.enum(['2026-11']).describe('The version of the privacy notice the person agreed to: the current one')
 })

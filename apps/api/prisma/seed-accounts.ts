@@ -84,14 +84,14 @@ export const SEED_ACCOUNTS: Readonly<Record<string, readonly SeedAccount[]>> = {
     {
       ...accountIds(2, 1),
       email: 'admin@lindenhof.example.test',
-      locale: 'en',
+      locale: 'de',
       role: 'MANAGEMENT',
       label: 'Team, Leistungen, Zeiten, Export',
     },
     {
       ...accountIds(2, 2),
       email: 'anna@lindenhof.example.test',
-      locale: 'en',
+      locale: 'de',
       role: 'DOCTOR',
       staffMemberId: seedStaffId(2, 1),
       label: 'Ärztin, öffentliches Profil',
@@ -99,7 +99,7 @@ export const SEED_ACCOUNTS: Readonly<Record<string, readonly SeedAccount[]>> = {
     {
       ...accountIds(2, 3),
       email: 'jonas@lindenhof.example.test',
-      locale: 'en',
+      locale: 'de',
       role: 'DOCTOR',
       staffMemberId: seedStaffId(2, 2),
       label: 'Arzt, Profil verborgen',

@@ -13,5 +13,6 @@ export type RegisterDtoLocale = typeof RegisterDtoLocale[keyof typeof RegisterDt
 
 export const RegisterDtoLocale = {
   ar: 'ar',
+  de: 'de',
   en: 'en',
 } as const;

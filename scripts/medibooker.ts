@@ -5,6 +5,7 @@
  * clone and after "node_modules löschen".
  */
 import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   actionsOf,
@@ -151,12 +152,36 @@ async function addressOf(session: Session, question: string): Promise<string | u
 /** A new practice as the menu asks for it (A04); `medibooker-db practice create` judges it. */
 interface PracticeAnswers {
   readonly slug: string;
-  readonly nameAr: string;
-  readonly nameEn: string;
   readonly market: string;
+  /** The languages it offers, of the product's (German since 2026-12-01). */
+  readonly locales: readonly string[];
+  /** Its name in each of them. */
+  readonly names: Readonly<Record<string, string>>;
   readonly timeZone: string;
+  /** Its default language, one of `locales`. */
   readonly locale: string;
 }
+
+/**
+ * The product's languages, as the i18n package lists them for tools that run without a build: a
+ * new language is a catalogue file, and the menu offers it at once.
+ */
+function productLocales(): readonly string[] {
+  const file = new URL('../packages/i18n/locales.json', import.meta.url);
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  return Array.isArray(parsed) ? parsed.filter((code) => typeof code === 'string') : [];
+}
+
+/** A language by its name in German, the language of the menu. */
+function languageName(code: string): string {
+  return new Intl.DisplayNames(['de'], { type: 'language' }).of(code) ?? code;
+}
+
+/** What a practice of a market usually offers and where it is, as the menu suggests it. */
+const MARKET_DEFAULTS: Readonly<Record<string, { locales: string; timeZone: string }>> = {
+  SA: { locales: 'ar,en', timeZone: 'Asia/Riyadh' },
+  DE: { locales: 'de,en', timeZone: 'Europe/Berlin' },
+};
 
 function isTimeZone(value: string): boolean {
   try {
@@ -167,34 +192,73 @@ function isTimeZone(value: string): boolean {
   }
 }
 
-/** Asks for a new practice; undefined when the user stops or an answer cannot be one. */
+/**
+ * Asks for a new practice; undefined when the user stops or an answer cannot be one. The market
+ * first, so that the menu can suggest the languages and the time zone of its practices.
+ */
 async function practiceOf(session: Session): Promise<PracticeAnswers | undefined> {
   return withLines(session, async (lines) => {
     const ask = async (question: string) => (await lines.ask(question))?.trim() ?? '';
+    const refuse = (reason: string): void => {
+      console.error(style.red(`Unvollständig: ${reason}`));
+    };
     const slug = (
       await ask('Kürzel der Praxis, z. B. praxis-mueller (Enter = abbrechen): ')
     ).toLowerCase();
     if (slug === '') return undefined;
-    const nameAr = await ask('Name auf Arabisch: ');
-    const nameEn = await ask('Name auf Englisch: ');
     const market = (await ask('Markt, zwei Buchstaben wie SA oder DE: ')).toUpperCase();
-    const timeZone = await ask('Zeitzone, z. B. Asia/Riyadh oder Europe/Berlin: ');
-    const locale = (await ask('Standardsprache ar oder en [ar]: ')).toLowerCase() || 'ar';
-    if (
-      nameAr === '' ||
-      nameEn === '' ||
-      !/^[A-Z]{2}$/.test(market) ||
-      !isTimeZone(timeZone) ||
-      !['ar', 'en'].includes(locale)
-    ) {
-      console.error(
-        style.red(
-          'Unvollständig: beide Namen, ein Markt aus zwei Buchstaben, eine IANA-Zeitzone, ar oder en.',
-        ),
-      );
+    if (!/^[A-Z]{2}$/.test(market)) {
+      refuse('ein Markt aus zwei Buchstaben.');
       return undefined;
     }
-    return { slug, nameAr, nameEn, market, timeZone, locale };
+    const offered = productLocales();
+    const suggested = MARKET_DEFAULTS[market]?.locales ?? 'en';
+    const locales = (
+      (await ask(
+        `Sprachen der Praxis aus ${offered.join(', ')}, mit Komma getrennt [${suggested}]: `,
+      )) || suggested
+    )
+      .toLowerCase()
+      .split(',')
+      .map((code) => code.trim())
+      .filter((code) => code !== '');
+    if (
+      locales.length === 0 ||
+      new Set(locales).size !== locales.length ||
+      locales.some((code) => !offered.includes(code))
+    ) {
+      refuse(`Sprachen nur aus ${offered.join(', ')}, jede einmal.`);
+      return undefined;
+    }
+    const names: Record<string, string> = {};
+    for (const code of locales) {
+      const name = await ask(`Name auf ${languageName(code)}: `);
+      if (name === '') {
+        refuse('ein Name in jeder Sprache der Praxis.');
+        return undefined;
+      }
+      names[code] = name;
+    }
+    const zone = MARKET_DEFAULTS[market]?.timeZone;
+    const timeZone =
+      (await ask(
+        zone === undefined
+          ? 'Zeitzone, z. B. Asia/Riyadh oder Europe/Berlin: '
+          : `Zeitzone [${zone}]: `,
+      )) ||
+      (zone ?? '');
+    if (!isTimeZone(timeZone)) {
+      refuse('eine IANA-Zeitzone wie Europe/Berlin.');
+      return undefined;
+    }
+    const first = locales[0] ?? '';
+    const locale =
+      (await ask(`Standardsprache aus ${locales.join(', ')} [${first}]: `)).toLowerCase() || first;
+    if (!locales.includes(locale)) {
+      refuse('die Standardsprache ist eine der Praxis.');
+      return undefined;
+    }
+    return { slug, market, locales, names, timeZone, locale };
   });
 }
 
@@ -202,10 +266,9 @@ function practiceArguments(practice: PracticeAnswers): readonly string[] {
   return [
     '--slug',
     practice.slug,
-    '--name-ar',
-    practice.nameAr,
-    '--name-en',
-    practice.nameEn,
+    '--locales',
+    practice.locales.join(','),
+    ...practice.locales.flatMap((code) => ['--name', `${code}=${practice.names[code] ?? ''}`]),
     '--market',
     practice.market,
     '--time-zone',

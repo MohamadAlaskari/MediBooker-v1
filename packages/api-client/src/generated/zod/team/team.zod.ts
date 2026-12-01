@@ -118,7 +118,7 @@ export const ListStaffInvitationsResponse = zod.object({
   "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of its e-mail'),
   "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
   "role": zod.enum(['STAFF', 'DOCTOR'])
 })).describe('Open invitations, newest first: neither accepted nor withdrawn, also run out'),
@@ -142,7 +142,7 @@ export const createStaffInvitationBodyEmailRegExp = new RegExp('^[A-Za-z0-9.!#$%
 
 export const CreateStaffInvitationBody = zod.object({
   "email": zod.email().max(createStaffInvitationBodyEmailMax).regex(createStaffInvitationBodyEmailRegExp).describe('The address it goes to; the person accepts signed in with it'),
-  "locale": zod.enum(['ar', 'en']).describe('The language of the e-mail'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of the e-mail'),
   "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
   "providerId": zod.uuid().optional().describe('Only with DOCTOR: the doctor the account will be, one that no account is yet; without it the doctor is linked later'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team')
@@ -160,7 +160,7 @@ export const CreateStaffInvitationResponse = zod.object({
   "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of its e-mail'),
   "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
   "role": zod.enum(['STAFF', 'DOCTOR'])
 })
@@ -209,7 +209,7 @@ export const ResendStaffInvitationResponse = zod.object({
   "expired": zod.boolean().describe('Its link ran out: send it again, or withdraw it'),
   "expiresAt": zod.iso.datetime({"offset":true}).describe('When its link stops working'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']).describe('The language of its e-mail'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of its e-mail'),
   "managesPractice": zod.boolean().describe('Practice management (D17) from the start'),
   "role": zod.enum(['STAFF', 'DOCTOR'])
 })

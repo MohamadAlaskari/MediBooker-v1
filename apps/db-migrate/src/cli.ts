@@ -109,6 +109,7 @@ async function main(args: readonly string[]): Promise<ExitCode> {
         ...base,
         slug: command.slug,
         names: command.names,
+        supportedLocales: command.locales,
         market: command.market,
         clusterId: command.clusterId,
         timeZone: command.timeZone,

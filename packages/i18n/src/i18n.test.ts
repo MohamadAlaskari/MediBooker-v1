@@ -15,7 +15,9 @@ describe('LOCALES', () => {
   it.each([
     ['ar', true],
     ['en', true],
-    ['de', false],
+    // German since 2026-12-01 (the user may sell in Germany too); French is none of them.
+    ['de', true],
+    ['fr', false],
     ['', false],
     [undefined, false],
   ])('isLocale(%s) is %s', (value, expected) => {
@@ -44,8 +46,10 @@ describe('negotiateLocale', () => {
     ['en', 'en'],
     ['en-US,en;q=0.9,ar;q=0.8', 'en'],
     ['ar;q=0.5,en;q=0.9', 'en'],
-    ['de,fr;q=0.9', 'ar'],
-    ['de,en;q=0.1', 'en'],
+    ['de,fr;q=0.9', 'de'],
+    ['de-AT,en;q=0.1', 'de'],
+    ['fr,it;q=0.9', 'ar'],
+    ['fr,en;q=0.1', 'en'],
     ['*', 'ar'],
     ['en;q=0', 'ar'],
     ['en;q=nonsense', 'ar'],
@@ -55,6 +59,6 @@ describe('negotiateLocale', () => {
   });
 
   it('reads only the first 20 language ranges of a long header', () => {
-    expect(negotiateLocale(`${Array.from({ length: 20 }, () => 'de').join(',')},en`)).toBe('ar');
+    expect(negotiateLocale(`${Array.from({ length: 20 }, () => 'fr').join(',')},en`)).toBe('ar');
   });
 });

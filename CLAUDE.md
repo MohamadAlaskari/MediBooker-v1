@@ -4,7 +4,7 @@ MediBooker is an online appointment-booking platform for a medical practice (Arz
 
 v2 is a clean rebuild for a client. It keeps the idea of the university project v1 and fixes its architecture, security and UX. The v1 code (Angular client, Express API) was removed on 2026-11-02 and exists only in the git history; v2 shares no code with it. Never restore or copy v1 code; its security failures are the lessons in `health-data-security` §12.
 
-Languages: **Arabic (default, right-to-left) and English**; more languages will follow. Target market: **not fixed** — country-specific rules (privacy law, data residency, insurance model, time zone, weekend, number format) are configuration per practice, not code.
+Languages: **Arabic (default, right-to-left), English and German** (German since 2026-12-01, because the product may be sold in Germany too); more languages will follow, and each practice chooses which of them it offers. Target market: **not fixed** — country-specific rules (privacy law, data residency, insurance model, time zone, weekend, number format) are configuration per practice, not code.
 
 ## Repository layout
 
@@ -47,7 +47,7 @@ When v2 moves to its own repository, move `CLAUDE.md` and `.claude/` with it.
 | Web framework | Next.js (App Router), self-hosted Node.js container; public practice page server-rendered for search engines — `docs/adr/0003-web-framework-nextjs.md` | Confirmed (2026-11-01) |
 | Auth | Built-in in the NestJS API: argon2id, short-lived JWT + rotating refresh token, TOTP for staff; e-mail address required in v1, sign-in by phone number later — `docs/adr/0004-authentication.md` | Confirmed (2026-11-01) |
 | i18n | next-intl on the web, use-intl in the app and for server texts, ICU messages from `@medibooker/i18n`; RTL via CSS logical properties / React Native I18nManager — `docs/adr/0013-i18n-binding.md` | Confirmed (2026-11-06) |
-| Fonts | Noto Sans Arabic (ar) + Inter (en), self-hosted | Proposed |
+| Fonts | Noto Sans Arabic (ar) + Inter (en, de), self-hosted | Proposed |
 | Target market(s) | Not fixed: drives privacy law, data residency, insurance model | Open |
 | Hosting | One installation per practice: its own server in the practice's country, its own domain and databases — `docs/adr/0016-one-installation-per-practice.md` (2026-11-10); provider: a Hostinger VPS (the user's choice of 2026-12-01), deployed only once every feature is done; the location per practice and the processor contract open | Confirmed (provider), Open (location) |
 | Notifications | Push in the patient app; appointment messages per practice by e-mail only, SMS only, or both (SMS to verified phones only); account and security messages always by e-mail; WhatsApp later — see `docs/adr/0001-notification-channels-and-content.md` and `docs/product/notifications.md` | Channels confirmed (2026-11-01); e-mail through a Hostinger mailbox over SMTP, the user's choice of 2026-11-06, processor contract open (RT-91); other providers Open (SMS provider not chosen) |
@@ -90,7 +90,7 @@ The `feature-delivery` skill describes the workflow that connects them.
 2. Every endpoint requires authentication by default. Authorization checks role and ownership. The user's identity comes from the verified token, never from the body or query.
 3. No secrets in git. Configuration comes from validated environment variables.
 4. Store times in UTC; show them in the practice's configured time zone (IANA, e.g. `Asia/Riyadh`, `Europe/Berlin`).
-5. UI languages: Arabic (default, right-to-left) and English; more will follow. All strings go through i18n, every screen works in RTL and LTR, and adding a language needs only translation files.
+5. UI languages: Arabic (default, right-to-left), English and German; more will follow. All strings go through i18n, every screen works in RTL and LTR, and adding a language needs only translation files.
 6. Accessibility: WCAG 2.2 AA, touch targets of at least 44×44 pt, screen-reader and large-text support.
 7. Colours, spacing, radii and type come only from design tokens. No hard-coded hex values in app code.
 8. No feature is done without tests and, where required, a security review (Definition of Done in `feature-delivery`).

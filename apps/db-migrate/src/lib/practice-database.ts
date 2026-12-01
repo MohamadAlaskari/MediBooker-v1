@@ -63,6 +63,11 @@ export interface PracticeBaseSettings {
   readonly timeZone?: string | undefined;
   /** `--default-locale`: added to the supported locales when they lack it. */
   readonly defaultLocale?: string | undefined;
+  /**
+   * `--locales` of `practice create`: the languages the practice offers, which replace the list;
+   * they hold the default locale (the CHECK of practice_settings), which the command makes sure of.
+   */
+  readonly supportedLocales?: readonly string[] | undefined;
 }
 
 /**
@@ -74,19 +79,26 @@ export async function writePracticeSettings(
   client: Client,
   settings: PracticeBaseSettings,
 ): Promise<void> {
-  const { timeZone, defaultLocale } = settings;
-  if (timeZone === undefined && defaultLocale === undefined) return;
+  const { timeZone, defaultLocale, supportedLocales } = settings;
+  if (timeZone === undefined && defaultLocale === undefined && supportedLocales === undefined) {
+    return;
+  }
   await client.query(
     `UPDATE practice_settings SET
        time_zone = COALESCE($1::text, time_zone),
        default_locale = COALESCE($2::text, default_locale),
        supported_locales = CASE
+         WHEN $3::text[] IS NOT NULL THEN $3::text[]
          WHEN COALESCE($2::text, default_locale) = ANY (supported_locales) THEN supported_locales
          ELSE array_append(supported_locales, $2::text)
        END,
        updated_at = CURRENT_TIMESTAMP
      WHERE id = 1`,
-    [timeZone ?? null, defaultLocale ?? null],
+    [
+      timeZone ?? null,
+      defaultLocale ?? null,
+      supportedLocales === undefined ? null : [...supportedLocales],
+    ],
   );
 }
 

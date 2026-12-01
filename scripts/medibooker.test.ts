@@ -187,21 +187,45 @@ describe('medibooker', () => {
     });
 
     it('asks for a new practice, creates it with medibooker-db and names it in .env', () => {
+      // The market first; its languages and its time zone are suggested (Enter takes them).
       const { out } = run(
         ['--dry-run'],
-        '1\npractice-create\nAl-Shifa\nعيادة الشفاء\nAl Shifa Clinic\nsa\nAsia/Riyadh\n\nj\nq\n',
+        '1\npractice-create\nAl-Shifa\nsa\n\nعيادة الشفاء\nAl Shifa Clinic\n\n\nj\nq\n',
       );
       expect(out).toContain('Kürzel der Praxis');
+      expect(out).toContain('Name auf Arabisch');
       expect(out).toContain(
-        'run --rm migrate node src/cli.ts practice create --slug al-shifa --name-ar عيادة الشفاء --name-en Al Shifa Clinic --market SA --time-zone Asia/Riyadh --default-locale ar',
+        'run --rm migrate node src/cli.ts practice create --slug al-shifa --locales ar,en --name ar=عيادة الشفاء --name en=Al Shifa Clinic --market SA --time-zone Asia/Riyadh --default-locale ar',
       );
       expect(out).toContain('.env: PRACTICE_SLUG=al-shifa setzen');
+    });
+
+    it('creates a German practice in German and English (2026-12-01)', () => {
+      const { out } = run(
+        ['--dry-run'],
+        '1\npractice-create\npraxis-mueller\nde\n\nPraxis Müller\nMueller Practice\n\n\nj\nq\n',
+      );
+      expect(out).toContain('Name auf Deutsch');
+      expect(out).toContain(
+        'practice create --slug praxis-mueller --locales de,en --name de=Praxis Müller --name en=Mueller Practice --market DE --time-zone Europe/Berlin --default-locale de',
+      );
+    });
+
+    it('offers only the languages of the product, each once', () => {
+      for (const languages of ['fr', 'de,de']) {
+        const { out, err } = run(
+          ['--dry-run'],
+          `1\npractice-create\npraxis-mueller\nDE\n${languages}\nq\n`,
+        );
+        expect(err).toContain('Sprachen nur aus ar, de, en');
+        expect(out).not.toContain('practice create --slug');
+      }
     });
 
     it('reads every answer of a direct call from one input, the last one too', () => {
       const { code, out } = run(
         ['prod', 'practice-create', '--dry-run'],
-        'al-shifa\nعيادة الشفاء\nAl Shifa Clinic\nSA\nAsia/Riyadh\nar\nj\n',
+        'al-shifa\nSA\nar,en\nعيادة الشفاء\nAl Shifa Clinic\nAsia/Riyadh\nar\nj\n',
       );
       expect(code).toBe(0);
       expect(out).toContain('--profile operator run --rm practice practice create --slug al-shifa');
@@ -209,10 +233,7 @@ describe('medibooker', () => {
     });
 
     it('creates no practice from answers that cannot be one', () => {
-      const { out, err } = run(
-        ['--dry-run'],
-        '1\npractice-create\nal-shifa\nعيادة الشفاء\nAl Shifa Clinic\nSAU\nAsia/Riyadh\nar\nq\n',
-      );
+      const { out, err } = run(['--dry-run'], '1\npractice-create\nal-shifa\nSAU\nq\n');
       expect(err).toContain('Unvollständig');
       expect(out).not.toContain('practice create --slug');
     });

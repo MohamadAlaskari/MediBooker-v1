@@ -146,6 +146,7 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
         market: practice.market,
         timeZone: practice.timeZone,
         defaultLocale: practice.defaultLocale,
+        supportedLocales: practice.supportedLocales,
         appEnv: options.appEnv,
         platformUrl: options.platformUrl,
         provisionerUrl: options.provisionerUrl,

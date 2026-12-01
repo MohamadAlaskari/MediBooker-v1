@@ -10,5 +10,6 @@ export type AccountDtoLocale = typeof AccountDtoLocale[keyof typeof AccountDtoLo
 
 export const AccountDtoLocale = {
   ar: 'ar',
+  de: 'de',
   en: 'en',
 } as const;

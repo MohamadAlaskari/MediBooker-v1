@@ -14,9 +14,12 @@ describe('inLocale', () => {
 });
 
 describe('safeReturnPath', () => {
-  it.each(['/ar', '/en/', '/en/al-noor', '/ar/al-noor/book'])('accepts %s', (path) => {
-    expect(safeReturnPath(path)).toBe(path);
-  });
+  it.each(['/ar', '/en/', '/en/al-noor', '/de/al-noor', '/ar/al-noor/book'])(
+    'accepts %s',
+    (path) => {
+      expect(safeReturnPath(path)).toBe(path);
+    },
+  );
 
   it.each([
     '//evil.example',
@@ -25,7 +28,7 @@ describe('safeReturnPath', () => {
     '/en/%2F%2Fevil.example',
     'https://evil.example',
     'javascript:alert(1)',
-    '/de/al-noor',
+    '/fr/al-noor',
     '/en//evil.example',
     '/en/AL-NOOR',
     '/en/../evil',
@@ -66,7 +69,7 @@ describe('the way back to an invitation (M03 part 2)', () => {
     `/ar/staff-invitation#practice=${PRACTICE}&token=`,
     `/ar/staff-invitation#practice=${PRACTICE}&token=a%2Fb`,
     `/ar/book#practice=${PRACTICE}&token=Abc`,
-    `/de/staff-invitation#practice=${PRACTICE}&token=Abc`,
+    `/fr/staff-invitation#practice=${PRACTICE}&token=Abc`,
     `//evil.example/staff-invitation#practice=${PRACTICE}&token=Abc`,
   ])('rejects %j', (path) => {
     expect(safeReturnPath(path)).toBeUndefined();

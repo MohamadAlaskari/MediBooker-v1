@@ -10,5 +10,6 @@ export type UpdateAccountDtoLocale = typeof UpdateAccountDtoLocale[keyof typeof 
 
 export const UpdateAccountDtoLocale = {
   ar: 'ar',
+  de: 'de',
   en: 'en',
 } as const;

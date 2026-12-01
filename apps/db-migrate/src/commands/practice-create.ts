@@ -19,8 +19,11 @@ const PRACTICE_CREATE_LOCK_KEY = 0x6d_62_70_63;
 export interface PracticeCreateOptions extends Omit<ProvisionOptions, 'practiceId' | 'stopAfter'> {
   /** `--slug`: what PRACTICE_SLUG will name (ADR 0016). */
   readonly slug: string;
-  /** `--name-ar`, `--name-en`: the practice's name as its page and its e-mails show it. */
-  readonly names: { readonly ar: string; readonly en: string };
+  /** `--name <locale>=<name>`: the practice's name in each language it offers, as its page and its
+   * e-mails show it. */
+  readonly names: Readonly<Record<string, string>>;
+  /** `--locales`: the languages it offers (German since 2026-12-01); they hold the default. */
+  readonly supportedLocales: readonly string[];
   /** Test seam: the id of a new practice. */
   readonly newPracticeId?: () => string;
 }
@@ -46,8 +49,9 @@ async function practiceToCreate(platform: Client, options: PracticeCreateOptions
 }
 
 /**
- * `medibooker-db practice create --slug <slug> --name-ar <name> --name-en <name> --market <CC>
- * [--cluster <id>] [--time-zone <IANA>] [--default-locale <locale>]` (A04): the practice of a new
+ * `medibooker-db practice create --slug <slug> --name <locale>=<name> … [--locales <locale,…>]
+ * --market <CC> [--cluster <id>] [--time-zone <IANA>] [--default-locale <locale>]` (A04): the
+ * practice of a new
  * installation in one command. Under its lock it picks the practice, makes sure both secrets
  * resolve, reserves the registry row with the address name and the names, and provisions exactly as
  * `provision` does, whose lines it passes on. The page stays unpublished until the practice's admin
@@ -66,7 +70,14 @@ export async function practiceCreate(
   try {
     // What the command line holds is judged first, like a wrong command line: nothing is read.
     if (slugProblem(options.slug) !== undefined) throw new ToolError('SLUG_NOT_ALLOWED');
-    if (!isPracticeName(options.names.ar) || !isPracticeName(options.names.en)) {
+    const offered = options.supportedLocales;
+    const named = Object.keys(options.names);
+    if (
+      offered.length === 0 ||
+      named.length !== offered.length ||
+      !offered.every((locale) => isPracticeName(options.names[locale] ?? '')) ||
+      (options.defaultLocale !== undefined && !offered.includes(options.defaultLocale))
+    ) {
       throw new ToolError('INVALID_ARGUMENTS');
     }
     if (!isLocalOrCi(options.appEnv) && options.markets?.includes(options.market) !== true) {
@@ -93,7 +104,9 @@ export async function practiceCreate(
             practiceId: chosen,
             market: options.market,
             slug: options.slug,
-            name: { ar: options.names.ar.trim(), en: options.names.en.trim() },
+            name: Object.fromEntries(
+              offered.map((locale) => [locale, (options.names[locale] ?? '').trim()]),
+            ),
           });
           provisioned = await provision({ ...options, practiceId: chosen });
           return provisioned.errorCode;

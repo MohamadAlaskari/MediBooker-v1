@@ -63,6 +63,7 @@ The user's decision of 2026-11-05. It replaces the order of the overview, whose 
 | 35b | F09 | File storage: port, Azure and Azurite | `feat(storage): add object storage port with Azure and Azurite` | - | done (`95e5b8e`) |
 | 35c | I01 | The installation's practice at the root of its domain | `feat(web): serve the installation's practice at the domain root` | - | done (`f1af019`) |
 | 35d | I02 | The practice's brand with "powered by MediBooker" | `feat(web): show the practice's brand on its pages and e-mails` | - | done (`7f2c8ac`) |
+| 35f | I03 | German as a third language | `feat(i18n): add German as a third language` | the user's decision of 2026-12-01 | done (this commit) |
 | 35e | B07 | Free times only after signing in | `feat(web): show free times only after signing in` | D19 | done (`4139ecf`) |
 | 36 | B05 | Mobile booking | `feat(mobile): add booking flow, my appointments and offline cache` | D16 | planned |
 | 37 | M01 | Listing, practice page and theme settings | `feat(practice): add practice page and theme settings for admins` | D3 | planned |
@@ -475,6 +476,19 @@ Scope: the practice's name (its logo with M01 and R02) instead of the MediBooker
 As built (`7f2c8ac`): the sign-in, account and portal pages carry the practice's name and a footer "Powered by MediBooker"; the practice's own page keeps its footer "Booking with MediBooker". Its colours stand in the head of every document, set once by the root layout: a layout that a client navigation renders anew would bring a style with another request's nonce, which the CSP refuses. Titles end with the practice's name through the root layout's title template, and the practice's page names it once. The API reads `PRACTICE_SLUG` too, required in staging and production, and an account e-mail says "your account at <practice>" with the name from the registry in the account's language. No catalogue text names MediBooker any more; the product's name comes as `{product}`. The logo of a practice follows with M01 and R02; until then its name stands in the frame.
 
 ## Cross-cutting systems
+
+
+### I03 — German as a third language
+
+**Commit:** `feat(i18n): add German as a third language` · **Depends on:** the user's decision of 2026-12-01 · **Owner:** main agent
+
+The user may sell in Germany too ("ich möchte noch Deutsch hinzufügen"). As built (this commit):
+
+- **Catalogue.** `packages/i18n/src/messages/de.json`, every message of English in German (formal "Sie", the practice software's usual terms; 1,007 messages, the same keys, placeholders and cases, checked by the catalogue's tests, which format every message in every language). `LOCALES` is `["ar","de","en"]`; Arabic stays the default.
+- **A practice's languages.** `medibooker-db practice create` takes `--locales de,en` and a name per language (`--name de=Praxis Müller`; `--name-ar` and `--name-en` as before); provisioning writes `supported_locales` exactly. The menu's "Praxis anlegen" asks for the market first and suggests its languages (`DE`: German and English) and its time zone, then a name per language and the default.
+- **Demo data.** `lindenhof` in Berlin offers German and English, German first, with German texts; its demo accounts write German e-mails.
+- **Web.** Every page exists in German at `/de/…`, negotiated from `Accept-Language`; the language switch names the other languages each in its own. The smoke test signs in in German, with axe at both widths.
+- **Later.** The pages of an installation offer every language of the product; showing only the practice's own belongs to M01/W17, where a practice chooses them. The texts of a practice in German come from its management, in the dashboard (M02) or the page's settings (M01).
 
 ### X01 — Server error system and field validation
 

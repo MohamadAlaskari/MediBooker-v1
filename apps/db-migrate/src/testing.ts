@@ -204,6 +204,7 @@ export async function provisionPractice(
     clusterId: options.clusterId,
     timeZone: options.timeZone,
     defaultLocale: options.defaultLocale,
+    supportedLocales: options.supportedLocales,
     provisionerUrl: options.provisionerUrl,
     markets: undefined,
     connectionLimits: options.connectionLimits ?? DEFAULT_CONNECTION_LIMITS,

@@ -14,7 +14,7 @@ export const GetMeResponse = zod.object({
   "email": zod.email(),
   "emailVerified": zod.boolean().describe('Needed before the first booking (BR-09)'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']),
+  "locale": zod.enum(['ar', 'de', 'en']),
   "mfaEnabled": zod.boolean().describe('Whether a sign-in needs the code of an authenticator app')
 })
 
@@ -22,14 +22,14 @@ export const GetMeResponse = zod.object({
  * @summary Change the language of e-mails
  */
 export const UpdateMeBody = zod.object({
-  "locale": zod.enum(['ar', 'en'])
+  "locale": zod.enum(['ar', 'de', 'en'])
 })
 
 export const UpdateMeResponse = zod.object({
   "email": zod.email(),
   "emailVerified": zod.boolean().describe('Needed before the first booking (BR-09)'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']),
+  "locale": zod.enum(['ar', 'de', 'en']),
   "mfaEnabled": zod.boolean().describe('Whether a sign-in needs the code of an authenticator app')
 })
 
@@ -86,7 +86,7 @@ export const ConfirmTotpResponse = zod.object({
   "email": zod.email(),
   "emailVerified": zod.boolean().describe('Needed before the first booking (BR-09)'),
   "id": zod.uuid(),
-  "locale": zod.enum(['ar', 'en']),
+  "locale": zod.enum(['ar', 'de', 'en']),
   "mfaEnabled": zod.boolean().describe('Whether a sign-in needs the code of an authenticator app')
 }),
   "recoveryCodes": zod.array(zod.string()).describe('Shown this once and stored only as hashes: each signs in once instead of a code'),

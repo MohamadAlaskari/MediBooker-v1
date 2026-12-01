@@ -197,6 +197,7 @@
           "locale": {
             "enum": [
               "ar",
+              "de",
               "en"
             ],
             "type": "string"
@@ -514,6 +515,7 @@
             "description": "The language of the e-mail",
             "enum": [
               "ar",
+              "de",
               "en"
             ],
             "type": "string"
@@ -3421,6 +3423,7 @@
             "description": "The language of e-mails to this person",
             "enum": [
               "ar",
+              "de",
               "en"
             ],
             "type": "string"
@@ -4100,6 +4103,7 @@
             "description": "The language of its e-mail",
             "enum": [
               "ar",
+              "de",
               "en"
             ],
             "type": "string"
@@ -4374,6 +4378,7 @@
           "locale": {
             "enum": [
               "ar",
+              "de",
               "en"
             ],
             "type": "string"

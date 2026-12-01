@@ -44,6 +44,7 @@ describe('medibooker-db practice create (A04)', () => {
       migrationLockRetries: DEFAULT_MIGRATION_LOCK_RETRIES,
       slug,
       names: NAMES,
+      supportedLocales: ['ar', 'en'],
       market: 'SA',
       clusterId: undefined,
       timeZone: 'Asia/Riyadh',
@@ -191,6 +192,45 @@ describe('medibooker-db practice create (A04)', () => {
     const result = await practiceCreate(options(slug, []));
     expect(result).toMatchObject({ exitCode: 1, errorCode, practiceId: undefined });
     expect(await registryOf(slug)).toEqual([]);
+  });
+
+  it('creates a German practice with the languages it offers (2026-12-01)', async () => {
+    const names = { de: 'Praxis Müller', en: 'Mueller Practice' };
+    const result = await practiceCreate(
+      options('praxis-mueller', [], {
+        names,
+        supportedLocales: ['de', 'en'],
+        defaultLocale: 'de',
+        market: 'DE',
+        timeZone: 'Europe/Berlin',
+      }),
+    );
+    expect(result.errorCode).toBeNull();
+    expect((await registryOf('praxis-mueller'))[0]?.name).toEqual(names);
+    if (result.practice === undefined) throw new Error('no practice');
+    const app = await databases.connectAsApp(result.practice);
+    try {
+      const settings = await app.query<Row>(
+        `SELECT default_locale AS "defaultLocale", supported_locales AS "supportedLocales"
+         FROM practice_settings`,
+      );
+      expect(settings.rows).toEqual([{ defaultLocale: 'de', supportedLocales: ['de', 'en'] }]);
+    } finally {
+      await app.end();
+    }
+  });
+
+  it('refuses a language without a name, and a default the practice does not offer', async () => {
+    const refused: Partial<PracticeCreateOptions>[] = [
+      { names: { de: 'Praxis Müller' }, supportedLocales: ['de', 'en'], defaultLocale: 'de' },
+      { names: { de: 'Praxis Müller' }, supportedLocales: ['de'], defaultLocale: 'en' },
+      { names: { de: 'Praxis Müller', en: 'Mueller Practice' }, supportedLocales: ['de'] },
+    ];
+    for (const overrides of refused) {
+      const result = await practiceCreate(options('praxis-refused', [], overrides));
+      expect(result.errorCode).toBe('INVALID_ARGUMENTS');
+    }
+    expect(await registryOf('praxis-refused')).toEqual([]);
   });
 
   it('refuses names that are empty or carry control characters', async () => {
