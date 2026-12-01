@@ -20,6 +20,7 @@
     "db:migrate:dev:platform": "prisma migrate dev --create-only --config prisma.platform.config.ts",
     "db:migrate:dev:practice": "prisma migrate dev --create-only --config prisma.practice.config.ts",
     "db:seed": "tsx prisma/seed.ts",
+    "db:demo-accounts": "tsx prisma/demo-accounts.ts",
     "slots:generate": "node --enable-source-maps dist/cli/generate-slots.js"
   },
   "dependencies": {

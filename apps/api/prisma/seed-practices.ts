@@ -98,6 +98,11 @@ const RULE = 6;
 const EXCEPTION = 7;
 const SLOT = 8;
 
+/** The id of staff row `row` of seed practice `practice`: what an account of it is (seed-accounts.ts). */
+export function seedStaffId(practice: number, row: number): string {
+  return rowId(practice, STAFF, row);
+}
+
 const CONSENT_GIVEN_AT = '2026-10-01T08:00:00.000Z';
 const SLOT_MINUTES = 30;
 

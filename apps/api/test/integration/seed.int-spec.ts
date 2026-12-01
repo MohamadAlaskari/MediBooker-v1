@@ -1,11 +1,14 @@
 /**
  * The seed (02 §9, 08 F04): `al-noor` and `lindenhof` with fixed ids, provisioned on the full
- * path, and practice_template. Deterministic and idempotent: a second run changes no row count.
- * The seed practices' database names are fixed, so only this file provisions them.
+ * path, their demo accounts (2026-12-01), and practice_template. Deterministic and idempotent: a
+ * second run changes no row count. The seed practices' database names are fixed, so only this file
+ * provisions them.
  */
 import { practiceNames } from '@medibooker/db-migrate';
 import { describe, expect, it } from 'vitest';
+import { demoPasswordOf, SEED_ACCOUNTS } from '../../prisma/seed-accounts.js';
 import { seed, SEED_PRACTICES, type SeedOptions } from '../../prisma/seed.js';
+import { verifyPassword } from '../../src/modules/auth/domain/password.js';
 import { usePracticeDatabases } from '../support/practices.js';
 import { rowCounts, withClient, type Row } from './support/sql.js';
 
@@ -26,9 +29,8 @@ describe('the seed (08 F04)', () => {
   }
 
   /**
-   * What only people fill, at run time: the seed adds no patient and nothing they cause, no member
-   * of the team, whom only the operator's command or an invitation adds (A04, M03 part 2), and no
-   * invitation or e-mail of the practice.
+   * What only people fill, at run time: the seed adds no patient and nothing they cause, and no
+   * invitation or e-mail of the practice. Its demo accounts are the team's members (2026-12-01).
    */
   const FILLED_AT_RUN_TIME: ReadonlySet<string> = new Set([
     'patients',
@@ -36,7 +38,6 @@ describe('the seed (08 F04)', () => {
     'audit_events',
     'appointments',
     'idempotency_keys',
-    'memberships',
     'staff_invitations',
     'notification_outbox',
   ]);
@@ -100,5 +101,50 @@ describe('the seed (08 F04)', () => {
 
     expect(await seed(options)).toEqual({ provisioned: 0, templateRefreshed: false });
     expect(await allRowCounts()).toEqual(afterFirstRun);
+  });
+
+  it('adds the demo accounts, confirmed, in their places, with the passwords that derive', async () => {
+    for (const practice of SEED_PRACTICES) {
+      const accounts = SEED_ACCOUNTS[practice.slug] ?? [];
+      expect(accounts.length).toBeGreaterThan(0);
+      const users = await withClient(databases.platformOwnerUrl, async (platform) => {
+        const result = await platform.query<{
+          id: string;
+          hash: string;
+          confirmed: boolean;
+          indexed: boolean;
+        }>(
+          `SELECT u.id, u.password_hash AS hash, u.email_verified_at IS NOT NULL AS confirmed,
+             EXISTS (SELECT 1 FROM practice_access a WHERE a.user_id = u.id
+               AND a.practice_id = $2 AND a.capacity = 'STAFF' AND a.active) AS indexed
+           FROM users u WHERE u.id = ANY($1::uuid[])`,
+          [accounts.map(({ id }) => id), practice.id],
+        );
+        return result.rows;
+      });
+      expect(users).toHaveLength(accounts.length);
+      const { databaseName } = practiceNames(practice.id);
+      const members = await withClient(databases.superuserUrl(databaseName), async (client) => {
+        const result = await client.query<Row>(
+          `SELECT user_id AS "userId", role, manages_practice AS "managesPractice",
+             staff_member_id AS "doctorId", status FROM memberships`,
+        );
+        return result.rows;
+      });
+      for (const account of accounts) {
+        const user = users.find(({ id }) => id === account.id);
+        expect(user).toMatchObject({ confirmed: true, indexed: true });
+        // The password is nowhere but in this derivation, and the hash answers it.
+        const password = await demoPasswordOf(databases.secretStore, account);
+        expect(await verifyPassword(user?.hash ?? '', password)).toBe(true);
+        expect(members).toContainEqual({
+          userId: account.id,
+          role: account.role === 'DOCTOR' ? 'DOCTOR' : 'STAFF',
+          managesPractice: account.role === 'MANAGEMENT',
+          doctorId: account.staffMemberId ?? null,
+          status: 'ACTIVE',
+        });
+      }
+    }
   });
 });

@@ -23,6 +23,17 @@ State on 2026-11-04, after the client's decision for one PostgreSQL database per
 | 5 | **D8** stays open. | PR01 and OPS01 still name it. |
 | 6 | **D17 to D19 decided** (team roles, the audit log, free times after signing in), below. | M03 builds D17 and D18; B07 builds D19. The receptionists' reading of clinical notes (D13) is a practice setting, "no" by default, as recommended. |
 
+## Decisions recorded on 2026-12-01
+
+The user's message of 2026-12-01 ("mach weiter aber ich möchte noch Deutsch hinzufügen …").
+
+| # | Decision | Effect |
+|---|---|---|
+| 1 | **German as a third language** of the product, because the user may sell in Germany too. | A German catalogue next to Arabic (the default) and English; a practice chooses which of the languages it offers. Recorded in `CLAUDE.md`; built in its own commit. |
+| 2 | **Hosting: a Hostinger VPS** per installation (D9's provider), but **nothing is deployed or published until every feature is done**; how is decided at the very end. | D9 decided for the provider; the location per practice and Hostinger's processor contract stay open for the end, with the DPO. OPS01 stays the last item before the mobile app, over SSH (decision 3 of 2026-11-12). What a plain VPS does not bring (a managed database with point-in-time recovery, a secret manager, KMS) is OPS01's and OPS02's to provide on the VPS. |
+| 3 | **An installation starts empty;** demo data (a practice with its management, its doctors and its services) comes only from the menu. | Neither stack seeds on its own: "Demo-Daten einspielen" adds the demo practices with their demo accounts, "Demo-Konten mit Passwörtern anzeigen" lists the accounts. Built in `feat(ops): start empty and add demo data from the menu`. |
+| 4 | **The public practice page is not yet as the user wants it** (the landing page, "about us", the team, the contact). | Reworked before anything is published: the user names what to change when M01 (the practice page's settings) comes, which already lets a practice write its own texts. |
+
 ## 1. Risks
 
 ### 1.1 One database per practice
@@ -109,7 +120,7 @@ U1 asked the user to rotate the credential or drop the database. On 2026-11-04 t
 | D14 | Reception staff on the public page | decided on 2026-11-12 by the user: A | not blocking; M03 builds option A |
 | D10 | E-mail, push, SMS and error-tracking providers | client with the DPO | N02, N03 |
 | D13 | Sharing and reading of clinical notes | decided on 2026-11-12 by the user: A and A (receptionists: a practice setting, "no" by default) | R01 |
-| D9 | Hosting provider and region | client with the DPO | R02, OPS01 |
+| D9 | Hosting provider and region | provider decided on 2026-12-01 by the user: a Hostinger VPS per installation, deployed only at the end; the location per practice and the processor contract with the DPO, then | R02, OPS01 |
 | D15 | Patient uploads | decided on 2026-11-12 by the user: A | R02 |
 | D12 | Age of majority and guardian rules | decided on 2026-11-12 by the user: A, with defaults from counsel per market | FA01 |
 | D8 | First market, data residency and legal roles | client with the DPO | PR01, OPS01 |
@@ -210,7 +221,9 @@ The target market is Open in `CLAUDE.md`. Decided by the client with its DPO or 
 
 ### D9. Hosting provider and region
 
-Hosting is Open in `CLAUDE.md`. Needed before R02 (object storage in the practice's region) and OPS01. Criteria from ADR 0005 and OPS01:
+Decided on 2026-12-01 by the user for the provider: a **Hostinger VPS** per installation (ADR 0016), deployed only once every feature is done. Still open, for the end: the VPS location of each practice (in its country or region, D8) and Hostinger's processor contract. The criteria below were written for a managed platform; on a VPS, OPS01 and OPS02 provide what it lacks (PostgreSQL in the installation's own containers, encrypted backups off the server, the secrets on the server).
+
+Before the decision, hosting was Open in `CLAUDE.md`. Needed before R02 (object storage in the practice's region) and OPS01. Criteria from ADR 0005 and OPS01:
 
 - managed PostgreSQL 18 in the D8 region on a private network, with point-in-time recovery, encrypted backups and high availability for the platform database;
 - a non-superuser role with `CREATEDB` and `CREATEROLE`, a settable `createrole_self_grant` and `ADMIN` on the roles it creates, the trusted extensions `btree_gist` and `citext` (some services need an allow-list), `CONNECT` revocable from `PUBLIC`, the builtin locale provider, a grantable `SET` privilege on `medibooker.app_role` (superuser or `WITH GRANT OPTION`), enough databases and connections per cluster (risks 1 and 10);

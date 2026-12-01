@@ -117,6 +117,29 @@ describe('the commands', () => {
     ]);
   });
 
+  it('seed development only on request: an installation starts empty (2026-12-01)', () => {
+    expect(composeCommands('dev', 'seed')).toEqual([
+      'compose --env-file .env -f compose.dev.yaml --profile app --profile demo run --rm seed',
+      'compose --env-file .env -f compose.dev.yaml --profile app --profile demo exec api node dist/cli/generate-slots.js',
+    ]);
+    // Neither "Starten" nor "Neu starten" names the profile of the seed.
+    for (const id of ['up', 'restart']) {
+      expect(composeCommands('dev', id).join(' ')).not.toContain('demo');
+    }
+  });
+
+  it('shows the demo accounts on request only, never as a step of the seed', () => {
+    expect(composeCommands('dev', 'demo-accounts')).toEqual([
+      'compose --env-file .env -f compose.dev.yaml --profile app --profile demo run --rm --no-deps seed pnpm --filter @medibooker/api db:demo-accounts',
+    ]);
+    expect(composeCommands('prod', 'demo-accounts')).toEqual([
+      'compose --env-file .env.prod -f compose.prod.yaml --profile demo run --rm --no-deps seed pnpm --filter @medibooker/api db:demo-accounts',
+    ]);
+    for (const mode of ['dev', 'prod'] as const) {
+      expect(composeCommands(mode, 'seed').join(' ')).not.toContain('demo-accounts');
+    }
+  });
+
   it('remove every profile with all of its images when asked to purge', () => {
     expect(composeCommands('prod', 'purge')).toEqual([
       'compose --env-file .env.prod -f compose.prod.yaml --profile * down -v --rmi all --remove-orphans',
@@ -151,9 +174,9 @@ describe('the commands', () => {
     for (const mode of ['dev', 'prod'] as const) {
       expect(
         actionsOf(STACKS[mode])
-          .slice(-2)
+          .slice(-3)
           .map(({ id }) => id),
-      ).toEqual(['staff-admin', 'practice-create']);
+      ).toEqual(['staff-admin', 'practice-create', 'demo-accounts']);
     }
   });
 

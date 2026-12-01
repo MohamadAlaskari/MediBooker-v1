@@ -165,7 +165,9 @@ function watchActions(stack: Stack): readonly Action[] {
 
 function databaseActions(stack: Stack): readonly Action[] {
   const profiles = profilesOf(stack);
-  const seedProfiles = stack.mode === 'dev' ? profiles : ['demo'];
+  // The seed only on request (an installation starts empty); in development with the profile of
+  // the migration it waits for.
+  const seedProfiles = stack.mode === 'dev' ? [...profiles, 'demo'] : ['demo'];
   // Its command removes every volume of the stack, also the emulator's.
   const alsoDeleted = stack.storageEmulator === undefined ? '' : ' und alle Dateien in Azurite';
   return [
@@ -178,7 +180,8 @@ function databaseActions(stack: Stack): readonly Action[] {
     {
       id: 'seed',
       group: GROUP_DATABASE,
-      label: 'Demo-Praxen einspielen (synthetische Daten)',
+      label: 'Demo-Daten einspielen (Praxen, Verwaltung, Ärzte, Leistungen; synthetisch)',
+      failureHint: 'Läuft der Betrieb? Erst "Starten", dann noch einmal.',
       steps: [
         { kind: 'compose', profiles: seedProfiles, args: ['run', '--rm', 'seed'] },
         // The API generates slots at its start, which here is over already.
@@ -357,9 +360,11 @@ function cleanActions(stack: Stack): readonly Action[] {
 /**
  * The team of the installation's practice (A04, D17): the operator gives an existing account with
  * a confirmed address practice management, which nobody else can give before someone has it. At
- * the end of the menu, so that the numbers of the other entries stay as they were.
+ * the end of the menu, so that the numbers of the other entries stay as they were; so is the list
+ * of the demo accounts, which shows their passwords and is never part of a pipeline.
  */
 function practiceActions(stack: Stack): readonly Action[] {
+  const demoProfiles = stack.mode === 'dev' ? [...profilesOf(stack), 'demo'] : ['demo'];
   return [
     {
       id: 'staff-admin',
@@ -398,6 +403,30 @@ function practiceActions(stack: Stack): readonly Action[] {
               args: ['run', '--rm', 'practice', 'practice', 'create'],
               practice: true,
             },
+      ],
+    },
+    {
+      // The accounts "Demo-Daten einspielen" added (management, doctors, practice team), with the
+      // passwords that derive from DEV_SECRET_SEED: for signing in on this machine only.
+      id: 'demo-accounts',
+      group: GROUP_PRACTICE,
+      label: 'Demo-Konten mit Passwörtern anzeigen (nach "Demo-Daten einspielen")',
+      failureHint: 'Läuft die Datenbank? Erst "Starten", dann "Demo-Daten einspielen".',
+      steps: [
+        {
+          kind: 'compose',
+          profiles: demoProfiles,
+          args: [
+            'run',
+            '--rm',
+            '--no-deps',
+            'seed',
+            'pnpm',
+            '--filter',
+            '@medibooker/api',
+            'db:demo-accounts',
+          ],
+        },
       ],
     },
   ];

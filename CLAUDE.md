@@ -49,7 +49,7 @@ When v2 moves to its own repository, move `CLAUDE.md` and `.claude/` with it.
 | i18n | next-intl on the web, use-intl in the app and for server texts, ICU messages from `@medibooker/i18n`; RTL via CSS logical properties / React Native I18nManager — `docs/adr/0013-i18n-binding.md` | Confirmed (2026-11-06) |
 | Fonts | Noto Sans Arabic (ar) + Inter (en), self-hosted | Proposed |
 | Target market(s) | Not fixed: drives privacy law, data residency, insurance model | Open |
-| Hosting | One installation per practice: its own server in the practice's country, its own domain and databases — `docs/adr/0016-one-installation-per-practice.md` (2026-11-10); provider open | Open (provider) |
+| Hosting | One installation per practice: its own server in the practice's country, its own domain and databases — `docs/adr/0016-one-installation-per-practice.md` (2026-11-10); provider: a Hostinger VPS (the user's choice of 2026-12-01), deployed only once every feature is done; the location per practice and the processor contract open | Confirmed (provider), Open (location) |
 | Notifications | Push in the patient app; appointment messages per practice by e-mail only, SMS only, or both (SMS to verified phones only); account and security messages always by e-mail; WhatsApp later — see `docs/adr/0001-notification-channels-and-content.md` and `docs/product/notifications.md` | Channels confirmed (2026-11-01); e-mail through a Hostinger mailbox over SMTP, the user's choice of 2026-11-06, processor contract open (RT-91); other providers Open (SMS provider not chosen) |
 | Tenancy | Multi-practice SaaS: one platform, many practices; **one PostgreSQL database per practice** (platform database for accounts, practice registry and membership index) — `docs/adr/0005-multi-tenancy.md` | Confirmed (2026-11-02) |
 | File storage | `ObjectStorage` port in the API; Azure Blob Storage in production, Azurite in development, other providers through another adapter — `docs/adr/0015-object-storage.md` | Confirmed (2026-11-07) |
@@ -121,7 +121,7 @@ Run from the repository root with Node 26.13.0 and pnpm 12.16.1; gitleaks (the v
 | Dev servers (API on http://localhost:3001 with values from the root `.env`, web on http://localhost:3000) | `pnpm dev` |
 | Start only the local PostgreSQL, for tools on the host (`compose.dev.yaml`; Docker Desktop must run) | `pnpm db:up` |
 | Apply all migrations (platform and every practice database) | `pnpm db:migrate` |
-| Seed the synthetic practices | `pnpm db:seed` |
+| Seed the synthetic practices with their demo accounts (the stacks start empty; menu: "Demo-Daten einspielen", then "Demo-Konten mit Passwörtern anzeigen") | `pnpm db:seed` |
 | Reset the local databases | `pnpm db:reset` |
 | Integration tests (Docker, Testcontainers; run before a commit that changes database code) | `pnpm test:integration` |
 | Web end-to-end tests in a real browser, against the production build (once: `pnpm --filter @medibooker/web exec playwright install chromium`) | `pnpm test:e2e` |

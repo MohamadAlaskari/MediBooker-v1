@@ -71,10 +71,12 @@ services:
       db:
         condition: service_healthy
 
-  # Fills the two synthetic practices; a second run changes nothing.
+  # The synthetic demo practices with their accounts, only on request: an installation starts
+  # empty (the user's wish of 2026-12-01; menu: "Demo-Daten einspielen"). A second run changes
+  # nothing.
   seed:
     <<: *dev-image
-    profiles: [app, tools]
+    profiles: [demo]
     command: ['pnpm', '--filter', '@medibooker/api', 'db:seed']
     environment: *tool-env
     depends_on:
@@ -100,7 +102,7 @@ services:
       TRUST_PROXY_HOPS: 0
       PUBLIC_WEB_URL: http://localhost:3000
       # The installation's practice, whose name the account e-mails carry (ADR 0016); the demo
-      # practice unless .env names another (menu: "Praxis anlegen").
+      # practice of "Demo-Daten einspielen" unless .env names another (menu: "Praxis anlegen").
       PRACTICE_SLUG: ${PRACTICE_SLUG:-al-noor}
       # Mailpit, unless .env names a real mail server (menu: "Mailserver eintragen").
       SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
@@ -118,7 +120,7 @@ services:
     ports:
       - 127.0.0.1:3001:3001
     depends_on:
-      seed:
+      migrate:
         condition: service_completed_successfully
     healthcheck:
       test:

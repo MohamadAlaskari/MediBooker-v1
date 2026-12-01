@@ -1,7 +1,9 @@
 /**
  * `pnpm db:seed` (02 §9, 07 §2): provisions the two seed practices with the real provisioning
- * code, as medibooker_provisioner and never as the superuser, fills their databases, registers
- * and publishes them, and keeps a migrated practice_template for the test copies. Deterministic,
+ * code, as medibooker_provisioner and never as the superuser, fills their databases, adds their
+ * demo accounts (management, doctors, practice team; seed-accounts.ts), registers and publishes
+ * them, and keeps a migrated practice_template for the test copies. Only on request: an
+ * installation starts empty, and the menu's "Demo-Daten einspielen" runs it (2026-12-01). Deterministic,
  * synthetic, fixed ids: a second run changes no row count. Local and CI only; run by tsx after
  * `pnpm db:migrate`.
  * Prints JSON lines only, never a host, user, connection string or password.
@@ -32,6 +34,7 @@ import {
   provisionPractice,
 } from '@medibooker/db-migrate/testing';
 import { Client } from 'pg';
+import { fillAccounts, hasAccounts, SEED_ACCOUNTS } from './seed-accounts.js';
 import { fillPractice, SEED_PRACTICES } from './seed-practices.js';
 
 export { SEED_PRACTICES } from './seed-practices.js';
@@ -120,9 +123,9 @@ async function publishPractice(
 
 /**
  * Seeds one cluster with explicit connections, so the integration harness can run it against
- * its own cluster. A practice that is ACTIVE at the newest migration and published is left alone,
- * so a second run writes nothing, not even audit rows; any other practice is provisioned and
- * filled again, which migrates it and adds what is missing.
+ * its own cluster. A practice that is ACTIVE at the newest migration, published and with its demo
+ * accounts is left alone, so a second run writes nothing, not even audit rows; any other practice
+ * is provisioned and filled again, which migrates it and adds what is missing.
  */
 export async function seed(options: SeedOptions): Promise<SeedResult> {
   if (!isLocalOrCi(options.appEnv)) throw new ToolError('LOCAL_ONLY');
@@ -131,7 +134,13 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
   const newest = newestMigration(prismaRoot, 'practice');
   let provisioned = 0;
   for (const practice of SEED_PRACTICES) {
-    if (!(await isCurrent(options.platformUrl, practice.id, newest))) {
+    const accounts = SEED_ACCOUNTS[practice.slug] ?? [];
+    const current =
+      (await isCurrent(options.platformUrl, practice.id, newest)) &&
+      (await withPlatform(options.platformUrl, (platform) =>
+        hasAccounts(platform, practice.id, accounts),
+      ));
+    if (!current) {
       const provisionedPractice = await provisionPractice({
         practiceId: practice.id,
         market: practice.market,
@@ -150,6 +159,9 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
       const owner = await provisionedPractice.connectAsOwner();
       try {
         await fillPractice(owner, practice.data);
+        await withPlatform(options.platformUrl, (platform) =>
+          fillAccounts(platform, owner, practice.id, accounts, options.secretStore),
+        );
       } finally {
         await owner.end().catch(() => undefined);
       }
