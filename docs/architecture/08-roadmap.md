@@ -63,7 +63,7 @@ The user's decision of 2026-11-05. It replaces the order of the overview, whose 
 | 35b | F09 | File storage: port, Azure and Azurite | `feat(storage): add object storage port with Azure and Azurite` | - | done (`95e5b8e`) |
 | 35c | I01 | The installation's practice at the root of its domain | `feat(web): serve the installation's practice at the domain root` | - | done (`f1af019`) |
 | 35d | I02 | The practice's brand with "powered by MediBooker" | `feat(web): show the practice's brand on its pages and e-mails` | - | done (`7f2c8ac`) |
-| 35f | I03 | German as a third language | `feat(i18n): add German as a third language` | the user's decision of 2026-12-01 | done (this commit) |
+| 35f | I03 | German as a third language | `feat(i18n): add German as a third language` | the user's decision of 2026-12-01 | done (`917eece`) |
 | 35e | B07 | Free times only after signing in | `feat(web): show free times only after signing in` | D19 | done (`4139ecf`) |
 | 36 | B05 | Mobile booking | `feat(mobile): add booking flow, my appointments and offline cache` | D16 | planned |
 | 37 | M01 | Listing, practice page and theme settings | `feat(practice): add practice page and theme settings for admins` | D3 | planned |
@@ -482,13 +482,14 @@ As built (`7f2c8ac`): the sign-in, account and portal pages carry the practice's
 
 **Commit:** `feat(i18n): add German as a third language` · **Depends on:** the user's decision of 2026-12-01 · **Owner:** main agent
 
-The user may sell in Germany too ("ich möchte noch Deutsch hinzufügen"). As built (this commit):
+The user may sell in Germany too ("ich möchte noch Deutsch hinzufügen"). As built (`917eece`):
 
 - **Catalogue.** `packages/i18n/src/messages/de.json`, every message of English in German (formal "Sie", the practice software's usual terms; 1,007 messages, the same keys, placeholders and cases, checked by the catalogue's tests, which format every message in every language). `LOCALES` is `["ar","de","en"]`; Arabic stays the default.
 - **A practice's languages.** `medibooker-db practice create` takes `--locales de,en` and a name per language (`--name de=Praxis Müller`; `--name-ar` and `--name-en` as before); provisioning writes `supported_locales` exactly. The menu's "Praxis anlegen" asks for the market first and suggests its languages (`DE`: German and English) and its time zone, then a name per language and the default.
 - **Demo data.** `lindenhof` in Berlin offers German and English, German first, with German texts; its demo accounts write German e-mails.
 - **Web.** Every page exists in German at `/de/…`, negotiated from `Accept-Language`; the language switch names the other languages each in its own. The smoke test signs in in German, with axe at both widths.
 - **Later.** The pages of an installation offer every language of the product; showing only the practice's own belongs to M01/W17, where a practice chooses them. The texts of a practice in German come from its management, in the dashboard (M02) or the page's settings (M01).
+- **Security review** (2026-12-01, one review together with the empty start `2a139ce`, the CI step `1deb2cc` and `53c2b2f`): passed, no blocker or major. The menu passes its answers as an argv array without a shell, and `safeReturnPath` keeps every path same-origin and locale-prefixed with `de`. Open (info): `practice create` checks a language code only by its form; the menu limits it to the product's. The German consent and privacy texts went in under the existing text versions, so counsel confirms their wording before the first German practice (D8). The demo data's findings are with OPS01 and in getting-started.
 
 ### X01 — Server error system and field validation
 
@@ -1392,6 +1393,8 @@ Scope:
 - An edge proxy with TLS 1.2+, HSTS (`includeSubDomains`, `preload` decided here), per-IP rate limits and bot rules for the public page; its access log records the route template or drops the path segments after `/practices/`, truncates client addresses, and holds no query strings or cookies (since B07 a query of free times names a service, a doctor and a day of a signed-in account); it sets `X-Request-Id` itself, replacing any client value ([02 §4](02-api.md#4-request-pipeline-and-core-abstractions)); API and web reachable only through it.
 - The e-mail provider's bounce callback through the `provider_messages` mechanism of N03; the runbooks for `MIGRATION_STATE_UNKNOWN` (decided with `verify`), break-glass and the PITR restore; the Socket.IO adapter if more than one API instance runs, with TLS to its store.
 - Monitoring and alerts: runner failures and `verify` drift; practices behind `PRACTICE_SCHEMA_REQUIRED` or outside `MARKETS`; a database ACL other than owner and app role; backup age per practice and restore-drill results; connections against `max_connections` and per role against `CONNECTION LIMIT`; transaction-ID age (`age(datfrozenxid)`) per database; size per practice database and cluster disk; long-running and idle-in-transaction sessions; WAL archiving failures; relay lag and the oldest due outbox row; stuck saga steps; client creations, evictions and `acquire()` waits per instance; 503 rate per practice; 5xx spikes; latency (p95 per route template); uptime checks of the public page, the API and the web; failed logins; refresh-token reuse. The practice id is a label only on per-practice alerts; the others use top-k, so the number of series stays bounded.
+
+From the security review of the empty start (2026-12-01): until OPS01 only `APP_ENV` (local, ci) and `SECRET_STORE=dev` keep demo data out of an installation, and the production compose file still sets both. So the deployed stack has no `seed` service and no `demo` profile, and the menu of a deployed installation offers neither "Demo-Daten einspielen" nor "Demo-Konten mit Passwörtern anzeigen" (pinned in `actions.test.ts`). The seed and `db:demo-accounts` refuse to run when the registry holds a practice other than the demo practices. Otherwise one entry would publish two invented practices with bookable times next to the real one, and add seven staff accounts.
 
 From the security review of A01 to A03: shared throttler storage, because the limits multiply with instances; an alert when the nightly deletion of unconfirmed accounts fails, and a command that re-encrypts fields with the newest key, so that an old key can be retired; an alert on a reused refresh token; platform audit rows that allow tracing a wave of attempts; equal work for a known and an unknown address on `register`, `login`, `forgot` and `resend`; the data processing agreement and region of the mail provider (D10).
 

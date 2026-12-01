@@ -90,6 +90,7 @@ function healthyRoutes(mode: 'dev' | 'prod'): Routes {
     [`${webUrl}/`]: { status: 307, headers: { location: '/en' } },
     [`${webUrl}/en`]: page('ltr'),
     [`${webUrl}/ar`]: page('rtl'),
+    [`${webUrl}/en/sign-in`]: { status: 200 },
     [`${webUrl}/sitemap.xml`]: {
       status: 200,
       body: `<url><loc>${webUrl}/en</loc></url>`,
@@ -204,6 +205,29 @@ describe('a fresh database without demo practices', () => {
     expect(allPassed(results)).toBe(true);
   });
 
+  it('names what to do when PRACTICE_SLUG names no published practice, without failing', async () => {
+    const results = await runChecks(
+      healthChecks(STACKS.dev),
+      answering({ ...healthyRoutes('dev'), 'http://localhost:3000/en': { status: 404 } }),
+    );
+    expect(results.find(({ ok }) => !ok)).toMatchObject({
+      name: 'Praxis-Seite',
+      problem: 'Status 404',
+      advisory: true,
+      hint: expect.stringContaining('PRACTICE_SLUG=al-noor') as unknown,
+    });
+    expect(allPassed(results)).toBe(true);
+  });
+
+  it('still fails when the web renders no page at all', async () => {
+    const results = await runChecks(
+      healthChecks(STACKS.dev),
+      answering({ ...healthyRoutes('dev'), 'http://localhost:3000/en/sign-in': { status: 500 } }),
+    );
+    expect(results.find(({ ok }) => !ok)).toMatchObject({ name: 'Web-Seite', advisory: false });
+    expect(allPassed(results)).toBe(false);
+  });
+
   it('fails the smoke test, which needs the data', async () => {
     const results = await runChecks(
       smokeChecks(STACKS.prod, WITH_MAILPIT, RUN_ID),
@@ -238,6 +262,7 @@ describe('the checks of a healthy stack', () => {
     expect(urls).toContain('http://localhost:8081/health/ready');
     expect(urls).toContain('http://localhost:8082/healthz');
     expect(urls).toContain('http://localhost:8080/en');
+    expect(urls).toContain('http://localhost:8080/en/sign-in');
   });
 
   it('expects the Swagger UI only where it is on', () => {
@@ -349,9 +374,8 @@ describe('what the smoke test catches', () => {
 
   it('a practice page that fails, or lacks its heading or search data', async () => {
     const url = 'http://localhost:8080/en';
-    // The probe of the web page and the page check of /en read the same page, so they fail along.
+    // Two checks read /en; the probe of the web reads the sign-in page, which needs no practice.
     expect(await failuresWith('prod', { [url]: { status: 500 } })).toEqual([
-      'Status 500',
       'Status 500 statt 200',
       'Status 500 statt 200',
     ]);
@@ -543,7 +567,7 @@ describe('what the smoke test catches', () => {
     expect(results.find(({ ok }) => !ok)).toMatchObject({
       name: 'Demo-Praxis',
       problem: 'Status 404 statt 200',
-      hint: expect.stringContaining('Demo-Praxen einspielen') as unknown,
+      hint: expect.stringContaining('Demo-Daten einspielen') as unknown,
     });
   });
 

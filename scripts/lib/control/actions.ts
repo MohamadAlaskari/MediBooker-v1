@@ -371,7 +371,7 @@ function practiceActions(stack: Stack): readonly Action[] {
       group: GROUP_PRACTICE,
       label: 'Konto für die Praxisverwaltung freischalten (bestätigte E-Mail-Adresse)',
       failureHint:
-        'ACCOUNT_NOT_FOUND: kein Konto mit genau dieser Adresse; die Schreibweise prüfen (etwa .de statt .com), sonst erst registrieren. EMAIL_NOT_VERIFIED: erst den Link der E-Mail öffnen. NO_PRACTICE: keine Praxis eingespielt ("Demo-Praxen einspielen").',
+        'ACCOUNT_NOT_FOUND: kein Konto mit genau dieser Adresse; die Schreibweise prüfen (etwa .de statt .com), sonst erst registrieren. EMAIL_NOT_VERIFIED: erst den Link der E-Mail öffnen. NO_PRACTICE: keine Praxis eingespielt ("Demo-Daten einspielen" oder "Praxis anlegen").',
       steps: [
         {
           kind: 'compose',

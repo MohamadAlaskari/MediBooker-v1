@@ -38,7 +38,7 @@ export interface Stack {
 export const STACKS: Readonly<Record<Mode, Stack>> = {
   dev: {
     mode: 'dev',
-    summary: 'Entwicklung: Live-Reload, Swagger, Demo-Praxen',
+    summary: 'Entwicklung: Live-Reload, Swagger, Demo-Daten auf Wunsch',
     composeFile: 'compose.dev.yaml',
     envFile: '.env',
     webUrl: 'http://localhost:3000',

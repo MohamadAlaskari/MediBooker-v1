@@ -49,7 +49,14 @@ function isHealthy({ status }: Answer): string | undefined {
   return status >= 200 && status < 300 ? undefined : `Status ${String(status)}`;
 }
 
-const SEED_HINT = 'Menüpunkt "Demo-Praxen einspielen"';
+const SEED_HINT = 'Menüpunkt "Demo-Daten einspielen"';
+
+/**
+ * The root shows the practice that PRACTICE_SLUG names, once it is published (ADR 0016, I01); an
+ * installation starts empty (2026-12-01), and "Praxis anlegen" makes an unpublished practice.
+ */
+const PRACTICE_PAGE_HINT =
+  'PRACTICE_SLUG in .env nennt keine veröffentlichte Praxis dieser Datenbank. Für die Demo: "Demo-Daten einspielen", PRACTICE_SLUG=al-noor (Deutsch: lindenhof) setzen, dann "Starten". Eine neue Praxis aus "Praxis anlegen" bleibt unveröffentlicht, bis ihre Verwaltung sie veröffentlicht (M01).';
 
 /**
  * What a smoke run learns on its way, for the checks after it: they run one after the other. Ids
@@ -124,8 +131,9 @@ function probeChecks(stack: Stack): readonly Check[] {
       verify: isHealthy,
     },
     {
+      // A page that every installation renders, with or without a practice.
       name: 'Web-Seite',
-      url: `${stack.webUrl}/en`,
+      url: `${stack.webUrl}/en/sign-in`,
       verify: isHealthy,
     },
     {
@@ -137,9 +145,22 @@ function probeChecks(stack: Stack): readonly Check[] {
   ];
 }
 
-/** The menu's health entry: a fresh database without demo practices is no error. */
+/**
+ * The menu's health entry: a fresh database without demo practices is no error, and neither is an
+ * installation whose practice is missing or not published yet.
+ */
 export function healthChecks(stack: Stack): readonly Check[] {
-  return [...probeChecks(stack), { ...demoPracticeCheck(stack), advisory: true }];
+  return [
+    ...probeChecks(stack),
+    {
+      name: 'Praxis-Seite',
+      url: `${stack.webUrl}/en`,
+      verify: isHealthy,
+      hint: PRACTICE_PAGE_HINT,
+      advisory: true,
+    },
+    { ...demoPracticeCheck(stack), advisory: true },
+  ];
 }
 
 function pageCheck(stack: Stack, locale: string, direction: string): Check {
