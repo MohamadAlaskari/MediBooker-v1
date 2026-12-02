@@ -1,4 +1,5 @@
 export { getAppointmentsMock } from './appointments/appointments.msw'
+export { getAuditMock } from './audit/audit.msw'
 export { getAuthMock } from './auth/auth.msw'
 export { getDeskMock } from './desk/desk.msw'
 export { getFreeTimesMock } from './free-times/free-times.msw'

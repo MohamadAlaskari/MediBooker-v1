@@ -1,4 +1,5 @@
 export * from './appointments/appointments';
+export * from './audit/audit';
 export * from './auth/auth';
 export * from './desk/desk';
 export * from './free-times/free-times';

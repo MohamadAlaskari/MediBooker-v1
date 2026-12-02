@@ -1,4 +1,5 @@
 export * from './appointments/appointments.zod';
+export * from './audit/audit.zod';
 export * from './auth/auth.zod';
 export * from './desk/desk.zod';
 export * from './free-times/free-times.zod';

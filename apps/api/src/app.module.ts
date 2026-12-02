@@ -20,6 +20,7 @@ import type { Env } from './config/env.schema.js';
 import { HealthModule } from './health/health.module.js';
 import { AccountProfileModule } from './modules/account-profile/account-profile.module.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
+import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
 import { PracticeSetupModule } from './modules/practice-setup/practice-setup.module.js';
@@ -60,6 +61,7 @@ export class AppModule {
         AccountProfileModule,
         PatientsModule,
         StaffModule,
+        AuditLogModule,
         AppointmentsModule,
         PublicPracticeModule,
         PracticeSetupModule,

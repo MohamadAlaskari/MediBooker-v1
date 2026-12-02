@@ -10,8 +10,8 @@ export interface PracticeAuditEntry {
   readonly userId: string;
   /** A constant, such as `patient.join`. */
   readonly action: string;
-  /** The row it happened to. */
-  readonly subjectId: string;
+  /** The row it happened to; null for what concerns no one row, such as a read of the audit log. */
+  readonly subjectId: string | null;
   /** From `ipHashOf`. */
   readonly ipHash: string | null;
 }
@@ -105,6 +105,29 @@ export class PracticeAudit {
       subjectIds: subjectIds.filter((subjectId) => !seen.has(subjectId)),
       ipHash,
     });
+  }
+
+  /**
+   * One row, unless this person wrote the same action on the same subject, or on none, within the
+   * last minutes: the audit log paged through and narrowed again is one read (W18, D18).
+   */
+  async recordUnlessRecent({
+    userId,
+    action,
+    subjectId,
+    ipHash,
+    minutes,
+  }: PracticeAuditEntry & { readonly minutes: number }): Promise<void> {
+    const recent = await this.txHost.tx.auditEvent.findFirst({
+      where: {
+        actor: auditActorOf(userId),
+        action,
+        subjectId,
+        at: { gte: dbInstantOf(this.clock.now().subtract({ minutes })) },
+      },
+      select: { id: true },
+    });
+    if (recent === null) await this.record({ userId, action, subjectId, ipHash });
   }
 
   /** What an operator did with a command, not a person through the API (A04). */

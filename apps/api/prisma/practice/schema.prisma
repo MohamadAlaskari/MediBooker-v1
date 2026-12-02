@@ -482,6 +482,9 @@ model AuditEvent {
   ipHash    String?  @map("ip_hash")
 
   @@index([subjectId])
+  // W18 (D18): newest first, and narrowed to one person.
+  @@index([at(sort: Desc), id(sort: Desc)])
+  @@index([actor, at(sort: Desc)])
   @@map("audit_events")
 }
 

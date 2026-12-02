@@ -42,6 +42,9 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   updateDoctorProfile: { account: 403 },
   getMyPublicProfile: { account: 403 },
   decideMyPublicProfile: { account: 403 },
+  // The audit log (M03 part 3, W18, D18): practice management, MFA_REQUIRED before anything else.
+  searchAuditEvents: { account: 403 },
+  exportAuditEvents: { account: 403 },
   getProfile: { account: 200 },
   updateProfile: { account: 200 },
   listMyPractices: { account: 200 },

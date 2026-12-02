@@ -347,6 +347,423 @@
         ],
         "type": "object"
       },
+      "AuditEventDto": {
+        "properties": {
+          "action": {
+            "description": "A constant such as appointment.cancel_by_practice",
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditPersonDto"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "AUDIT",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AuditSubjectDto"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "category",
+          "actor",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "AuditExportDto": {
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/AuditExportRowDto"
+            },
+            "type": "array"
+          },
+          "timeZone": {
+            "description": "The practice's IANA time zone",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "from",
+          "to",
+          "timeZone"
+        ],
+        "type": "object"
+      },
+      "AuditExportRowDto": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actorKind": {
+            "enum": [
+              "MEMBER",
+              "PATIENT",
+              "OPERATOR",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          },
+          "actorMembershipId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actorName": {
+            "description": "A member's name; null otherwise",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "AUDIT",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "patientId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subjectId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subjectKind": {
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "MEMBERSHIP",
+              "DOCTOR",
+              "INVITATION",
+              "SERVICE",
+              "PRACTICE",
+              "OTHER"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "category",
+          "actorKind",
+          "actorMembershipId",
+          "actorName",
+          "subjectKind",
+          "subjectId",
+          "patientId"
+        ],
+        "type": "object"
+      },
+      "AuditLogFilterDto": {
+        "properties": {
+          "category": {
+            "description": "A group of actions",
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "AUDIT"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "The first day, on the practice's calendar; left out, six days before the last",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "patientId": {
+            "description": "A patient: what happened to them and to their appointments",
+            "format": "uuid",
+            "type": "string"
+          },
+          "personId": {
+            "description": "A membership of the team (W15): what this person did",
+            "format": "uuid",
+            "type": "string"
+          },
+          "to": {
+            "description": "The last day, included; left out, today. At most 366 days",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditLogSearchDto": {
+        "properties": {
+          "category": {
+            "description": "A group of actions",
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "AUDIT"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "The nextCursor of the page before",
+            "type": "string"
+          },
+          "from": {
+            "description": "The first day, on the practice's calendar; left out, six days before the last",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "patientId": {
+            "description": "A patient: what happened to them and to their appointments",
+            "format": "uuid",
+            "type": "string"
+          },
+          "personId": {
+            "description": "A membership of the team (W15): what this person did",
+            "format": "uuid",
+            "type": "string"
+          },
+          "to": {
+            "description": "The last day, included; left out, today. At most 366 days",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditPageDto": {
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "hourCycle": {
+            "description": "The practice's hour cycle, for showing the times",
+            "type": "string"
+          },
+          "items": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventDto"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Null on the last page",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "numberingSystem": {
+            "description": "The practice's digits, for showing the times",
+            "type": "string"
+          },
+          "timeZone": {
+            "description": "The practice's IANA time zone, in which to show the times",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          },
+          "today": {
+            "description": "Today on the practice's calendar",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "from",
+          "to",
+          "today",
+          "timeZone",
+          "numberingSystem",
+          "hourCycle"
+        ],
+        "type": "object"
+      },
+      "AuditPersonDto": {
+        "properties": {
+          "email": {
+            "description": "A member's address",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "MEMBER",
+              "PATIENT",
+              "OPERATOR",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          },
+          "membershipId": {
+            "description": "For a member",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "First and last name, when the account or the patient has them",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patientId": {
+            "description": "For a patient",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "membershipId",
+          "patientId",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "AuditSubjectDto": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "MEMBERSHIP",
+              "DOCTOR",
+              "INVITATION",
+              "SERVICE",
+              "PRACTICE",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of the patient, the team member or the doctor, or an invitation's address",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patientId": {
+            "description": "The patient it concerns: the patient, or the patient of the appointment",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "description": "An appointment's start",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "patientId",
+          "startsAt"
+        ],
+        "type": "object"
+      },
       "AvailabilityDayDto": {
         "properties": {
           "date": {
@@ -2244,6 +2661,7 @@
           "ALREADY_INVITED",
           "INVITATION_LIMIT_REACHED",
           "DOCTOR_LIMIT_REACHED",
+          "AUDIT_EXPORT_TOO_LARGE",
           "SLOT_NOT_AVAILABLE",
           "SLOT_HAS_APPOINTMENT",
           "APPOINTMENT_OVERLAP",
@@ -6803,6 +7221,246 @@
         "summary": "Move an own appointment to another free time; the service and the note stay",
         "tags": [
           "appointments"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/audit-events/export": {
+      "post": {
+        "operationId": "exportAuditEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditLogFilterDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExportDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Everything the filter finds, for the data protection officer; at most 10,000 rows (AUDIT_EXPORT_TOO_LARGE); audited",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/audit-events/search": {
+      "post": {
+        "operationId": "searchAuditEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditLogSearchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of the practice's audit log, newest first; practice management only; reading it is audited",
+        "tags": [
+          "audit"
         ]
       }
     },

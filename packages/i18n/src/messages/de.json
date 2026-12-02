@@ -56,6 +56,7 @@
     "ALREADY_INVITED": "Für diese Adresse gibt es bereits eine offene Einladung. Sie können sie in der Liste der Einladungen erneut senden.",
     "INVITATION_LIMIT_REACHED": "Es gibt zu viele offene Einladungen, oder diese wurde zu oft gesendet. Ziehen Sie Einladungen zurück, die nicht mehr benötigt werden.",
     "DOCTOR_LIMIT_REACHED": "Die Praxis hat bereits die maximale Zahl an Arztprofilen.",
+    "AUDIT_EXPORT_TOO_LARGE": "Mehr als {max, number} Einträge für einen Export. Wählen Sie weniger Tage oder engere Filter.",
     "SLOT_HAS_APPOINTMENT": "Zu dieser Zeit ist ein Termin gebucht. Bitte sagen Sie ihn zuerst ab oder verschieben Sie ihn."
   },
   "validation": {
