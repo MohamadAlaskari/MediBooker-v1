@@ -330,7 +330,7 @@ Features import each other only through their `index.ts`.
 | next-intl · use-intl | 4.14.9 | same | — (option B of decision D1) |
 | i18next · react-i18next · i18next-icu (not chosen, ADR 0013) | 26.6.0 · 17.1.10 · 2.6.1 | 26.7.1 · 17.1.11 · 2.6.1 | Option A of D1; the two newer versions were published within the last day |
 | @fontsource-variable/inter · /noto-sans-arabic | 5.3.0 | same | — |
-| vitest · @vitest/coverage-v8 · vite | 5.1.0 · 5.1.0 · 8.3.5 | same | — (5.1.0 since the F01 re-check of 2026-11-04, ADR 0006) |
+| vitest · @vitest/coverage-v8 · vite | 5.1.0 · 5.1.0 · 8.4.6 | same | — (5.1.0 since the F01 re-check of 2026-11-04, vite 8.4.6 since 2026-12-28, ADR 0006) |
 | yaml (F02, root devDependency of `scripts/ci-config.test.ts`) | 2.9.1 | same (checked 2026-11-05) | — (published 2026-09-11, no dependencies; no version has provenance, so `trustPolicy` sees no downgrade) |
 | @vitejs/plugin-react | 6.1.2 | 6.2.1 | 6.2.1 was published on 2026-11-02 |
 | @rolldown/plugin-babel · @babel/core (web tests) | 0.2.4 · 7.29.7 | 0.3.0 · 8.1.0 | plugin-react 6.1.2 accepts plugin-babel `^0.1.7 \|\| ^0.2.0`; babel-plugin-react-compiler 1.0.0 is built on Babel 7. Used only so Vitest runs the same Babel React Compiler as `next build` |

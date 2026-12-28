@@ -63,4 +63,10 @@ jobs:
       - name: Audit the production dependencies
         run: pnpm audit --prod --audit-level=high
 
+      # No installation contains them, but they run beside the code: a critical advisory in one of
+      # them must not wait for somebody to look (security review of M01).
+      - name: Audit the development tools too
+        if: ${{ !cancelled() }}
+        run: pnpm audit --audit-level=critical
+
   # F07 adds here a non-blocking expo-doctor job with the React Native Directory check.
