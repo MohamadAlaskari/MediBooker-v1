@@ -191,7 +191,7 @@ The paragraph direction comes from the first strong character. In code the conta
 | Number-only strings in Arabic UI (time ranges `08:00 – 12:00`) | Start time on the right | Inherits `dir="rtl"` | Prefix U+200F (RLM) |
 | Security code (OTP) boxes | Always LTR, also in Arabic | `dir="ltr"` on the group | Row named `Code (LTR)` is not mirrored |
 | "from → to" | Arrow points left in Arabic: `12 ساعة ← 24 ساعة` | In the translation | Same text |
-| Language names | Never translated (English, العربية); the language switch shows the *other* language | – | Language switch label = `English` on Arabic screens |
+| Language names | Never translated (English, العربية, Deutsch); the language switch (2026-12-01) shows the globe and the *current* code (AR, EN, DE) in Latin capitals with `dir="ltr"`, and its menu each language by flag and code | The switch's accessible name holds the code it shows ("EN – English, change language"); a menu item is named by the language in itself and its code ("العربية AR") with `lang` on the name | Language Switch `Code` = `AR` on Arabic screens |
 | Phone number, e-mail, IDs alone in a cell or field | Rendered LTR, aligned to the start (right) | `<bdi>` / `dir="ltr"` on the input | No mark needed |
 
 ### Arabic wording for roles and people
@@ -219,6 +219,10 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | Radio | Selected = False, True · State = Default, Disabled · Direction | Label (wraps; width 320 or Fill) |
 | Switch | On = False, True · State = Default, Disabled · Direction | – |
 | Badge | Tone = Neutral, Brand, Success, Warning, Danger, Info · Direction | Label, Dot |
+| Language Switch | State = Default, Hover, Pressed, Focus, Open · Direction | Code (text). A ghost button of at least 44 × 44: `Icon/globe` 20, the code in Label/Default, `Icon/chevron-down` 16 (turned 180° when open); padding 8 / 12, gap 8, radius md |
+| Language Menu Item | State = Default, Hover, Focus · Selected = False, True · Direction | Code (text), Flag (swap of `Flag/sa`, `Flag/de`, `Flag/gb`). At least 44 high, padding 8 / 12, gap 12, radius sm; selected on `bg/brand-subtle` with `Icon/check` at the end; focus as an inset ring |
+| Language Menu | Direction | 160 wide, `bg/surface-raised`, border default, Elevation/2, padding 4; items AR, DE, EN in this order, only the practice's languages; 4 below the trigger, aligned to its start edge |
+| Flag/* | – | `sa` (Arabic), `de` (German), `gb` (English): 20 × 15 artwork with fixed colours like the logo, radius 2, a 1 px `border/subtle` outline; in code `public/flag-<country>.svg` and the `Flag` component |
 | Avatar | Size = Small (32), Medium (40), Large (56) | Initials |
 | Time Slot | State = Available, Selected, Unavailable · Direction | Time |
 | Calendar Day | State = Default, Today, Selected, Disabled | Day, Has slots |

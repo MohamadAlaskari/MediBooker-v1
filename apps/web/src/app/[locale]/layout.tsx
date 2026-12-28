@@ -44,7 +44,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = await getTranslations({ locale, namespace: 'a11y' });
-  const { common, errorPage } = messages[locale];
+  const { a11y, common, errorPage } = messages[locale];
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const practice = await installationBrand(locale);
   const theme = themeOf((await cookies()).get(THEME_COOKIE)?.value);
@@ -63,8 +63,11 @@ export default async function LocaleLayout({
       </head>
       <body>
         <SkipLink>{t('skipToContent')}</SkipLink>
-        {/* Only what client components need: the page itself renders on the server. */}
-        <NextIntlClientProvider messages={{ common, errorPage }}>{children}</NextIntlClientProvider>
+        {/* Only what client components need: the page itself renders on the server. The language
+            switch of every page names itself with a11y (Figma Language Switch). */}
+        <NextIntlClientProvider messages={{ a11y, common, errorPage }}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

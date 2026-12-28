@@ -64,6 +64,7 @@ The user's decision of 2026-11-05. It replaces the order of the overview, whose 
 | 35c | I01 | The installation's practice at the root of its domain | `feat(web): serve the installation's practice at the domain root` | - | done (`f1af019`) |
 | 35d | I02 | The practice's brand with "powered by MediBooker" | `feat(web): show the practice's brand on its pages and e-mails` | - | done (`7f2c8ac`) |
 | 35f | I03 | German as a third language | `feat(i18n): add German as a third language` | the user's decision of 2026-12-01 | done (`917eece`) |
+| 35g | I04 | The language switch: globe, code and a menu with flags | `feat(web): choose the language in a menu with flags` | the user's wish of 2026-12-01; Figma first | done (this commit) |
 | 35e | B07 | Free times only after signing in | `feat(web): show free times only after signing in` | D19 | done (`4139ecf`) |
 | 36 | B05 | Mobile booking | `feat(mobile): add booking flow, my appointments and offline cache` | D16 | planned |
 | 37 | M01 | Listing, practice page and theme settings | `feat(practice): add practice page and theme settings for admins` | D3 | planned |
@@ -490,6 +491,19 @@ The user may sell in Germany too ("ich möchte noch Deutsch hinzufügen"). As bu
 - **Web.** Every page exists in German at `/de/…`, negotiated from `Accept-Language`; the language switch names the other languages each in its own. The smoke test signs in in German, with axe at both widths.
 - **Later.** The pages of an installation offer every language of the product; showing only the practice's own belongs to M01/W17, where a practice chooses them. The texts of a practice in German come from its management, in the dashboard (M02) or the page's settings (M01).
 - **Security review** (2026-12-01, one review together with the empty start `2a139ce`, the CI step `1deb2cc` and `53c2b2f`): passed, no blocker or major. The menu passes its answers as an argv array without a shell, and `safeReturnPath` keeps every path same-origin and locale-prefixed with `de`. Open (info): `practice create` checks a language code only by its form; the menu limits it to the product's. The German consent and privacy texts went in under the existing text versions, so counsel confirms their wording before the first German practice (D8). The demo data's findings are with OPS01 and in getting-started.
+
+
+### I04 — The language switch
+
+**Commit:** `feat(web): choose the language in a menu with flags` · **Depends on:** I03, the user's wish of 2026-12-01 · **Owner:** ui-designer (Figma first), main agent
+
+The user's words: a click on a globe that shows the current code (AR, EN or DE) opens a menu with each language's flag and code. Since the same day every UI change is made in Figma first. As built (this commit):
+
+- **Figma.** The components Language Switch, Language Menu Item and Language Menu with `Flag/sa` (Arabic), `Flag/de` (German) and `Flag/gb` (English) replace every switch of the portal, the public page (PW13, PW14), the sign-in (W3, W4) and the tablet frames. Each screen's prototype opens the menu. The design-system skill names the components.
+- **Web.** `components/ui/dropdown-menu.tsx` (the registry's React Aria menu, reduced and adapted to the Figma menu: `bg/surface-raised`, Elevation/2, items of 44 px, the selected one on `bg/brand-subtle` with the check at its end, the motion tokens with opacity only under reduced motion) and `components/ui/flag.tsx` with the artwork exported from Figma in `public/flag-<country>.svg`. `LanguageSwitch` is a button with the globe, the code and a chevron; its menu is single selection (`menuitemradio`). The page loads anew in the chosen language with its fragment, which can hold a token. The practice's page offers its own languages, the other pages every language of the product until a practice chooses them (M01, W17).
+- **Accessibility.** The button's name holds the code it shows ("EN – English, change language"; WCAG 2.5.3); an item is named by the language in itself, with its `lang`, and the code ("العربية AR"). The code is Latin with `dir="ltr"` and `translate="no"`; in Arabic the order mirrors, the flags and icons do not.
+- **Tests.** The German smoke test opens the menu, finds the three languages with German checked, checks the open menu with axe and closes it with Escape; the tests that changed the language by a link now choose it in the menu (`chooseLanguage`).
+- **Open.** The dashboard keeps its switch in the account area, which Figma's Sidebar lacks: the ui-designer adds it there. The flags of Arabic and English are the user's choice; another practice's market may want others, which would be a setting of M01.
 
 ### X01 — Server error system and field validation
 

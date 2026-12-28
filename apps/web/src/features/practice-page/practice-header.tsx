@@ -1,10 +1,10 @@
 import type { PublicPracticeDto } from '@medibooker/api-client';
 import { LOCALES } from '@medibooker/i18n';
-import { Globe, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { LinkButton } from '@/components/ui/button';
-import { ownLanguageName } from '@/lib/format';
+import { LanguageSwitch } from '../auth/language-switch';
 import { authHrefs } from './book-online-section';
 
 interface PracticeHeaderProps {
@@ -13,14 +13,13 @@ interface PracticeHeaderProps {
   readonly showHours: boolean;
 }
 
-/** Name, section links, the other languages and the ways to sign in or up (PW13, B07). */
+/** Name, section links, the practice's languages and the ways to sign in or up (PW13, B07). */
 export function PracticeHeader({ practice, locale, showHours }: PracticeHeaderProps): ReactNode {
   const t = useTranslations('practicePage');
   const a11y = useTranslations('a11y');
   const auth = authHrefs(locale, practice.slug);
-  const otherLocales = LOCALES.filter(
-    (code) => code !== locale && practice.supportedLocales.includes(code),
-  );
+  // The menu offers the practice's own languages, in the product's order (Figma Language Menu).
+  const locales = LOCALES.filter((code) => practice.supportedLocales.includes(code));
   const links = [
     { href: '#services', label: t('nav.services') },
     { href: '#team', label: t('nav.team') },
@@ -54,20 +53,7 @@ export function PracticeHeader({ practice, locale, showHours }: PracticeHeaderPr
           </ul>
         </nav>
         <div className="ms-auto flex items-center gap-2 desktop:ms-0">
-          {otherLocales.map((code) => (
-            // A full page load: a new language is a new document, with its own direction and nonce.
-            <a
-              key={code}
-              href={`/${code}/${practice.slug}`}
-              hrefLang={code}
-              lang={code}
-              aria-label={a11y('switchLanguage', { language: ownLanguageName(code) })}
-              className="inline-flex min-h-touch-target items-center gap-2 px-2 text-label-default text-text-brand hover:underline"
-            >
-              <Globe aria-hidden className="size-4" />
-              {ownLanguageName(code)}
-            </a>
-          ))}
+          <LanguageSwitch locales={locales} />
           <LinkButton variant="outline" href={auth.signIn}>
             <LogIn aria-hidden data-icon="inline-start" className="rtl:rotate-180" />
             {t('bookOnline.signIn')}

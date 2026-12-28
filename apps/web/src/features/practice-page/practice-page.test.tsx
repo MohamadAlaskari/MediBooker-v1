@@ -2,8 +2,11 @@ import type { PublicPracticeDto } from '@medibooker/api-client';
 import { formats, messages, type Locale } from '@medibooker/i18n';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PracticePage } from './practice-page';
+
+// No router renders here: the language switch keeps the path of the page it is on.
+vi.mock('next/navigation', () => ({ usePathname: () => '/ar' }));
 
 const PRACTICE: PublicPracticeDto = {
   id: '40000000-0000-4000-8000-000000000001',
@@ -112,9 +115,12 @@ describe('PracticePage', () => {
     expect(html).not.toContain('<iframe');
   });
 
-  it('offers the other language under the same practice, and only one the practice has', () => {
-    expect(render(PRACTICE)).toContain('href="/en/al-noor"');
-    expect(render({ ...PRACTICE, supportedLocales: ['ar'] })).not.toContain('href="/en/al-noor"');
+  // Which languages the menu offers is the browser's to show (practice-page.spec.ts): closed, it
+  // renders nothing.
+  it('names the current language in the language switch, with the code it shows', () => {
+    const html = render(PRACTICE);
+    expect(html).toContain('aria-label="AR – العربية، تغيير اللغة"');
+    expect(html).not.toContain('menuitemradio');
   });
 
   it('shows a member by initials as text, without a photo', () => {

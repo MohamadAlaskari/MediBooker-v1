@@ -11,7 +11,8 @@
   },
   "a11y": {
     "skipToContent": "Skip to content",
-    "switchLanguage": "Show this page in {language}",
+    "languageMenu": "{code} – {language}, change language",
+    "languages": "Languages",
     "sectionNavigation": "Sections of this page",
     "externalLink": "opens in a new tab"
   },

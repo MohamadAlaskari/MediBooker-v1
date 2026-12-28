@@ -36,7 +36,13 @@ import {
 } from './support/journey';
 import { API_STUB_PORT } from './support/ports';
 import { ASKS_LITTLE_ID, OCEAN_ID, PRACTICE_ID, PRACTICES, SERVICE_ID } from './support/practices';
-import { expect, expectAccessible, expectAccessibleAtBothWidths, test } from './support/test';
+import {
+  chooseLanguage,
+  expect,
+  expectAccessible,
+  expectAccessibleAtBothWidths,
+  test,
+} from './support/test';
 
 const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
 const PHONE = '+966 11 000 0000';
@@ -1129,7 +1135,7 @@ test.describe('booking on the web (08 B04)', () => {
     await expect(page.getByRole('heading', { name: portal.book.bookedTitle })).toBeFocused();
     await expect(page.getByRole('main')).toContainText(portal.book.bookedBody);
 
-    await page.locator(`a[hreflang="${other}"]`).click();
+    await chooseLanguage(page, other);
     await expect(page).toHaveURL(`/${other}/${path}`);
     await expect(page.getByRole('main')).toContainText(messages[other].portal.details.title);
 

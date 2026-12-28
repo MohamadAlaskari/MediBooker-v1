@@ -1,5 +1,5 @@
 import { API_STUB_PORT } from './support/ports';
-import { expect, test } from './support/test';
+import { chooseLanguage, expect, languageSwitch, test } from './support/test';
 
 const SECTIONS = ['opening-hours', 'book-online', 'services', 'team', 'find-us'];
 const BACK_TO_BOOKING = `#next=${encodeURIComponent('/en/book/al-noor')}`;
@@ -22,7 +22,11 @@ test.describe('the public practice page (08 P03)', () => {
   test('has every section, and the language switch goes to the same practice', async ({ page }) => {
     await page.goto('/en');
     for (const id of SECTIONS) await expect(page.locator(`#${id}`)).toBeAttached();
-    await page.getByRole('link', { name: /العربية/ }).click();
+    // The practice's own languages, not every one of the product: no German here.
+    await languageSwitch(page).click();
+    await expect(page.getByRole('menuitemradio')).toHaveText([/AR$/, /EN$/]);
+    await page.keyboard.press('Escape');
+    await chooseLanguage(page, 'ar');
     await expect(page).toHaveURL(/\/ar$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   });
@@ -81,7 +85,7 @@ test.describe('the public practice page (08 P03)', () => {
       page.getByRole('banner').getByRole('link', { name: 'Sign in' }),
       page.getByRole('banner').getByRole('link', { name: 'Create account' }),
       page.getByRole('link', { name: 'Call us' }),
-      page.getByRole('link', { name: /العربية/ }),
+      languageSwitch(page),
       page.getByRole('link', { name: /Open in maps/ }),
     ]) {
       const box = await link.boundingBox();

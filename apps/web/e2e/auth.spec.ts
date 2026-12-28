@@ -1,7 +1,7 @@
 import { messages } from '@medibooker/i18n';
 import type { Page, TestInfo } from '@playwright/test';
 import { API_STUB_PORT } from './support/ports';
-import { expect, test } from './support/test';
+import { chooseLanguage, expect, test } from './support/test';
 
 const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
 const PASSWORD = 'a synthetic passphrase';
@@ -475,7 +475,7 @@ test.describe('the way back from a practice page (08 A05)', () => {
     const other = otherThan(locale);
     const way = encodeURIComponent(`/${locale}`);
     await page.goto(`/${locale}/sign-in#next=${way}`);
-    await page.locator(`a[hreflang="${other}"]`).click();
+    await chooseLanguage(page, other);
     await expect(page).toHaveURL(`/${other}/sign-in#next=${way}`);
     await signIn(page, other, await existingAccount(testInfo));
     await expect(page).toHaveURL(`/${other}`);
@@ -575,7 +575,7 @@ test.describe('a forgotten password (08 A05)', () => {
     const locale = localeOf(testInfo);
     const other = locale === 'ar' ? 'en' : 'ar';
     await page.goto(`/${locale}/reset-password#token=a-token`);
-    await page.locator(`a[hreflang="${other}"]`).click();
+    await chooseLanguage(page, other);
     await expect(page).toHaveURL(`/${other}/reset-password#token=a-token`);
     await expect(page.locator('html')).toHaveAttribute('dir', other === 'ar' ? 'rtl' : 'ltr');
   });

@@ -133,3 +133,17 @@ export const test = base.extend<{ pageChecks: undefined }>({
 });
 
 export { expect } from '@playwright/test';
+
+/**
+ * The language switch (Figma Language Switch, 2026-12-01): its button names the code it shows, and its
+ * menu each language by itself and its code ("English EN").
+ */
+export function languageSwitch(page: Page) {
+  return page.getByRole('button', { name: /^(?:AR|DE|EN) – / });
+}
+
+/** Chooses a language in the switch's menu: a full load of the same page in that language. */
+export async function chooseLanguage(page: Page, code: string): Promise<void> {
+  await languageSwitch(page).first().click();
+  await page.getByRole('menuitemradio', { name: new RegExp(` ${code.toUpperCase()}$`) }).click();
+}

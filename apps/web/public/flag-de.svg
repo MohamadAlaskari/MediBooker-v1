@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="15" viewBox="0 0 20 15" fill="none"><!-- Figma Flag/de (231:30), German -->
+<defs><clipPath id="corners"><path d="M0 2C0 0.89543 0.895431 0 2 0H18C19.1046 0 20 0.895431 20 2V13C20 14.1046 19.1046 15 18 15H2C0.895431 15 0 14.1046 0 13V2Z"/></clipPath></defs>
+<g clip-path="url(#corners)">
+<path d="M20 0H0V5H20V0Z" fill="black"/>
+<path d="M20 5H0V10H20V5Z" fill="#DD0000"/>
+<path d="M20 10H0V15H20V10Z" fill="#FFCE00"/>
+</g>
+</svg>

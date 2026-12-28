@@ -1,5 +1,11 @@
 import { messages } from '@medibooker/i18n';
-import { expect, expectAccessibleAtBothWidths, test } from './support/test';
+import {
+  expect,
+  expectAccessible,
+  expectAccessibleAtBothWidths,
+  languageSwitch,
+  test,
+} from './support/test';
 
 test.describe('the web skeleton (08 F06)', () => {
   test('renders Arabic right to left and English left to right, from the path', async ({
@@ -24,9 +30,18 @@ test.describe('the web skeleton (08 F06)', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.getByRole('heading', { level: 1, name: de.auth.signIn.title })).toBeVisible();
     await expect(page.getByLabel(de.auth.passwordLabel, { exact: true })).toBeVisible();
-    // The other languages, each in its own name.
-    await expect(page.getByRole('link', { name: /العربية/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /English/ })).toBeVisible();
+    // The switch names the code it shows; its menu each language in itself, German checked.
+    await languageSwitch(page).click();
+    await expect(page.getByRole('button', { name: 'DE – Deutsch, Sprache ändern' })).toBeVisible();
+    await expect(page.getByRole('menuitemradio', { name: 'العربية AR' })).toBeVisible();
+    await expect(page.getByRole('menuitemradio', { name: 'English EN' })).toBeVisible();
+    await expect(page.getByRole('menuitemradio', { name: 'Deutsch DE' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expectAccessible(page, 'the open language menu');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
     await expectAccessibleAtBothWidths(page, 'the German sign-in page');
   });
 
