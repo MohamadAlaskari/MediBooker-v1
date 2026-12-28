@@ -292,7 +292,7 @@ Features import each other only through their `index.ts`.
 |---|---|---|---|
 | Node.js | 26.13.0 (`.node-version`, CI, Docker); engines `^26.13.0` | 26.13.0 | — |
 | pnpm · turbo | 12.16.1 · 2.11.10 | same | — |
-| typescript | 6.0.3 | 7.0.2 | typescript-eslint 8.72.1 peer `>=4.8.4 <6.1.0`; @nestjs/cli 12.0.11 bundles `~6.0.2`; @nestjs/swagger 12.1.0 peer `^5.5.0 \|\| ^6.0.0`. Moves when all three allow 7 |
+| typescript | 6.0.3 | 7.0.2 | typescript-eslint 8.72.1 peer `>=4.8.4 <6.1.0`; @nestjs/cli 12.0.11 bundles `~6.0.2` (@nestjs/swagger allows 7 since 12.2.0). Moves when both allow 7 |
 | @types/node | 26.6.6 | same | — (grouped with Node in Renovate, `<27`) |
 | eslint · @eslint/js · typescript-eslint · eslint-config-prettier | 10.14.0 · 10.0.1 · 8.72.1 · 10.1.8 | same | — |
 | eslint-plugin-import-x · eslint-import-resolver-typescript · @vitest/eslint-plugin · globals | 4.17.1 · 4.4.5 · 1.6.28 · 17.14.0 | same | — |

@@ -43,7 +43,7 @@ catalog:
   '@nestjs/core': 12.3.2
   '@nestjs/platform-express': 12.3.2
   '@nestjs/schedule': 12.0.2
-  '@nestjs/swagger': 12.1.0
+  '@nestjs/swagger': 12.2.0
   '@nestjs/testing': 12.3.2
   '@nestjs/throttler': 6.7.1
   '@next/eslint-plugin-next': 16.4.5
@@ -136,6 +136,10 @@ overrides:
   # (peer effect >=3) shares that copy. 3.22.5 is the newest 3.x: 4.x is a major Prisma does not
   # accept. Remove once the pinned prisma brings a patched effect.
   effect: 3.22.5
+  # 2026-12-28: GHSA-f763-mv98-7rv9 (high, SQL injection under MySQL's NO_BACKSLASH_ESCAPES) covers
+  # mysql2 <=3.24.6. The prisma CLI 7.10.1 pins 3.24.4 exactly, and nothing here talks to MySQL.
+  # Remove once the pinned prisma brings a patched mysql2.
+  mysql2: 3.27.0
 
 # Declared as a required peer without peerDependenciesMeta: this keeps the Prisma CLI out of the
 # API's production image (pnpm deploy --prod). The migrate image has it through db-migrate (07 §1).
