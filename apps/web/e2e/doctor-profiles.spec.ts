@@ -1,23 +1,8 @@
 import { messages } from '@medibooker/i18n';
-import type { Page, TestInfo } from '@playwright/test';
-import { STUB_CODE } from './support/auth-stub';
 import { PROVIDER_ID } from './support/desk-stub';
-import { API_STUB_PORT } from './support/ports';
+import { selected, type Locale } from './support/journey';
+import { onTheDashboard, PRACTICE_MANAGEMENT, PRACTICE_TEAM } from './support/staff';
 import { expect, expectAccessibleAtBothWidths, test } from './support/test';
-
-const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
-const PASSWORD = 'a synthetic passphrase';
-
-type Locale = 'ar' | 'en';
-
-function localeOf({ project }: TestInfo): Locale {
-  return project.name.startsWith('ar') ? 'ar' : 'en';
-}
-
-/** The words of one case of an ICU select, as a screen shows them. */
-function selected(message: string, key: string): string {
-  return new RegExp(`${key} \\{([^}]*)\\}`).exec(message)?.[1] ?? key;
-}
 
 /** The longer side of a sentence's one placeholder: the part of it a test can match on. */
 function around(message: string, placeholder: string): string {
@@ -35,38 +20,11 @@ function ownName(code: string): string {
   return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
 }
 
-function addressOf({ project, testId, repeatEachIndex, retry }: TestInfo, who: string): string {
-  return `${project.name}-${testId}-${who}-${String(repeatEachIndex)}-${String(retry)}@example.test`;
-}
-
-/** A member of the team in the place given, signed in with both factors, on the dashboard. */
-async function signedIn(page: Page, testInfo: TestInfo, place: string): Promise<Locale> {
-  const locale = localeOf(testInfo);
-  const a = messages[locale].auth;
-  const email = addressOf(testInfo, 'member');
-  await fetch(`${STUB}/api/v1/auth/register`, {
-    method: 'POST',
-    body: JSON.stringify({ email, password: PASSWORD, locale }),
-  });
-  const query = `email=${encodeURIComponent(email)}`;
-  await fetch(`${STUB}/__staff?${query}&${place}`);
-  await fetch(`${STUB}/__second-factor?${query}`);
-  await page.goto(`/${locale}/dashboard`);
-  await expect(page).toHaveURL(new RegExp(`/${locale}/sign-in#next=`));
-  await page.getByLabel(a.emailLabel, { exact: true }).fill(email);
-  await page.getByLabel(a.passwordLabel, { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: a.signIn.submit }).click();
-  await page.getByLabel(a.signIn.codeLabel, { exact: true }).fill(STUB_CODE);
-  await page.getByRole('button', { name: a.signIn.verify }).click();
-  await expect(page).toHaveURL(`/${locale}/dashboard`);
-  return locale;
-}
-
 test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, BR-24)', () => {
   test('lets practice management add, correct and hide a doctor’s profile, never agree for one', async ({
     page,
   }, testInfo) => {
-    const locale = await signedIn(page, testInfo, 'role=STAFF&manages=true');
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
     const d = messages[locale].dashboard;
     await page.goto(`/${locale}/dashboard/team`);
     await page.getByRole('tab', { name: new RegExp(selected(d.team.filter, 'PROFILES')) }).click();
@@ -132,7 +90,10 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
   test('lets a doctor agree to the listing and withdraw it, after reading what it means', async ({
     page,
   }, testInfo) => {
-    const locale = await signedIn(page, testInfo, `role=DOCTOR&provider=${PROVIDER_ID}`);
+    const locale = await onTheDashboard(page, testInfo, {
+      role: 'DOCTOR',
+      provider: PROVIDER_ID,
+    });
     const d = messages[locale].dashboard;
     const p = d.publicProfile;
     await page.getByRole('link', { name: d.shell.profile }).click();
@@ -157,7 +118,7 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
   });
 
   test('gives a member who is no doctor no public profile', async ({ page }, testInfo) => {
-    const locale = await signedIn(page, testInfo, 'role=STAFF');
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_TEAM);
     const d = messages[locale].dashboard;
     await expect(page.getByRole('link', { name: d.shell.profile })).toHaveCount(0);
     await page.goto(`/${locale}/dashboard/profile`);

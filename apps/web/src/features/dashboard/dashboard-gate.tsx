@@ -1,13 +1,22 @@
 'use client';
 
-import { isApiError, useGetMe, useGetMyMembership } from '@medibooker/api-client';
-import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import {
+  getInstallation,
+  isApiError,
+  useGetInstallation,
+  useGetMe,
+  useGetMyMembership,
+} from '@medibooker/api-client';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { installationOf, type Installation } from '@/lib/installation';
 import { AuthShell } from '../auth/auth-shell';
-import { FormError } from '../auth/form-parts';
+import { FormError, useFocusOnArrival } from '../auth/form-parts';
 import { useSessionChangeElsewhere } from '../auth/sign-out-button';
+import { useWaitOut, WaitNote } from '../auth/wait-out';
 import { DashboardShell } from './dashboard-shell';
-import { DeskContext } from './desk-context';
+import { DeskContext, PracticeFrameContext } from './desk-context';
 import { IdleSignOut } from './idle-sign-out';
 import { NoAccess, Notice } from './notice';
 import { TwoFactorSetup } from './two-factor-setup';
@@ -18,6 +27,37 @@ function Loading(): ReactNode {
     <p role="status" className="text-body-default text-text-secondary">
       {t('loading')}
     </p>
+  );
+}
+
+/** What the way in asks and got no answer to: why, and another try, which keeps the focus. */
+function NoAnswer({
+  query,
+}: {
+  readonly query: {
+    readonly error: unknown;
+    readonly errorUpdateCount: number;
+    readonly refetch: () => Promise<unknown>;
+  };
+}): ReactNode {
+  const t = useTranslations('common');
+  const wait = useWaitOut(query.error);
+  const button = useFocusOnArrival<HTMLButtonElement>(query.errorUpdateCount > 1);
+  return (
+    <div className="flex flex-col gap-4">
+      <FormError error={query.error} />
+      <Button
+        ref={button}
+        variant="outline"
+        isPending={wait !== undefined}
+        onPress={() => {
+          void query.refetch();
+        }}
+      >
+        {t('retry')}
+      </Button>
+      <WaitNote seconds={wait} />
+    </div>
   );
 }
 
@@ -49,31 +89,49 @@ function SecondFactorNeeded({ onEnabled }: { readonly onEnabled: () => void }): 
  * Before that, the frame of the account pages: setting up the second factor, or no access.
  */
 export function DashboardGate({
-  practiceId,
-  brand,
+  installation,
   children,
 }: {
-  readonly practiceId: string | undefined;
-  readonly brand?: string | undefined;
+  /** The installation's practice; undefined where it has none, or the web server got no answer. */
+  readonly installation: Installation | undefined;
   readonly children: ReactNode;
 }): ReactNode {
   const t = useTranslations('auth.dashboard');
+  const locale = useLocale();
+  // The settings change it (M01), and the frame shows the change without a new document.
+  const [known, setKnown] = useState(installation);
+  // Only the API can say that there is none: an outage says nothing about it.
+  const asked = useGetInstallation(
+    { 'Accept-Language': locale },
+    { query: { enabled: known === undefined, retry: false } },
+  );
+  const practice = known ?? (asked.data === undefined ? undefined : installationOf(asked.data));
+  const practiceId = practice?.id;
   useSessionChangeElsewhere();
   const membership = useGetMyMembership(practiceId ?? '', {
     query: { enabled: practiceId !== undefined, retry: false },
   });
-  if (practiceId !== undefined && membership.data !== undefined) {
+  if (practice !== undefined && membership.data !== undefined) {
     const { role, managesPractice, providerId } = membership.data;
+    const refresh = async (): Promise<void> => {
+      try {
+        setKnown(installationOf(await getInstallation({ 'Accept-Language': locale })));
+      } catch {
+        // The next page asks again: what was saved is saved, whatever the frame shows.
+      }
+    };
     return (
-      <DeskContext.Provider value={{ practiceId, role, managesPractice, providerId }}>
-        <DashboardShell
-          brand={brand}
-          role={role}
-          managesPractice={managesPractice}
-          hasProfile={providerId !== null}
-        >
-          {children}
-        </DashboardShell>
+      <DeskContext.Provider value={{ practiceId: practice.id, role, managesPractice, providerId }}>
+        <PracticeFrameContext.Provider value={{ practice, refresh }}>
+          <DashboardShell
+            practice={practice}
+            role={role}
+            managesPractice={managesPractice}
+            hasProfile={providerId !== null}
+          >
+            {children}
+          </DashboardShell>
+        </PracticeFrameContext.Provider>
         <IdleSignOut
           onActive={() => {
             // Asks again whether this person is on the team, which also refreshes the session.
@@ -83,10 +141,14 @@ export function DashboardGate({
       </DeskContext.Provider>
     );
   }
-  return <AuthShell brand={brand}>{gateState()}</AuthShell>;
+  return <AuthShell practice={practice}>{gateState()}</AuthShell>;
 
   function gateState(): ReactNode {
-    if (practiceId === undefined) return <p className="text-body-default">{t('noPractice')}</p>;
+    if (practiceId === undefined) {
+      if (asked.isPending) return <Loading />;
+      if (!isApiError(asked.error, 'NOT_FOUND')) return <NoAnswer query={asked} />;
+      return <p className="text-body-default">{t('noPractice')}</p>;
+    }
     if (membership.isPending) return <Loading />;
     const { error } = membership;
     if (isApiError(error, 'MFA_REQUIRED')) {
@@ -99,6 +161,6 @@ export function DashboardGate({
       );
     }
     if (isApiError(error, 'NOT_FOUND') || isApiError(error, 'FORBIDDEN')) return <NoAccess />;
-    return <FormError error={error} />;
+    return <NoAnswer query={membership} />;
   }
 }

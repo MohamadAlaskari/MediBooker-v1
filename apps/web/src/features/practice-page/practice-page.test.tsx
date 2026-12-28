@@ -135,10 +135,26 @@ describe('PracticePage', () => {
     expect(html).not.toContain('href="#opening-hours"');
   });
 
-  it('says what is missing instead of an empty section', () => {
-    const html = render({ ...PRACTICE, services: [], team: [] }, 'en');
-    expect(html).toContain('Please call us to ask about our services.');
-    expect(html).toContain('Our team introduces itself here soon.');
+  it('leaves out the team when the practice hides it, and what leads there (W20)', () => {
+    const html = render({ ...PRACTICE, team: [] });
+    expect(html).not.toContain('id="team"');
+    expect(html).not.toContain('href="#team"');
+    expect(html).toContain('id="services"');
+  });
+
+  it('offers no booking without services: the phone and signing in stay (W20)', () => {
+    const html = render({ ...PRACTICE, services: [] });
+    for (const gone of [
+      'id="services"',
+      'href="#services"',
+      'id="book-online"',
+      '/book/',
+      'next=',
+    ]) {
+      expect(html).not.toContain(gone);
+    }
+    expect(html).toContain('href="/ar/sign-in"');
+    expect(html).toContain('href="tel:');
   });
 
   it('copes without phone, e-mail, address, directions and special days', () => {

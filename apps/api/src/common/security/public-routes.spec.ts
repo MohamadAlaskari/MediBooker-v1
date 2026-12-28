@@ -390,6 +390,16 @@ function slugScopesOutsidePublicPaths(routes: readonly MappedRoute[]): string[] 
     .map(({ handler }) => handler);
 }
 
+/** The installation's scope reads no path: one public route has it, the frame of every page (M01). */
+function installationScopesElsewhere(routes: readonly MappedRoute[]): string[] {
+  return routes
+    .filter(
+      ({ path, practiceScope }) =>
+        practiceScope === 'installation' && path !== '/api/v1/public/installation',
+    )
+    .map(({ handler }) => handler);
+}
+
 /**
  * A practice route by its id names who may reach it: without a rule any signed-in account would,
  * also at a practice without a publication (the security review of B07).
@@ -426,6 +436,12 @@ class RuleBreakingController {
   @PracticeScoped('slug') // test-only: the slug scope outside the public paths
   @Get('by-slug')
   bySlug(): void {
+    // a route handler's body does not matter here
+  }
+
+  @PracticeScoped('installation') // test-only: the installation's practice on another route
+  @Get('installation')
+  installation(): void {
     // a route handler's body does not matter here
   }
 
@@ -484,6 +500,7 @@ describe('the route rules (02 §11)', () => {
     expect(publicOutsideTheAllowedPaths(routes)).toEqual([]);
     expect(practicePathsWithoutScope(routes)).toEqual([]);
     expect(slugScopesOutsidePublicPaths(routes)).toEqual([]);
+    expect(installationScopesElsewhere(routes)).toEqual([]);
     expect(idScopesWithoutRule(routes)).toEqual([]);
     expect(invitationRulesOutsideAcceptance(routes)).toEqual([]);
     expect(inputsWithoutValidation(routes)).toEqual([]);
@@ -494,6 +511,7 @@ describe('the route rules (02 §11)', () => {
     expect(publicOutsideTheAllowedPaths(routes)).toEqual(['RuleBreakingController.open']);
     expect(practicePathsWithoutScope(routes)).toEqual(['RuleBreakingController.open']);
     expect(slugScopesOutsidePublicPaths(routes)).toEqual(['RuleBreakingController.bySlug']);
+    expect(installationScopesElsewhere(routes)).toEqual(['RuleBreakingController.installation']);
     expect(idScopesWithoutRule(routes)).toEqual(['RuleBreakingController.anyone']);
     expect(invitationRulesOutsideAcceptance(routes)).toEqual(['RuleBreakingController.invite']);
     expect(inputsWithoutValidation(routes)).toEqual(['InputRulesController.untyped']);
@@ -501,7 +519,7 @@ describe('the route rules (02 §11)', () => {
 });
 
 describe('public routes (02 §4)', () => {
-  it('are exactly sign-in and sign-up, the list of practices, the practice page and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
+  it('are exactly sign-in and sign-up, the frame of an installation, the list of practices, the practice page and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
     expect(await inventoryOf([AppModule.forRoot(parseEnv(TEST_ENV))])).toMatchObject({
       publicRoutes: [
         { handler: 'AuthController.login', method: 'POST', path: '/api/v1/auth/login' },
@@ -532,6 +550,11 @@ describe('public routes (02 §4)', () => {
           handler: 'AuthController.resendVerification',
           method: 'POST',
           path: '/api/v1/auth/verify-email/resend',
+        },
+        {
+          handler: 'PublicInstallationController.getInstallation',
+          method: 'GET',
+          path: '/api/v1/public/installation',
         },
         {
           handler: 'PublicPracticeController.listPublicPractices',

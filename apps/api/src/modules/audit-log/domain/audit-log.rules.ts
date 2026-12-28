@@ -11,6 +11,7 @@ export const AUDIT_CATEGORIES = [
   'TEAM',
   'SCHEDULE',
   'SERVICE',
+  'SETTINGS',
   'AUDIT',
 ] as const;
 
@@ -22,6 +23,7 @@ const CATEGORY_PREFIXES: Readonly<Record<AuditCategory, readonly string[]>> = {
   TEAM: ['staff.'],
   SCHEDULE: ['opening_hours.', 'special_day.', 'working_hours.', 'absence.', 'slots.', 'slot.'],
   SERVICE: ['service.'],
+  SETTINGS: ['settings.', 'practice_page.', 'theme.'],
   AUDIT: ['audit.'],
 };
 
@@ -60,7 +62,7 @@ const DOCTOR_ACTIONS: ReadonlySet<string> = new Set([
   'working_hours.replace',
 ]);
 
-/** The practice itself: its opening hours, and a run of the slot generation. */
+/** The practice itself, besides its settings (M01): its opening hours, and a slot generation. */
 const PRACTICE_ACTIONS: ReadonlySet<string> = new Set(['opening_hours.replace', 'slots.generate']);
 
 /**
@@ -69,7 +71,7 @@ const PRACTICE_ACTIONS: ReadonlySet<string> = new Set(['opening_hours.replace', 
  */
 export function subjectKindOf(action: string): AuditSubjectKind {
   if (DOCTOR_ACTIONS.has(action)) return 'DOCTOR';
-  if (PRACTICE_ACTIONS.has(action)) return 'PRACTICE';
+  if (PRACTICE_ACTIONS.has(action) || categoryOf(action) === 'SETTINGS') return 'PRACTICE';
   if (action.startsWith('patient.') || action.startsWith('audit.')) return 'PATIENT';
   if (action.startsWith('appointment.')) return 'APPOINTMENT';
   if (action.startsWith('staff.invitation.')) return 'INVITATION';

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode, type Ref } from 'react';
 import {
   FieldError,
@@ -15,14 +15,26 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-const FIELD = 'grid grid-cols-1 gap-1 text-start';
+const FIELD = 'grid grid-cols-1 gap-2 text-start';
 const LABEL = 'text-label-default text-text-primary';
 const HINT = 'text-body-small text-text-secondary';
-const ERROR = 'text-body-small text-text-danger';
 const CONTROL =
-  'min-h-touch-target rounded-md border border-border-strong bg-bg-surface text-body-default text-text-primary';
+  'min-h-12 rounded-md border border-border-strong bg-bg-surface text-body-default text-text-primary';
+/** Two pixels wide without moving what is typed: a second line inside the border. */
+const INVALID =
+  'data-[invalid]:border-border-danger data-[invalid]:inset-ring data-[invalid]:inset-ring-border-danger';
 const FOCUS_RING =
   'data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus';
+
+/** What is wrong, in the place of the hint: it says what to do itself. */
+function ErrorText({ children }: { readonly children: string | undefined }): ReactNode {
+  return (
+    <FieldError className="flex items-start gap-2 text-body-small text-text-danger">
+      <TriangleAlert aria-hidden className="mt-px size-4 shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </FieldError>
+  );
+}
 
 interface TextFieldProps extends Omit<TextFieldPrimitiveProps, 'className' | 'children'> {
   readonly label: string;
@@ -31,8 +43,11 @@ interface TextFieldProps extends Omit<TextFieldPrimitiveProps, 'className' | 'ch
   readonly error?: string | undefined;
   readonly inputRef?: Ref<HTMLInputElement> | undefined;
   readonly autoComplete?: string;
-  readonly inputMode?: 'email' | 'text' | 'tel' | 'numeric';
-  /** For a value that reads left to right in every language, such as a code (W4). */
+  readonly inputMode?: 'email' | 'text' | 'tel' | 'numeric' | 'url';
+  /**
+   * For a value that reads left to right in every language, such as a code or a phone number: it
+   * stands at the start of the line of the page all the same.
+   */
   readonly dir?: 'ltr' | 'rtl';
   /** The language of what is typed, when it is not the page's: a text per language (W13). */
   readonly lang?: string;
@@ -69,14 +84,20 @@ export function TextField({
         lang={lang}
         // A browser's spell check can send what is typed to a service. Nothing here needs it.
         spellCheck={false}
-        className={cn(CONTROL, FOCUS_RING, 'w-full px-3 data-[invalid]:border-border-danger')}
+        className={cn(
+          CONTROL,
+          FOCUS_RING,
+          INVALID,
+          'w-full px-4',
+          dir === 'ltr' && lang === undefined && 'rtl:text-end',
+        )}
       />
-      {hint === undefined ? null : (
+      {hint === undefined || error !== undefined ? null : (
         <Text slot="description" className={HINT}>
           {hint}
         </Text>
       )}
-      <FieldError className={ERROR}>{error}</FieldError>
+      <ErrorText>{error}</ErrorText>
     </TextFieldPrimitive>
   );
 }
@@ -87,6 +108,8 @@ interface TextAreaFieldProps extends Omit<
 > {
   /** For a page that moves the focus here, when the API refuses what was written. */
   readonly inputRef?: Ref<HTMLTextAreaElement> | undefined;
+  /** How much is written of how much fits: "71 / 500". */
+  readonly counter?: string | undefined;
 }
 
 /** The same field over several lines. */
@@ -94,6 +117,7 @@ export function TextAreaField({
   label,
   hint,
   error,
+  counter,
   inputRef,
   dir,
   lang,
@@ -115,14 +139,21 @@ export function TextAreaField({
         lang={lang}
         spellCheck={false}
         rows={4}
-        className={cn(CONTROL, FOCUS_RING, 'w-full px-3 py-2 data-[invalid]:border-border-danger')}
+        className={cn(CONTROL, FOCUS_RING, INVALID, 'w-full px-4 py-3')}
       />
-      {hint === undefined ? null : (
-        <Text slot="description" className={HINT}>
-          {hint}
-        </Text>
-      )}
-      <FieldError className={ERROR}>{error}</FieldError>
+      <div className="flex items-start gap-2">
+        <ErrorText>{error}</ErrorText>
+        {hint === undefined && counter === undefined ? null : (
+          <Text slot="description" className={cn(HINT, 'flex grow justify-between gap-2')}>
+            <span className="min-w-0">{error === undefined ? hint : null}</span>
+            {counter === undefined ? null : (
+              <bdi dir="ltr" className="shrink-0 text-caption">
+                {counter}
+              </bdi>
+            )}
+          </Text>
+        )}
+      </div>
     </TextFieldPrimitive>
   );
 }
@@ -158,7 +189,8 @@ export function PasswordField({
       <Group
         className={cn(
           CONTROL,
-          'flex items-center has-[input[data-focused]]:outline-2 has-[input[data-focused]]:outline-offset-2 has-[input[data-focused]]:outline-border-focus data-[invalid]:border-border-danger',
+          INVALID,
+          'flex items-center has-[input[data-focused]]:outline-2 has-[input[data-focused]]:outline-offset-2 has-[input[data-focused]]:outline-border-focus',
         )}
       >
         <Input
@@ -169,7 +201,7 @@ export function PasswordField({
           autoCorrect="off"
           spellCheck={false}
           // The group around it draws the ring, around the button too.
-          className="min-h-touch-target min-w-0 flex-1 rounded-md bg-transparent px-3 outline-none"
+          className="min-h-touch-target min-w-0 flex-1 rounded-md bg-transparent px-4 outline-none"
         />
         <Button
           variant="ghost"
@@ -183,12 +215,12 @@ export function PasswordField({
           {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         </Button>
       </Group>
-      {hint === undefined ? null : (
+      {hint === undefined || error !== undefined ? null : (
         <Text slot="description" className={HINT}>
           {hint}
         </Text>
       )}
-      <FieldError className={ERROR}>{error}</FieldError>
+      <ErrorText>{error}</ErrorText>
     </TextFieldPrimitive>
   );
 }

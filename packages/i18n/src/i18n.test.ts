@@ -61,4 +61,14 @@ describe('negotiateLocale', () => {
   it('reads only the first 20 language ranges of a long header', () => {
     expect(negotiateLocale(`${Array.from({ length: 20 }, () => 'fr').join(',')},en`)).toBe('ar');
   });
+
+  // M01: a practice offers some of the product's languages, with a default of its own.
+  it.each([
+    ['de,en;q=0.9', 'en'],
+    ['de', 'en'],
+    [null, 'en'],
+    ['ar;q=0.2', 'ar'],
+  ])('reads %s as %s where a practice offers Arabic and English', (header, locale) => {
+    expect(negotiateLocale(header, { locales: ['ar', 'en'], defaultLocale: 'en' })).toBe(locale);
+  });
 });

@@ -1,3 +1,5 @@
+export { brandContrast } from './brand-pairs.js';
+export { generateBrandScale } from './brand-scale.js';
 export {
   createColorTheme,
   type BrandPreset,

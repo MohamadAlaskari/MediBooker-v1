@@ -17,16 +17,17 @@ import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
 import type { PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { FormError } from '../auth/form-parts';
 import { ROVING_GROUP, ROVING_ITEM, useRovingFocus } from '../portal/free-times/use-roving-focus';
 import { noteToSend, textIn } from '../portal/appointment-view';
 import { useDesk } from './desk-context';
-import { initialsOf } from './desk-view';
 import { useSettled } from './pager';
 import {
   asksOf,
@@ -93,12 +94,7 @@ function PatientLine({
   const locale = useLocale();
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <span
-        aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-brand-subtle text-label-default text-text-brand"
-      >
-        {initialsOf(patient.firstName, patient.lastName, locale)}
-      </span>
+      <Avatar initials={initialsOf(patient.firstName, patient.lastName, locale)} />
       <span className="flex min-w-0 flex-col text-start">
         <span className="truncate text-label-large text-text-primary">{nameOf(patient)}</span>
         <span className="text-body-small text-text-secondary">

@@ -8,6 +8,31 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary The name, colours and languages of the practice served here
+ */
+export const GetInstallationHeader = zod.object({
+  "Accept-Language": zod.string().optional().describe('Chooses among the practice\'s locales; default: its default locale')
+})
+
+export const GetInstallationResponse = zod.object({
+  "defaultLocale": zod.string(),
+  "id": zod.uuid().describe('What the routes of a signed-in person name it by'),
+  "locale": zod.string().describe('The locale of the name, also in Content-Language'),
+  "name": zod.string().nullable(),
+  "published": zod.boolean().describe('Whether its practice page is public; the page answers 404 while it is not'),
+  "slug": zod.string().describe('The current slug'),
+  "supportedLocales": zod.array(zod.string()).describe('The languages its pages offer'),
+  "theme": zod.object({
+  "adjusted": zod.boolean(),
+  "customColor": zod.string().nullable(),
+  "initials": zod.string().nullable().describe('The practice\'s own letters, or the first ones of its name (W19)'),
+  "logoUrl": zod.string().nullable().describe('Null until logos are stored'),
+  "preset": zod.string(),
+  "scale": zod.array(zod.string()).describe('Empty, or 11 steps with a custom colour')
+})
+})
+
+/**
  * @summary The published practices, for the sitemap
  */
 export const listPublicPracticesQueryLimitDefault = 20;
@@ -93,7 +118,7 @@ export const GetPublicPracticeResponse = zod.object({
   "theme": zod.object({
   "adjusted": zod.boolean(),
   "customColor": zod.string().nullable(),
-  "initials": zod.string().nullable(),
+  "initials": zod.string().nullable().describe('The practice\'s own letters, or the first ones of its name (W19)'),
   "logoUrl": zod.string().nullable().describe('Null until logos are stored'),
   "preset": zod.string(),
   "scale": zod.array(zod.string()).describe('Empty, or 11 steps with a custom colour')

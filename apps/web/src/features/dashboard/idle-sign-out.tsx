@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Button } from '@/components/ui/button';
+import { leaveForGood } from '@/lib/leave-page';
 import { announceSignOut } from '@/lib/session-broadcast';
 import { signInAgainHref } from '../auth/session-redirect';
 
@@ -65,9 +66,11 @@ export function IdleSignOut({
     const leave = (): void => {
       announceSignOut();
       // A new document: nothing of the patients stays in memory for whoever comes next.
-      window.location.replace(
-        signInAgainHref(locale, { pathname: `/${locale}/dashboard`, hash: '' }),
-      );
+      leaveForGood(() => {
+        window.location.replace(
+          signInAgainHref(locale, { pathname: `/${locale}/dashboard`, hash: '' }),
+        );
+      });
     };
     logout.mutate({ data: {} }, { onSettled: leave });
   }, [locale, logout]);

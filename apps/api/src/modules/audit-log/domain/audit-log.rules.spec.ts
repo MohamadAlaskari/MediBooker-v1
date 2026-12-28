@@ -24,6 +24,9 @@ describe('the groups of the audit log (W18)', () => {
     ['slots.generate', 'SCHEDULE'],
     ['slot.block', 'SCHEDULE'],
     ['service.providers', 'SERVICE'],
+    ['settings.update', 'SETTINGS'],
+    ['practice_page.unpublish', 'SETTINGS'],
+    ['theme.update', 'SETTINGS'],
     ['audit.export', 'AUDIT'],
   ] as const)('puts %s into %s', (action, category) => {
     expect(categoryOf(action)).toBe(category);
@@ -47,6 +50,9 @@ describe('what a row happened to', () => {
     ['staff.consent.withdraw', 'DOCTOR'],
     ['opening_hours.replace', 'PRACTICE'],
     ['slots.generate', 'PRACTICE'],
+    ['settings.update', 'PRACTICE'],
+    ['practice_page.publish', 'PRACTICE'],
+    ['theme.update', 'PRACTICE'],
     ['patient.export', 'PATIENT'],
     ['audit.read', 'PATIENT'],
     ['appointment.list', 'APPOINTMENT'],

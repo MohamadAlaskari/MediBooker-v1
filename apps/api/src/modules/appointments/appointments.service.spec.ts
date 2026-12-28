@@ -66,6 +66,9 @@ function setUp({
       .mockResolvedValueOnce(patient === null ? [] : [patient]),
     $executeRaw: vi.fn().mockResolvedValue(1),
     practiceSettings: { findUniqueOrThrow: vi.fn().mockResolvedValue(SETTINGS) },
+    practicePage: {
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ showServices: true, showTeam: true }),
+    },
     service: {
       findUnique: vi.fn().mockResolvedValue({
         active: true,
@@ -331,6 +334,28 @@ describe('AppointmentsService.book', () => {
     const context = setUp();
     await context.inPractice(() => context.service.book(ACTOR, INPUT, KEY, 'x'));
     expect(context.run).toHaveBeenCalledWith(USER, expect.any(Function));
+  });
+
+  it('books nothing while the practice hides its services, and no doctor by name while it hides its team (BR-22, M01)', async () => {
+    const context = setUp();
+    context.db.practicePage.findUniqueOrThrow.mockResolvedValue({
+      showServices: false,
+      showTeam: true,
+    });
+    await expect(
+      context.inPractice(() => context.service.book(ACTOR, INPUT, KEY, 'x')),
+    ).rejects.toMatchObject({ code: 'SERVICE_NOT_BOOKABLE' });
+    const hiddenTeam = setUp();
+    hiddenTeam.db.practicePage.findUniqueOrThrow.mockResolvedValue({
+      showServices: true,
+      showTeam: false,
+    });
+    await expect(
+      hiddenTeam.inPractice(() =>
+        hiddenTeam.service.book(ACTOR, { ...INPUT, providerId: PROVIDER }, KEY, 'x'),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(hiddenTeam.holds.take).not.toHaveBeenCalled();
   });
 
   it('refuses a doctor named without a public profile, and asks only when one is named', async () => {

@@ -14,7 +14,7 @@ import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
-import { textFor } from '../public-practice/domain/locale.js';
+import { negotiateLocale, textFor } from '../public-practice/domain/locale.js';
 import type { OutboxResult } from './account-outbox.js';
 import { LEASE_MINUTES, nextAttemptAfter } from './domain/outbox.rules.js';
 import { EmailSender } from './email-sender.js';
@@ -175,8 +175,14 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
       return false;
     }
     try {
+      const { supportedLocales, defaultLocale } = await db.practiceSettings.findUniqueOrThrow({
+        where: { id: 1 },
+        select: { supportedLocales: true, defaultLocale: true },
+      });
+      // The practice may have given up the language since it invited (M01).
+      const locale = negotiateLocale(invitation.locale, supportedLocales, defaultLocale);
       const email = renderStaffInvitationEmail({
-        locale: invitation.locale,
+        locale,
         webUrl: this.env.PUBLIC_WEB_URL,
         practiceId,
         token: await this.secrets.staffInvitationTokenOf(
@@ -184,7 +190,7 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
           invitation.id,
           invitation.tokenVersion,
         ),
-        practiceName: await this.practiceNameIn(practiceId, invitation.locale),
+        practiceName: await this.practiceNameIn(practiceId, locale, defaultLocale),
       });
       await this.sender.send({ to: invitation.email, ...email });
       await db.notificationOutbox.updateMany({
@@ -203,13 +209,16 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
     }
   }
 
-  /** The practice's name from the registry, in the e-mail's language or its other one. */
-  private async practiceNameIn(practiceId: string, locale: string): Promise<string> {
+  /** The practice's name from the registry, in the e-mail's language or its default one. */
+  private async practiceNameIn(
+    practiceId: string,
+    locale: string,
+    defaultLocale: string,
+  ): Promise<string> {
     const row = await this.platform.practice.findUnique({
       where: { id: practiceId },
       select: { name: true },
     });
-    const fallback = locale === 'ar' ? 'en' : 'ar';
-    return (row === null ? undefined : textFor(row.name, locale, fallback)) ?? 'MediBooker';
+    return (row === null ? undefined : textFor(row.name, locale, defaultLocale)) ?? 'MediBooker';
   }
 }

@@ -22,17 +22,41 @@ const badgeVariants = cva(
   },
 );
 
+type Variant = NonNullable<VariantProps<typeof badgeVariants>['variant']>;
+
+const DOTS: Readonly<Record<Variant, string>> = {
+  brand: 'bg-icon-on-brand',
+  brandSubtle: 'bg-icon-brand',
+  neutral: 'bg-icon-secondary',
+  success: 'bg-icon-success',
+  info: 'bg-icon-info',
+  warning: 'bg-icon-warning',
+  danger: 'bg-icon-danger',
+  outline: 'bg-icon-brand',
+};
+
 export function Badge({
   className,
-  variant,
+  variant = 'brand',
+  dot = false,
+  children,
   ...props
-}: ComponentProps<'span'> & VariantProps<typeof badgeVariants>): ReactNode {
+}: ComponentProps<'span'> & {
+  readonly variant?: Variant;
+  /** For a state, such as "Public": a dot before the word. */
+  readonly dot?: boolean;
+}): ReactNode {
   return (
     <span
       data-slot="badge"
       data-variant={variant}
       className={cn(badgeVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {dot ? (
+        <span aria-hidden className={cn('size-[0.375rem] rounded-full', DOTS[variant])} />
+      ) : null}
+      {children}
+    </span>
   );
 }

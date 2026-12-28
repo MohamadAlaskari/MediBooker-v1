@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import { differencesFromContract } from './contract';
-import { API_STUB_PORT } from './ports';
+import { API_STUB_PORT, GERMAN_API_STUB_PORT, GERMAN_WEB_PORT } from './ports';
 
 /** The widths of 06 §1: a desktop and a phone. */
 const WIDTHS = [1440, 390];
@@ -17,6 +17,27 @@ async function settled(page: Page): Promise<void> {
         .map((animation) => animation.finished),
     ),
   );
+  // GSAP moves an element by its own style, which the document counts as no animation (ADR 0008).
+  // What waits to be scrolled into view stays as it is, so the end is that nothing changes any more.
+  await page.evaluate(async () => {
+    const shown = (): string =>
+      Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]'))
+        .map(({ style }) => style.opacity)
+        .join();
+    const twoFrames = (): Promise<void> =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      });
+    let before: string;
+    do {
+      before = shown();
+      await twoFrames();
+    } while (before !== shown());
+  });
 }
 
 /**
@@ -102,8 +123,9 @@ export const test = base.extend<{ pageChecks: undefined }>({
       // For the whole context, because some tests open a second tab.
       await context.route('**/api/v1/**', async (route) => {
         const request = route.request();
-        const { pathname, search } = new URL(request.url());
-        const url = `http://127.0.0.1:${String(API_STUB_PORT)}${pathname}${search}`;
+        const { pathname, port, search } = new URL(request.url());
+        const stub = port === String(GERMAN_WEB_PORT) ? GERMAN_API_STUB_PORT : API_STUB_PORT;
+        const url = `http://127.0.0.1:${String(stub)}${pathname}${search}`;
         // The browser adds its cookies later than a route sees the request.
         const cookies = await context.cookies(request.url());
         const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');

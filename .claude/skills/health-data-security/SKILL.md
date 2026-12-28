@@ -155,16 +155,21 @@ Data residency is decided per market before infrastructure is built: one deploym
 
 ## 11c. Public practice page, staff photos and themes — BR-22, BR-23, BR-24, ADR 0002
 
-- The public endpoint (`GET /public/practices/{slug}`) is an explicit `@Public()` exception: read-only, its own response DTO with published fields only (no patient data, no appointment counts, no staff e-mail or phone), rate-limited, cacheable (`Cache-Control: public`, ETag, `Vary: Accept-Language`).
+- The public endpoint (`GET /public/practices/{slug}`) is an explicit `@Public()` exception: read-only, its own response DTO with published fields only (no patient data, no appointment counts, no staff e-mail or phone), rate-limited, and not cached (`no-store`, decision D2), so that a withdrawn consent or a page taken offline is gone with the next request.
+- `GET /public/installation` (M01) is the second one: the frame of every page. It answers also while the page is not public, so it holds only what the sign-in page shows anyway: name, colours, initials, languages and whether the page is public. Never add a field that the practice has not published.
+- While the page is not public (M01): 404 for the page, booking, moving and the free times; signing in, seeing and cancelling appointments stay, because nobody may be locked out of an appointment. Publishing is an action of its own with a question first, never a side effect of saving, and says that search engines may keep a copy.
 - Free times only for a signed-in account with a confirmed address, since B07 (D19; public before): `GET …/availability`, `GET …/free-times`, never cached; only free start times, never who booked a time or how many bookings exist; doctors appear by name only with a public profile (BR-24); rate limits per address, and at most two answers under way per account and four per practice, apart from the team's (B07). A query names a service, a doctor and a day, tied to an account since B07: no log may keep the query strings of `/api/*`, also not a proxy or a CDN at the edge (OPS01). Booking needs an `Idempotency-Key` and BR-01/BR-02 too.
 - Next.js (ADR 0003): strict CSP with per-request nonces from middleware; pages with personal or health data are never cached by Next.js or a CDN (`no-store`); only the public practice page may be cached.
 - Public pages set no cookies and load no third-party scripts, fonts, maps or analytics; "Open in maps" is a plain link (`rel="noopener noreferrer"`). This keeps visitors' IP addresses away from third parties and avoids a consent banner.
 - Staff photos and public profiles: consent from the person themselves, stored with timestamp and text version, revocable; on withdrawal the page cache and CDN copies are purged. Photos are re-encoded (no EXIF/GPS) like other images.
 - Logo upload (practice management only): PNG or WebP only — no SVG (scripts, external references) — checked by magic bytes, ≤ 1 MB, virus-scanned, re-encoded, served with the correct `Content-Type` and `nosniff`.
 - Theme input: only `^#[0-9A-Fa-f]{6}$`; the server generates the CSS values. Never interpolate user text into CSS, HTML attributes or e-mail styles.
-- Slug: lowercase `[a-z0-9-]{3,40}`, reserved words blocked (`admin`, `api`, `login`, …); a changed slug keeps a redirect so old links do not land on another practice.
+- Slug: lowercase `[a-z0-9-]{3,40}`, reserved words blocked (`admin`, `api`, `login`, …). It names the installation's practice (ADR 0016) and only the operator sets it; no route changes it.
+- What management types into the settings becomes links on a public page: legal pages only as `https` with a whole host and no credentials, the e-mail address plain ASCII (a `mailto:` with `?bcc=` must not get in), the phone number by its pattern.
 - The page tells visitors not to send medical details by e-mail. A contact form is out of scope; if it ever comes, it is health data.
-- Legal notice and privacy policy links are required per market and come from the practice settings.
+- Legal notice and privacy policy links come from the practice settings and are required per market before a page can be published (`requiredLinksOf`): a privacy policy everywhere, a legal notice also in Germany, Austria and Switzerland; a new market gets its row there.
+- A page with unsaved changes asks before it goes, but never where a sign-in ends (`leaveForGood`): on a shared computer nobody may find what the person before had open. It asks with a dialog of its own (`leavePage`, `askBeforeLeaving` in `lib/leave-page.ts`); the browser's question stops the timer of the automatic sign-out while it stands, so it stays for closing, reloading and going back only.
+- A change of the practice's registry entry (name, publication) writes its audit row first and the registry last, in the practice's transaction (02 §5): no change without its row.
 
 ## 12. v1 lessons (must stay fixed)
 

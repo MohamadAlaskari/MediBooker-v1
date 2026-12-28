@@ -35,6 +35,9 @@ const client = {
     findUniqueOrThrow: () =>
       Promise.resolve({ timeZone: 'Asia/Riyadh', minLeadTimeMinutes: 120, maxHorizonDays: 90 }),
   },
+  practicePage: {
+    findUniqueOrThrow: vi.fn(() => Promise.resolve({ showServices: true, showTeam: true })),
+  },
   service: {
     findFirst: vi.fn(() =>
       Promise.resolve<ServiceTime | null>({ durationMinutes: 20, bufferMinutes: 5 }),
@@ -212,6 +215,26 @@ describe('the free times of a signed-in account without a database (B07)', () =>
     client.service.findFirst.mockResolvedValueOnce(null);
     await get('free-times', { serviceId: SERVICE, date: '2026-11-15' }).expect(404);
     expect(client.service.findFirst).toHaveBeenCalled();
+  });
+
+  it('answers 404 while the practice hides its services, and for a doctor while it hides its team (M01)', async () => {
+    const query = { serviceId: SERVICE, date: '2026-11-15' };
+    const page = client.practicePage.findUniqueOrThrow;
+    page.mockResolvedValueOnce({ showServices: false, showTeam: true });
+    await get('free-times', query).expect(404);
+    const doctor = { id: '20000000-0000-4000-8000-000000000001' };
+    client.staffMember.findFirst.mockResolvedValue(doctor);
+    try {
+      await get('free-times', { ...query, providerId: doctor.id }).expect(200);
+      page.mockResolvedValueOnce({ showServices: true, showTeam: false });
+      await get('free-times', { ...query, providerId: doctor.id }).expect(404);
+      // Any doctor still works: the page then names nobody.
+      page.mockResolvedValueOnce({ showServices: true, showTeam: false });
+      const anyone = await get('free-times', query).expect(200);
+      expect(anyone.body).toMatchObject({ times: STARTS.map(() => expect.anything() as unknown) });
+    } finally {
+      client.staffMember.findFirst.mockResolvedValue(null);
+    }
   });
 
   it.each([

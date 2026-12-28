@@ -1,8 +1,10 @@
 import 'server-only';
 import {
   configureApiClient,
+  getInstallation,
   getPublicPractice,
   isApiError,
+  type PublicInstallationDto,
   type PublicPracticeDto,
 } from '@medibooker/api-client';
 import { headers } from 'next/headers';
@@ -41,19 +43,48 @@ export function practicePath(locale: string, slug: string): string {
   return slug === installationPractice() ? `/${locale}` : `/${locale}/${slug}`;
 }
 
+/** The last answer in each language, only for the frame of a page while the API gives none. */
+const lastInstallation = new Map<string, PublicInstallationDto>();
+
 /**
- * The installation's practice for the frame of every page: its name and its colours (ADR 0016).
- * undefined without one, or while the API cannot say: a frame never fails a page.
+ * The installation's practice as the API names it, also while its practice page is not public: its
+ * name, colours and languages (M01). One call per request, never cached across them: a change of
+ * the settings holds at once. undefined where the installation has no practice of its own.
  */
-export async function installationBrand(locale: string): Promise<PublicPracticeDto | undefined> {
-  const slug = installationPractice();
-  if (slug === undefined) return undefined;
+export const loadInstallation = cache(
+  async (locale: string): Promise<PublicInstallationDto | undefined> => {
+    if (installationPractice() === undefined) return undefined;
+    const installation = await getInstallation(
+      { 'Accept-Language': locale },
+      { cache: 'no-store' },
+    );
+    lastInstallation.set(locale, installation);
+    return installation;
+  },
+);
+
+/**
+ * The same for the frame of a page, which no outage may fail (ADR 0016): the last answer stands
+ * while the API gives none, or has answered one address too often (security review of M01).
+ * undefined where the installation has no practice, and before the first answer.
+ */
+export async function installationForFrame(
+  locale: string,
+): Promise<PublicInstallationDto | undefined> {
   try {
-    const result = await loadPublicPractice(slug, locale);
-    return result.kind === 'found' ? result.practice : undefined;
-  } catch {
-    return undefined;
+    return await loadInstallation(locale);
+  } catch (error) {
+    if (isApiError(error, 'NOT_FOUND')) lastInstallation.delete(locale);
+    return lastInstallation.get(locale);
   }
+}
+
+/**
+ * Whether the installation's practice page is public: only then do patients book online (M01). An
+ * outage says nothing against it, and neither does an installation of several practices.
+ */
+export async function isPracticePublic(locale: string): Promise<boolean> {
+  return (await installationForFrame(locale))?.published ?? true;
 }
 
 /** A practice slug as the API accepts it: anything else never reaches the API's path. */

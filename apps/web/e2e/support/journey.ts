@@ -34,6 +34,11 @@ export function filled(message: string, values: Readonly<Record<string, string>>
   return message.replaceAll(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');
 }
 
+/** The words of one case of an ICU select, as a screen shows them. */
+export function selected(message: string, key: string): string {
+  return new RegExp(`${key} \\{([^}]*)\\}`).exec(message)?.[1] ?? key;
+}
+
 export function nameOf(slug: string, locale: Locale): string {
   return PRACTICES[slug]?.(locale).name ?? '';
 }

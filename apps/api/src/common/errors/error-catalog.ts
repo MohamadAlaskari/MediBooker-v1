@@ -40,6 +40,10 @@ export const ERROR_CATALOG = {
     title: 'Too many open invitations, or sends of this one',
   },
   DOCTOR_LIMIT_REACHED: { status: 409, title: 'The practice has as many doctors as it can' },
+  PRACTICE_PAGE_INCOMPLETE: {
+    status: 409,
+    title: 'The practice page misses a legal page it needs before it is public',
+  },
   AUDIT_EXPORT_TOO_LARGE: {
     status: 409,
     title: 'More audit events than one export holds: narrow the days or the filters',

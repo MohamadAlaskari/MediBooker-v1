@@ -19,7 +19,7 @@ function isPreset(name: string): name is BrandPreset {
 }
 
 /** The custom scale when it is valid, else the preset; Teal when neither can be trusted. */
-function scaleOf({ preset, scale }: BrandTheme): BrandScale {
+export function scaleOf({ preset, scale }: BrandTheme): BrandScale {
   if (scale.length === STEPS.length && scale.every((value) => HEX.test(value))) {
     return Object.fromEntries(
       STEPS.map((step, index) => [step, scale[index] ?? '']),

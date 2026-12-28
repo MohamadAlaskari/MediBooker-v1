@@ -9,7 +9,10 @@ export interface PublicThemeDto {
   adjusted: boolean;
   /** @nullable */
   customColor: string | null;
-  /** @nullable */
+  /**
+     * The practice's own letters, or the first ones of its name (W19)
+     * @nullable
+     */
   initials: string | null;
   /**
      * Null until logos are stored

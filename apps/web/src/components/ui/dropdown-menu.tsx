@@ -60,7 +60,7 @@ export function DropdownMenuItem({
     <MenuItemPrimitive
       data-slot="dropdown-menu-item"
       // The ring sits inside the item: the menu's padding is too small for one around it.
-      className="flex min-h-touch-target cursor-default items-center gap-3 rounded-sm px-3 py-2 text-label-default text-text-primary outline-none select-none data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-border-focus data-[focused]:not-data-[selected]:bg-bg-muted data-[selected]:bg-bg-brand-subtle data-[selected]:text-text-brand"
+      className="flex min-h-touch-target cursor-default items-center gap-3 rounded-sm px-3 py-2 text-label-default text-text-primary select-none data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-border-focus data-[focused]:not-data-[selected]:bg-bg-muted data-[selected]:bg-bg-brand-subtle data-[selected]:text-text-brand"
       {...props}
     >
       {composeRenderProps(children, (content, { isSelected }) => (

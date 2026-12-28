@@ -23,6 +23,10 @@ describe('PracticeScoped', () => {
     expect(() => PracticeScoped('slug', { staff: 'management' })).toThrow('a slug route is public');
     expect(() => PracticeScoped('slug', { patient: true })).toThrow('a slug route is public');
     expect(() => PracticeScoped('slug')).not.toThrow();
+    expect(() => PracticeScoped('installation', { patient: true })).toThrow(
+      'an installation route is public',
+    );
+    expect(practiceScopeOf(decorated(PracticeScoped('installation')))).toBe('installation');
   });
 
   it('marks a staff route with the capability it asks (D17)', () => {
@@ -58,6 +62,21 @@ describe('PracticeScoped', () => {
     expect(
       practiceAccessOf(decorated(PracticeScoped('id', { patient: true, confirmed: true }))),
     ).toBe('confirmed-patient');
+  });
+
+  it('takes published only with a confirmed patient, whose booking it guards (M01)', () => {
+    for (const options of [
+      { patient: true, published: true },
+      { account: true, published: true },
+      { staff: 'team', published: true },
+      { published: true },
+    ] as const) {
+      expect(() => PracticeScoped('id', options)).toThrow(
+        'published goes with a confirmed patient',
+      );
+    }
+    const booking = { patient: true, confirmed: true, published: true } as const;
+    expect(practiceAccessOf(decorated(PracticeScoped('id', booking)))).toBe('booking-patient');
   });
 
   it('names no roles for any other route', () => {

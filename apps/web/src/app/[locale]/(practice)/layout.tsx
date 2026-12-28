@@ -5,7 +5,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { AuthProviders } from '@/features/auth/auth-providers';
 import { DashboardGate } from '@/features/dashboard/dashboard-gate';
-import { installationBrand } from '@/lib/api.server';
+import { installationForFrame } from '@/lib/api.server';
+import { installationOf } from '@/lib/installation';
 
 export const metadata: Metadata = { robots: { index: false } };
 
@@ -22,11 +23,11 @@ export default async function Layout({ children, params }: LayoutProps): Promise
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const { a11y, auth, common, errors, validation, dashboard } = messages[locale];
-  const practice = await installationBrand(locale);
+  const practice = await installationForFrame(locale);
   return (
     <NextIntlClientProvider messages={{ a11y, auth, common, errors, validation, dashboard }}>
       <AuthProviders signedIn>
-        <DashboardGate practiceId={practice?.id} brand={practice?.name ?? undefined}>
+        <DashboardGate installation={practice === undefined ? undefined : installationOf(practice)}>
           {children}
         </DashboardGate>
       </AuthProviders>

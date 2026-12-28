@@ -206,8 +206,8 @@ eslint-config-next and eslint-config-expo depend on plugins that declare ESLint 
 |---|---|---|---|
 | `@medibooker/tsconfig` | JSON presets | all | §2 |
 | `@medibooker/eslint-config` | plain ESM, no build | all | §2 |
-| `@medibooker/i18n` | built with `tsc` (`library.json`), plus `./locales.json` | web, mobile, api (from A02) | ICU catalogues `src/messages/<locale>.json`, generated `src/generated/catalog.ts`, `locales.json`, `getDirection`, `negotiateLocale`, `toFormattingLocale`, `isolateLtr`, named formats ([05](05-errors-i18n-tokens.md)) |
-| `@medibooker/design-tokens` | built with `tsc`, plus `./tokens.css` | web, mobile, api (e-mails, from A02) | DTCG token files, generated `css/tokens.css` and `src/generated/tokens.ts`, `createColorTheme`, `contrastRatio`, motion tokens, later `generateBrandScale` (M01) ([05](05-errors-i18n-tokens.md)) |
+| `@medibooker/i18n` | built with `tsc` (`library.json`), plus `./locales.json` | web, mobile, api (from A02) | ICU catalogues `src/messages/<locale>.json`, generated `src/generated/catalog.ts`, `locales.json`, `getDirection`, `negotiateLocale` (among the languages a practice offers, M01), `practiceInitials`, `toFormattingLocale`, `isolate`, `isolateLtr`, named formats ([05](05-errors-i18n-tokens.md)) |
+| `@medibooker/design-tokens` | built with `tsc`, plus `./tokens.css` | web, mobile, api (e-mails, from A02) | DTCG token files, generated `css/tokens.css` and `src/generated/tokens.ts`, `createColorTheme`, `contrastRatio`, motion tokens, `generateBrandScale` and `brandContrast` (M01, without a dependency) ([05](05-errors-i18n-tokens.md)) |
 | `@medibooker/api-client` | source package (`exports` point at `.ts`), no build | web, mobile | Orval output (hooks, models, zod, MSW mocks), `apiFetch`, `ApiError`, `createQueryClient`, `createTestQueryClient` ([05](05-errors-i18n-tokens.md)) |
 
 - The API needs plain JavaScript at run time, so packages it imports are built with `tsc`. The api-client is consumed only by bundlers (Next `transpilePackages`, Metro, Vitest, Jest), so it ships source.
@@ -315,7 +315,7 @@ Features import each other only through their `index.ts`.
 | @peculiar/x509 (F04, a devDependency of the API) | 3.1.0 | same (published 2026-10-27) | — (the TLS spec generates its CA and server certificate at run time; Node has no API that generates X.509 certificates) |
 | argon2 (A01) | 0.45.1 | same | — |
 | orval · msw (Vitest only) | 8.46.0 · 3.0.3 | same | — |
-| culori (M01) · @formatjs/icu-messageformat-parser | 4.0.2 · 3.5.22 | same | — |
+| @formatjs/icu-messageformat-parser | 3.5.22 | same | — (culori, planned for M01, is not used: 05 §3.2) |
 | next | 16.4.3 | 16.4.4 | 16.4.4 was published on 2026-11-02; F06 takes the newest version past the gate |
 | react · react-dom | 19.3.0 | 19.3.1 | Expo SDK 58.0.22 pins 19.3.0; one React copy across web, mobile and the shared hook package (pnpm `overrides`, F07) |
 | @types/react · @types/react-dom · babel-plugin-react-compiler · server-only | 19.3.0 · 19.3.0 · 1.0.0 · 0.0.1 | same | — |

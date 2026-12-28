@@ -4,15 +4,17 @@ import { isApiError, useGetDeskAppointment, type DeskAppointmentDto } from '@med
 import { isolate } from '@medibooker/i18n';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { CancelDialog } from './cancel-dialog';
 import { useDesk } from './desk-context';
-import { initialsOf, statusVariantOf } from './desk-view';
+import { statusVariantOf } from './desk-view';
 import { useDeskChange, type DeskChangeAction } from './use-desk-change';
 
 const LABELS = {
@@ -77,12 +79,7 @@ function Details({
   return (
     <>
       <section className="flex flex-wrap items-center gap-4 rounded-lg bg-bg-subtle p-5">
-        <span
-          aria-hidden
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg-brand-subtle text-label-large text-text-brand"
-        >
-          {initialsOf(patient.firstName, patient.lastName, locale)}
-        </span>
+        <Avatar size="large" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
         <div className="min-w-0 flex-1">
           <h3 dir="auto" className="text-heading-h3 text-text-primary">
             {fullName}

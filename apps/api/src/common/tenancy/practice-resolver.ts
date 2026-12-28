@@ -51,6 +51,13 @@ interface RouteRow {
   readonly schemaVersion: string | null;
 }
 
+/** A registry row with what a public request reads of it. */
+interface ListedRow extends RouteRow {
+  readonly name: unknown;
+  readonly publishedAt: Date | null;
+  readonly slugs: readonly { readonly slug: string }[];
+}
+
 /**
  * Reads a practice's registry row from the platform database, on every call (status changes
  * take effect at once), and applies the status table for the purpose, the market check and the
@@ -59,6 +66,7 @@ interface RouteRow {
 @Injectable()
 export class PracticeResolver {
   private readonly scope: DeploymentScope;
+  private readonly installation: string | undefined;
 
   constructor(
     private readonly platform: PlatformPrismaService,
@@ -69,6 +77,7 @@ export class PracticeResolver {
       markets: env.MARKETS,
       practiceSchemaRequired: PRACTICE_SCHEMA_REQUIRED,
     };
+    this.installation = env.PRACTICE_SLUG;
   }
 
   /** `practiceId` must be a UUID. */
@@ -81,7 +90,7 @@ export class PracticeResolver {
     return this.routeOf(row, purpose);
   }
 
-  /** As `resolve`, for a person who joins: a practice without a publication does not exist yet. */
+  /** As `resolve`, for a person who joins or books: without a publication it does not exist yet. */
   async resolvePublished(practiceId: string): Promise<PracticeResolution> {
     const row = await this.platform.practice.findUnique({
       where: { id: practiceId },
@@ -97,6 +106,24 @@ export class PracticeResolver {
    * the same 404 as the status table's, before any practice client is leased.
    */
   async resolveSlug(slug: string): Promise<SlugResolution> {
+    const practice = await this.listedPractice(slug);
+    const publishedAt = practice?.publishedAt ?? null;
+    if (practice === null || publishedAt === null) return { answer: 'NOT_FOUND' };
+    return this.listedRoute(slug, practice);
+  }
+
+  /**
+   * The practice this installation serves (ADR 0016), also without a publication: its team signs in
+   * and sets it up before its page is public (M01). NOT_FOUND where the installation names none.
+   */
+  async resolveInstallation(): Promise<SlugResolution> {
+    const slug = this.installation;
+    const practice = slug === undefined ? null : await this.listedPractice(slug);
+    if (slug === undefined || practice === null) return { answer: 'NOT_FOUND' };
+    return this.listedRoute(slug, practice);
+  }
+
+  private async listedPractice(slug: string): Promise<ListedRow | null> {
     const row = await this.platform.practiceSlug.findUnique({
       where: { slug },
       select: {
@@ -110,9 +137,10 @@ export class PracticeResolver {
         },
       },
     });
-    if (row === null) return { answer: 'NOT_FOUND' };
-    const { practice } = row;
-    if (practice.publishedAt === null) return { answer: 'NOT_FOUND' };
+    return row?.practice ?? null;
+  }
+
+  private listedRoute(slug: string, practice: ListedRow): SlugResolution {
     const resolution = this.routeOf(practice, 'public');
     if (resolution.answer === 'UNAVAILABLE') {
       return { ...resolution, practiceId: practice.id };
@@ -121,7 +149,11 @@ export class PracticeResolver {
     return {
       answer: 'SERVE',
       route: resolution.route,
-      listing: { slug: practice.slugs[0]?.slug ?? slug, name: practice.name },
+      listing: {
+        slug: practice.slugs[0]?.slug ?? slug,
+        name: practice.name,
+        published: practice.publishedAt !== null,
+      },
     };
   }
 

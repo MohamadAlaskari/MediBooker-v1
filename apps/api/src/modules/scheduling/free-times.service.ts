@@ -11,7 +11,7 @@ import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import type { Prisma } from '../../generated/practice/client.js';
 import { freeStartsOf, type HoldLength } from './domain/hold.rules.js';
-import { PUBLIC_PROVIDER } from './domain/public-profile.js';
+import { isOfferedOnPage, PUBLIC_PROVIDER, SHOWN_ON_PAGE } from './domain/public-profile.js';
 import {
   bookableWindow,
   dayRange,
@@ -57,6 +57,11 @@ export interface FreeTimesAudience {
   readonly name: 'patients' | 'team';
   readonly services: Prisma.ServiceWhereInput;
   readonly providers: Prisma.StaffMemberWhereInput;
+  /**
+   * Whether it sees only what the practice's page shows (BR-22): no times while the services are
+   * hidden, and none of a doctor by name while the team is.
+   */
+  readonly ofPage: boolean;
   readonly window: (
     now: Temporal.Instant,
     settings: { readonly minLeadTimeMinutes: number; readonly maxHorizonDays: number },
@@ -68,6 +73,7 @@ export const PATIENT_AUDIENCE: FreeTimesAudience = {
   name: 'patients',
   services: { active: true, isBookableOnline: true },
   providers: PUBLIC_PROVIDER,
+  ofPage: true,
   window: bookableWindow,
 };
 
@@ -76,6 +82,7 @@ export const PRACTICE_AUDIENCE: FreeTimesAudience = {
   name: 'team',
   services: { active: true },
   providers: { isProvider: true },
+  ofPage: false,
   window: practiceBookableWindow,
 };
 
@@ -186,6 +193,13 @@ export class FreeTimesService {
     audience: FreeTimesAudience,
   ): Promise<HoldLength> {
     const db = this.txHost.tx;
+    if (audience.ofPage) {
+      const page = await db.practicePage.findUniqueOrThrow({
+        where: { id: 1 },
+        select: SHOWN_ON_PAGE,
+      });
+      if (!isOfferedOnPage(page, providerId)) throw new DomainException('NOT_FOUND');
+    }
     const service = await db.service.findFirst({
       where: { id: serviceId, ...audience.services },
       select: { durationMinutes: true, bufferMinutes: true },

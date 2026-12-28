@@ -12,7 +12,7 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf } from '../../common/time/convert.js';
-import { LINE_TEXT, textsOf } from '../practice-setup/domain/practice-setup.rules.js';
+import { LINE_TEXT, storedTexts, textsOf } from '../practice-setup/domain/practice-setup.rules.js';
 import { validationFailed } from '../practice-setup/practice-setup.errors.js';
 import { MAX_DOCTOR_PROFILES, SPECIALTY_MAX, titleOf } from './domain/doctor-profile.rules.js';
 import type {
@@ -57,16 +57,6 @@ interface ProfileRow {
   readonly hiddenAt: Date | null;
   readonly membership: { readonly id: string; readonly status: string } | null;
   readonly consents: readonly { readonly id: string }[];
-}
-
-/** Texts per language as stored: only strings, so that an odd row never reaches an answer. */
-export function storedTexts(value: unknown): Readonly<Record<string, string>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string',
-    ),
-  );
 }
 
 function viewOf(row: ProfileRow): DoctorProfileDto {

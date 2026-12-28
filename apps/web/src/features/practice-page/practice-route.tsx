@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { loadPublicPractice, practicePath, publicSiteUrl } from '@/lib/api.server';
 import { brandStyle } from '@/lib/brand-style';
 import { PracticePage } from './practice-page';
-import { practiceJsonLd } from './practice-view';
+import { practiceJsonLd, takesBookings } from './practice-view';
 import { PracticeUnavailable } from './practice-unavailable';
 
 /**
@@ -25,11 +25,12 @@ export async function practiceMetadata(locale: Locale, slug: string): Promise<Me
   const t = await getTranslations({ locale, namespace: 'practicePage' });
   const name = practice.name ?? '';
   const languages = LOCALES.filter((code) => practice.supportedLocales.includes(code));
+  const books = takesBookings(practice);
   return {
     metadataBase: new URL(publicSiteUrl()),
     // It names the practice already: the layout's template would name it twice.
-    title: { absolute: t('metaTitle', { name }) },
-    description: practice.about ?? t('metaDescription', { name }),
+    title: { absolute: books ? t('metaTitle', { name }) : name },
+    description: practice.about ?? (books ? t('metaDescription', { name }) : name),
     // It lists people who agreed (BR-24): search engines keep no copy that outlives a withdrawal.
     robots: { index: true, follow: true, noarchive: true },
     alternates: {

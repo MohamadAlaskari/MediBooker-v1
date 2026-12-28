@@ -328,7 +328,7 @@ export const elevation = {
 /** Text styles per locale, sizes in px. */
 export const typography = {
   "en": {
-    "fontStack": "\"Inter\", sans-serif",
+    "fontStack": "\"Inter\", \"Noto Sans Arabic\", sans-serif",
     "styles": {
       "display": {
         "fontFamily": "Inter",

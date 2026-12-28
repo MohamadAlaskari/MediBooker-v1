@@ -24,7 +24,7 @@ import type { PracticeLease } from './practice-client.js';
 import type { StaffMembership } from './practice-context.js';
 import { PracticeConnectionManager } from './practice-connection-manager.js';
 import { PRACTICE_RETRY_AFTER_SECONDS, PracticeUnavailableError } from './practice-errors.js';
-import { PracticeResolver } from './practice-resolver.js';
+import { PracticeResolver, type SlugResolution } from './practice-resolver.js';
 import { hasCapability, type StaffCapability } from './staff-capability.js';
 import {
   isPracticeSlug,
@@ -47,6 +47,11 @@ interface LeasedPractice {
   readonly listing?: PracticeListing;
 }
 
+/** A patient's route: the own profile is looked up, for the last two after a look at the account. */
+function isPatientAccess(access: PracticeAccess | undefined): boolean {
+  return access === 'patient' || access === 'confirmed-patient' || access === 'booking-patient';
+}
+
 /** The part of an Express request this interceptor reads. */
 interface PracticeScopedRequest {
   readonly params?: Readonly<Record<string, string | undefined>>;
@@ -54,22 +59,29 @@ interface PracticeScopedRequest {
 
 /**
  * Resolves the practice of a `@PracticeScoped()` route (02 §5): the path parameter `practiceId`
- * (404 unless it is a UUID) or the public route's `slug` (404 unless it has a slug's form), the
- * registry row on every request, the status table for the route's purpose (404 before any client
- * is leased where it says so; for a slug also without a publication), the market check and the
- * schema guard, then a lease of the practice's client, stored in the request context and released
- * when the handler's result is complete, also after an error.
+ * (404 unless it is a UUID), the public route's `slug` (404 unless it has a slug's form) or, on an
+ * `installation` route, the practice of `PRACTICE_SLUG`. Then the registry row on every request, the
+ * status table for the route's purpose (404 before any client is leased where it says so; for a slug
+ * also without a publication), the market check and the schema guard, and at last a lease of the
+ * practice's client, stored in the request context and released when the handler's result is
+ * complete, also after an error.
  *
- * A `{ patient: true }` route, with `confirmed` after a look at the account, first reads the membership index, so a caller without a row gets 404
+ * A `{ patient: true }` route first reads the membership index, so a caller without a row gets 404
  * and no client is opened, and then asks the practice database, which decides: a stale index row is
- * overruled there. A `{ join: true }` route needs a published practice and a confirmed account
- * (BR-09), and so does an `{ account: true }` route, which reads the caller first. A `{ staff: capability }` route needs a sign-in with both factors first (`MFA_REQUIRED`,
- * whatever the index says), then a STAFF index row, and then an active membership in the practice
- * database, whose base role and practice management give the capability it names
- * (`staff-capability.ts`, D17): otherwise 403. An `{ invitation: 'staff' }` route needs a signed-in
- * caller and a practice that serves signed-in requests, published or not; the registry check comes
- * before any client, and the handler answers every failure of the invitation with the same 404. The
- * route's guard has verified the caller.
+ * overruled there. With `confirmed` it looks at the account before all that, and with `published` the
+ * practice needs a publication too: nobody books at a practice that took its page down.
+ *
+ * A `{ join: true }` route needs a published practice and a confirmed account (BR-09), and so does an
+ * `{ account: true }` route, which reads the caller first.
+ *
+ * A `{ staff: capability }` route needs a sign-in with both factors first (`MFA_REQUIRED`, whatever
+ * the index says), then a STAFF index row, and then an active membership in the practice database,
+ * whose base role and practice management give the capability it names (`staff-capability.ts`, D17):
+ * otherwise 403.
+ *
+ * An `{ invitation: 'staff' }` route needs a signed-in caller and a practice that serves signed-in
+ * requests, published or not; the registry check comes before any client, and the handler answers
+ * every failure of the invitation with the same 404. The route's guard has verified the caller.
  *
  * A PracticeUnavailableError is answered with 503 and `Retry-After`, as is a query that fails in
  * the handler because the practice's connection failed, whose client is closed, or because its
@@ -97,14 +109,11 @@ export class PracticeContextInterceptor implements NestInterceptor {
     const response = http.getResponse<ServerResponse>();
     const params = http.getRequest<PracticeScopedRequest>().params;
     const { route, lease, listing } =
-      scope === 'slug'
-        ? await this.leaseBySlug(params?.slug, response)
-        : await this.leaseById(params?.practiceId, access, response);
+      scope === 'id'
+        ? await this.leaseById(params?.practiceId, access, response)
+        : await this.leaseListed(await this.listedOf(scope, params?.slug), response);
     try {
-      const selfPatientId =
-        access === 'patient' || access === 'confirmed-patient'
-          ? await this.selfPatientOf(lease)
-          : undefined;
+      const selfPatientId = isPatientAccess(access) ? await this.selfPatientOf(lease) : undefined;
       const staff =
         access === 'staff'
           ? await this.membershipOf(lease, practiceStaffCapabilityOf(handler))
@@ -138,15 +147,16 @@ export class PracticeContextInterceptor implements NestInterceptor {
   ): Promise<LeasedPractice> {
     if (!isUuid(rawPracticeId)) throw new NotFoundException();
     const practiceId = rawPracticeId.toLowerCase();
-    if (access === 'confirmed-patient') await this.requireConfirmedAccount();
-    if (access === 'patient' || access === 'confirmed-patient') {
-      await this.requireIndexRow(practiceId, 'PATIENT');
+    if (access === 'confirmed-patient' || access === 'booking-patient') {
+      await this.requireConfirmedAccount();
     }
+    if (isPatientAccess(access)) await this.requireIndexRow(practiceId, 'PATIENT');
     if (access === 'staff') {
       this.requireSecondFactor();
       await this.requireIndexRow(practiceId, 'STAFF');
     }
-    const published = access === 'join' || access === 'account';
+    const asksAccount = access === 'join' || access === 'account';
+    const published = asksAccount || access === 'booking-patient';
     // A route for an account reads the caller first: a public route would have none. An invitation
     // needs no row and no publication: its handler checks the token and the address (M03 part 2).
     if (access === 'account' || access === 'invitation') this.actor();
@@ -157,7 +167,7 @@ export class PracticeContextInterceptor implements NestInterceptor {
     if (resolution.answer === 'UNAVAILABLE') {
       throw this.unavailable(new PracticeUnavailableError(practiceId, resolution.reason), response);
     }
-    if (published) await this.requireConfirmedAccount();
+    if (asksAccount) await this.requireConfirmedAccount();
     return this.lease(resolution.route, 'request', response);
   }
 
@@ -222,12 +232,20 @@ export class PracticeContextInterceptor implements NestInterceptor {
     return patient.id;
   }
 
-  private async leaseBySlug(
+  /** The practice of a public route: by the slug in its path, or the installation's own. */
+  private async listedOf(
+    scope: 'slug' | 'installation',
     slug: string | undefined,
+  ): Promise<SlugResolution> {
+    if (scope === 'installation') return this.resolver.resolveInstallation();
+    if (!isPracticeSlug(slug)) throw new NotFoundException();
+    return this.resolver.resolveSlug(slug);
+  }
+
+  private async leaseListed(
+    resolution: SlugResolution,
     response: ServerResponse,
   ): Promise<LeasedPractice> {
-    if (!isPracticeSlug(slug)) throw new NotFoundException();
-    const resolution = await this.resolver.resolveSlug(slug);
     if (resolution.answer === 'NOT_FOUND') throw new NotFoundException();
     if (resolution.answer === 'UNAVAILABLE') {
       throw this.unavailable(

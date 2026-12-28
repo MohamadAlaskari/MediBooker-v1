@@ -37,7 +37,7 @@
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  --font-sans: var(--font-inter, 'Inter'), sans-serif;
+  --font-sans: var(--font-inter, 'Inter'), var(--font-noto-sans-arabic, 'Noto Sans Arabic'), sans-serif;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -334,6 +334,61 @@
   --brand-950: #171b22;
 }
 
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg-canvas: var(--gray-50);
+  --color-bg-surface: var(--gray-0);
+  --color-bg-surface-raised: var(--gray-0);
+  --color-bg-subtle: var(--gray-100);
+  --color-bg-muted: var(--gray-200);
+  --color-bg-brand: var(--brand-600);
+  --color-bg-brand-hover: var(--brand-700);
+  --color-bg-brand-pressed: var(--brand-800);
+  --color-bg-brand-subtle: var(--brand-50);
+  --color-bg-brand-muted: var(--brand-100);
+  --color-bg-danger: var(--red-600);
+  --color-bg-danger-hover: var(--red-700);
+  --color-bg-danger-subtle: var(--red-50);
+  --color-bg-success: var(--green-600);
+  --color-bg-success-subtle: var(--green-50);
+  --color-bg-warning: var(--amber-500);
+  --color-bg-warning-subtle: var(--amber-50);
+  --color-bg-info: var(--blue-600);
+  --color-bg-info-subtle: var(--blue-50);
+  --color-bg-disabled: var(--gray-100);
+  --color-bg-inverse: var(--gray-900);
+  --color-bg-overlay: var(--alpha-scrim);
+  --color-text-primary: var(--gray-900);
+  --color-text-secondary: var(--gray-600);
+  --color-text-tertiary: var(--gray-500);
+  --color-text-disabled: var(--gray-400);
+  --color-text-brand: var(--brand-700);
+  --color-text-on-brand: var(--gray-0);
+  --color-text-on-danger: var(--gray-0);
+  --color-text-danger: var(--red-700);
+  --color-text-success: var(--green-700);
+  --color-text-warning: var(--amber-700);
+  --color-text-info: var(--blue-700);
+  --color-text-inverse: var(--gray-50);
+  --color-border-default: var(--gray-200);
+  --color-border-subtle: var(--gray-100);
+  --color-border-strong: var(--gray-500);
+  --color-border-brand: var(--brand-600);
+  --color-border-danger: var(--red-600);
+  --color-border-focus: var(--brand-600);
+  --color-icon-primary: var(--gray-700);
+  --color-icon-secondary: var(--gray-500);
+  --color-icon-brand: var(--brand-600);
+  --color-icon-on-brand: var(--gray-0);
+  --color-icon-on-danger: var(--gray-0);
+  --color-icon-danger: var(--red-600);
+  --color-icon-success: var(--green-600);
+  --color-icon-warning: var(--amber-600);
+  --color-icon-info: var(--blue-600);
+  --color-icon-disabled: var(--gray-400);
+  --color-icon-inverse: var(--gray-50);
+}
+
 [data-theme='dark'] {
   color-scheme: dark;
   --color-bg-canvas: var(--gray-950);
@@ -448,7 +503,7 @@
 
 :root,
 :lang(en) {
-  --font-sans: var(--font-inter, 'Inter'), sans-serif;
+  --font-sans: var(--font-inter, 'Inter'), var(--font-noto-sans-arabic, 'Noto Sans Arabic'), sans-serif;
   --text-display--line-height: 2.5rem;
   --text-heading-h1--line-height: 2.25rem;
   --text-heading-h2--line-height: 1.75rem;

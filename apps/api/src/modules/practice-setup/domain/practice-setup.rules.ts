@@ -49,11 +49,12 @@ export function minutesOf(clock: string): number {
 }
 
 /**
- * Texts per locale: only the practice's locales, each a string of at most `max` characters after
+ * Texts per locale: only the locales named, each a string of at most `max` characters after
  * trimming, of the pattern's characters. A required text needs every locale, because patients read
- * it in the one they use. Empty texts of an optional field are left out. An unknown key is named
- * when it can be a language code; any other is one error of the whole field, so that an answer
- * never repeats what a client chose (security review of M02).
+ * it in the one they use, or every one of a list (M01: the name in the languages the practice
+ * offers, while texts of its other languages stay for later). Empty texts of an optional field are
+ * left out. An unknown key is named when it can be a language code; any other is one error of the
+ * whole field, so that an answer never repeats what a client chose (security review of M02).
  */
 export function textsOf(
   field: string,
@@ -63,7 +64,11 @@ export function textsOf(
     required,
     max,
     pattern,
-  }: { readonly required: boolean; readonly max: number; readonly pattern: RegExp },
+  }: {
+    readonly required: boolean | readonly string[];
+    readonly max: number;
+    readonly pattern: RegExp;
+  },
 ): Checked<Record<string, string>> {
   const problems: FieldProblem[] = [];
   const value: Record<string, string> = {};
@@ -86,15 +91,24 @@ export function textsOf(
     }
   }
   if (odd) problems.push({ field, code: 'UNKNOWN_FIELD' });
-  if (required) {
-    for (const locale of locales) {
-      const given = input[locale];
-      if (given === undefined || (typeof given === 'string' && given.trim() === '')) {
-        problems.push({ field: `${field}.${locale}`, code: 'REQUIRED' });
-      }
+  const needed = required === true ? locales : required === false ? [] : required;
+  for (const locale of needed) {
+    const given = input[locale];
+    if (given === undefined || (typeof given === 'string' && given.trim() === '')) {
+      problems.push({ field: `${field}.${locale}`, code: 'REQUIRED' });
     }
   }
   return { problems, value };
+}
+
+/** Texts per language as stored: only strings, so that an odd row never reaches an answer. */
+export function storedTexts(value: unknown): Readonly<Record<string, string>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
 }
 
 /** One interval of the week as the team enters it. */

@@ -6,13 +6,27 @@ import { PracticeRunner } from '../../common/tenancy/practice-runner.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
-import { textFor } from '../public-practice/domain/locale.js';
+import { negotiateLocale, textFor } from '../public-practice/domain/locale.js';
 
 /** How the practice writes a time (its settings): what an e-mail with a time needs. */
 export interface PracticeWriting {
   readonly timeZone: string;
   readonly numberingSystem: string;
   readonly hourCycle: string;
+}
+
+interface PracticeLanguages {
+  readonly supportedLocales: readonly string[];
+  readonly defaultLocale: string;
+}
+
+/** How the practice speaks to an account, in its e-mails and beside its codes. */
+export interface PracticeVoice {
+  /** The account's language, or the practice's default one where it does not offer that (M01). */
+  readonly locale: string;
+  /** Its name in that language; undefined where the installation names no practice. */
+  readonly name: string | undefined;
+  readonly writing: PracticeWriting;
 }
 
 /** Where the installation names no practice, or its database cannot be reached. */
@@ -25,7 +39,7 @@ export const WRITING_FALLBACK: PracticeWriting = {
 /**
  * Whether a time can be written this way: a zone or a locale this runtime does not take would fail
  * every e-mail with a time on each try, so such settings get the fallback (the security review of A04
- * part 2b). The zone is a column the practice's management will change (M01).
+ * part 2b).
  */
 export function canWrite({ timeZone, numberingSystem, hourCycle }: PracticeWriting): boolean {
   try {
@@ -40,8 +54,8 @@ export function canWrite({ timeZone, numberingSystem, hourCycle }: PracticeWriti
 }
 
 /**
- * The practice this installation serves (ADR 0016), as its account e-mails name it. Read from the
- * registry each time: e-mails are few, and a renamed practice is named anew at once.
+ * The practice this installation serves (ADR 0016), as its account e-mails speak for it. Read each
+ * time: e-mails are few, and a change of the settings holds at once.
  */
 @Injectable()
 export class InstallationPractice {
@@ -55,40 +69,53 @@ export class InstallationPractice {
     logger.setContext(InstallationPractice.name);
   }
 
-  /** Its name in a language, or in its other one; undefined where the installation names none. */
-  async nameIn(locale: string): Promise<string | undefined> {
+  /**
+   * Its name comes from the registry, the rest from its own database. A practice that cannot be
+   * reached, or settings no formatter takes, get UTC and Latin digits: the e-mail still goes.
+   */
+  async voiceFor(accountLocale: string): Promise<PracticeVoice> {
     const row = await this.registryRow();
-    if (row === undefined) return undefined;
-    const fallback = locale === 'ar' ? 'en' : 'ar';
-    return textFor(row.practice.name, locale, fallback) ?? undefined;
+    if (row === undefined) {
+      return { locale: accountLocale, name: undefined, writing: WRITING_FALLBACK };
+    }
+    const settings = await this.settingsOf(row.practiceId);
+    const locale =
+      settings === undefined
+        ? accountLocale
+        : negotiateLocale(accountLocale, settings.supportedLocales, settings.defaultLocale);
+    const other = settings?.defaultLocale ?? (locale === 'ar' ? 'en' : 'ar');
+    const name = textFor(row.practice.name, locale, other) ?? undefined;
+    if (settings === undefined) return { locale, name, writing: WRITING_FALLBACK };
+    const { timeZone, numberingSystem, hourCycle } = settings;
+    const writing = { timeZone, numberingSystem, hourCycle };
+    if (canWrite(writing)) return { locale, name, writing };
+    this.logger.warn('practice settings for an account e-mail cannot write a time');
+    return { locale, name, writing: WRITING_FALLBACK };
   }
 
-  /**
-   * How it writes a time, for the security e-mails (A04): its zone, digits and hours, from its own
-   * database. A practice that cannot be reached, or settings no formatter takes, get UTC and Latin
-   * digits: the e-mail still goes.
-   */
-  async writing(): Promise<PracticeWriting> {
-    const row = await this.registryRow();
-    if (row === undefined) return WRITING_FALLBACK;
-    let settings: PracticeWriting;
+  private async settingsOf(
+    practiceId: string,
+  ): Promise<(PracticeWriting & PracticeLanguages) | undefined> {
     try {
-      settings = await this.runner.runInPractice(
-        row.practiceId,
+      return await this.runner.runInPractice(
+        practiceId,
         () =>
           this.practiceTx.tx.practiceSettings.findUniqueOrThrow({
             where: { id: 1 },
-            select: { timeZone: true, numberingSystem: true, hourCycle: true },
+            select: {
+              supportedLocales: true,
+              defaultLocale: true,
+              timeZone: true,
+              numberingSystem: true,
+              hourCycle: true,
+            },
           }),
         { purpose: 'job' },
       );
     } catch (error) {
       this.logger.warn({ err: error }, 'practice settings for an account e-mail not read');
-      return WRITING_FALLBACK;
+      return undefined;
     }
-    if (canWrite(settings)) return settings;
-    this.logger.warn('practice settings for an account e-mail cannot write a time');
-    return WRITING_FALLBACK;
   }
 
   private async registryRow(): Promise<

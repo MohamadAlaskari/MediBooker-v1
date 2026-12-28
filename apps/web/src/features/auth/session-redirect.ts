@@ -1,3 +1,4 @@
+import { leaveForGood } from '@/lib/leave-page';
 import { safeReturnPath } from '@/lib/safe-return-path';
 
 /**
@@ -14,5 +15,8 @@ export function signInAgainHref(
 
 /** A new document: nothing of this person stays in memory for whoever signs in now. */
 export function signInAgain(locale: string): void {
-  window.location.replace(signInAgainHref(locale, window.location));
+  const href = signInAgainHref(locale, window.location);
+  leaveForGood(() => {
+    window.location.replace(href);
+  });
 }

@@ -1,15 +1,15 @@
 /**
  * The name a practice has in `practice_slugs` (ADR 0016): what PRACTICE_SLUG names to an
- * installation, and what M01 lets an admin change. Lowercase letters, digits and inner hyphens, 3 to
- * 40 characters, which the table's CHECK also holds (without the rule on the ends).
+ * installation. Lowercase letters, digits and inner hyphens, 3 to 40 characters, which the table's
+ * CHECK also holds (without the rule on the ends).
  */
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 
 /**
  * Words the web and the API use for themselves, or will (health-data-security §11c), and the
  * product's own name: no practice may take them, so that a path or a link of the product never
- * names a practice. A test holds every first path segment of the web app in this list. M01 moves it
- * to where the API can read it, for a slug the practice's admin changes.
+ * names a practice. A test holds every first path segment of the web app in this list. Only the
+ * operator gives a slug: a practice's page is at the root of its domain, so nobody else needs one.
  */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'account',

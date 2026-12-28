@@ -49,24 +49,24 @@ Feature codes from `api-contract` enter the catalogue in the commit that first t
 
 | Status | Meaning | Codes |
 |---|---|---|
-| 400 | Input-level domain errors | `THEME_COLOR_INVALID`, `VERIFICATION_CODE_INVALID`, `GUARDIAN_DECLARATION_REQUIRED` |
+| 400 | Input-level domain errors | `VERIFICATION_CODE_INVALID`, `GUARDIAN_DECLARATION_REQUIRED` |
 | 401 | Authentication | `INVALID_CREDENTIALS`, `MFA_REQUIRED` |
 | 403 | Account or permission state | `EMAIL_NOT_VERIFIED`, `ACCOUNT_LOCKED` |
 | 404 | Hidden ownership | `NOT_A_MANAGED_PATIENT` |
-| 409 | Business rule or state conflict | `ALREADY_JOINED`, `PATIENT_MAY_EXIST`, `PATIENT_HAS_ACCOUNT`, `SLOT_NOT_AVAILABLE`, `APPOINTMENT_OVERLAP`, `BOOKING_LIMIT_REACHED`, `OUTSIDE_BOOKING_WINDOW`, `SERVICE_NOT_BOOKABLE`, `PATIENT_PROFILE_INCOMPLETE`, `CANCELLATION_DEADLINE_PASSED`, `INVALID_STATUS_TRANSITION`, `SLOT_HAS_APPOINTMENT`, `IDEMPOTENCY_KEY_REUSED`, `PRACTICE_SLUG_TAKEN`, `CONSENT_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCKED`, `PHONE_NOT_VERIFIED`, `SMS_NOT_ENABLED`, `NOTE_NOT_EDITABLE`, `FILE_NOT_READY`, `FILE_REJECTED` |
+| 409 | Business rule or state conflict | `ALREADY_JOINED`, `PATIENT_MAY_EXIST`, `PATIENT_HAS_ACCOUNT`, `SLOT_NOT_AVAILABLE`, `APPOINTMENT_OVERLAP`, `BOOKING_LIMIT_REACHED`, `OUTSIDE_BOOKING_WINDOW`, `SERVICE_NOT_BOOKABLE`, `PATIENT_PROFILE_INCOMPLETE`, `CANCELLATION_DEADLINE_PASSED`, `INVALID_STATUS_TRANSITION`, `SLOT_HAS_APPOINTMENT`, `IDEMPOTENCY_KEY_REUSED`, `PRACTICE_PAGE_INCOMPLETE`, `CONSENT_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCKED`, `PHONE_NOT_VERIFIED`, `SMS_NOT_ENABLED`, `NOTE_NOT_EDITABLE`, `FILE_NOT_READY`, `FILE_REJECTED` |
 | 410 | Expired | `INVITATION_EXPIRED` |
 | 413 · 415 | File limits | `FILE_TOO_LARGE` · `FILE_TYPE_NOT_ALLOWED` |
 | 429 | A limit whose wait a person should be told, with the real `Retry-After` | `JOIN_LIMIT_REACHED` |
 
 422 is not used; clients branch on `code`. A code is never reused with another meaning.
 
-Field codes (`field-error-codes.ts`): `REQUIRED`, `INVALID_TYPE`, `INVALID_FORMAT` (with `params.format`: `email`, `uuid`, `date`, `datetime`, `pattern`), `INVALID_VALUE`, `TOO_SHORT`, `TOO_LONG`, `TOO_SMALL`, `TOO_LARGE`, `UNKNOWN_FIELD`. Domain field codes arrive with their feature, for example `SLUG_RESERVED`, `INSURANCE_NUMBER_INVALID`, `OVERLAPS_EXISTING`. M02 brought `OVERLAPS_EXISTING` (an interval of the week that overlaps an earlier one, from the EXCLUDE) and `ALREADY_EXISTS` (a special day on a date that has one).
+Field codes (`field-error-codes.ts`): `REQUIRED`, `INVALID_TYPE`, `INVALID_FORMAT` (with `params.format`: `email`, `uuid`, `date`, `datetime`, `pattern`), `INVALID_VALUE`, `TOO_SHORT`, `TOO_LONG`, `TOO_SMALL`, `TOO_LARGE`, `UNKNOWN_FIELD`. Domain field codes arrive with their feature, for example `INSURANCE_NUMBER_INVALID`, `OVERLAPS_EXISTING`. M02 brought `OVERLAPS_EXISTING` (an interval of the week that overlaps an earlier one, from the EXCLUDE) and `ALREADY_EXISTS` (a special day on a date that has one).
 
 ### 1.2 Throwing
 
 - `throw new DomainException(code, { detail?, params?, fieldErrors?, retryAfterSeconds?, cause? })`. The status comes from the catalogue, so code and status cannot disagree. `retryAfterSeconds` is answered as `Retry-After`.
 - `detail` is English text for developers and never contains personal data. `params` holds only public values, for example `{ maxFutureAppointments: 2 }`.
-- Services translate expected database errors themselves: a unique violation on `practice_slugs` in the platform database becomes `PRACTICE_SLUG_TAKEN`; the `EXCLUDE` violation (23P01) on slots becomes `SLOT_NOT_AVAILABLE`, on opening hours a field error `OVERLAPS_EXISTING`.
+- Services translate expected database errors themselves: the `EXCLUDE` violation (23P01) on slots becomes `SLOT_NOT_AVAILABLE`, on opening hours a field error `OVERLAPS_EXISTING`.
 - Another user's or another practice's resource is `NOT_FOUND`.
 
 ### 1.3 Rendering: `ProblemDetailsFilter`
@@ -147,7 +147,7 @@ A `practiceId` field in a request body is therefore always `UNKNOWN_FIELD`: the 
 
 - **API unit:** catalogue invariants (unique, UPPER_SNAKE, allowed statuses, a title per code); one table row per filter source → status, code, body.
 - **API HTTP (no database):** unknown route → 404; `GET /api/v1/nope?email=sara@example.test` → 404 with the query in neither the body nor the logs; non-public route → 401; probe DTO → `items[0].name` paths; unknown field → `UNKNOWN_FIELD`; malformed JSON containing `secret-value` → 400 with the value in neither the body nor the logs; body over 100 kB → 413; `text/plain` POST → 415; over the limit → 429 with `Retry-After`; a thrown `Error('secret-value')` → 500 with a request id and no stack, message or value; a `PracticeUnavailableError` → 503 with `Retry-After`; every error response has the problem+json content type and `no-store`.
-- **API integration:** a duplicate slug → 409 `PRACTICE_SLUG_TAKEN`; the log line holds only the constraint name.
+- **API integration:** a rule that only the database can hold (an overlap, a duplicate) answers its code or field error; the log line holds only the constraint name.
 - **Clients:** fetcher paths, the unknown-code fallback, the retry table, field-path mapping, the message completeness test, component tests for the error state and field mapping.
 
 ## 2. i18n and RTL
@@ -205,7 +205,8 @@ The catalogue is ICU JSON either way, so the decision only changes the bindings 
      - `@theme static` after resetting `--color-*`, `--spacing-*`, `--radius-*`, `--text-*`, `--font-*`, `--font-weight-*`, `--leading-*`, `--tracking-*`, `--shadow-*`, `--ease-*`, `--container-*` and `--breakpoint-*` to `initial`, so only token utilities exist; variable names equal the Figma WEB code syntax (`--color-bg-canvas` → `bg-bg-canvas`);
      - primitives and the Teal `--brand-50 … --brand-950` as plain properties; presets as `[data-brand='ocean']` and so on; the nine semantic brand tokens stay `var(--brand-…)` references, so a runtime brand change propagates;
      - dark values under `[data-theme='dark']` and under `@media (prefers-color-scheme: dark)` for `[data-theme='system']`;
-     - `:lang(ar)` and `:lang(en)` font stacks and line heights;
+     - `:lang(ar)` and `:lang(en)` font stacks and line heights, each with the other script's family second (German shares the English ones);
+     - light and dark also under `[data-theme='light']` and `['dark']` inside a page, for a part that shows the other theme (the preview of W19);
      - motion variables `--motion-duration-*` and `--motion-ease-*`;
    - `src/generated/tokens.ts`: light and dark themes, typography per locale, spacing, radius, border width, brand presets and motion (durations in ms, eases as cubic-bezier control points) for React Native and GSAP.
 4. **Runtime:**
@@ -215,12 +216,14 @@ The catalogue is ICU JSON either way, so the decision only changes the bindings 
 
    Neutrals, status colours, the MediBooker logo and the push previews stay fixed (Teal).
 
-Public API: `createColorTheme`, `BRAND_PRESETS`, `spacing`, `radius`, `borderWidth`, `typography.{ar,en}`, `motion`, `contrastRatio(a, b)`, the stylesheet `./tokens.css`; M01 adds `generateBrandScale`.
+Public API: `createColorTheme`, `BRAND_PRESETS`, `spacing`, `radius`, `borderWidth`, `typography.{ar,en}`, `motion`, `contrastRatio(a, b)`, `generateBrandScale(hex)` and `brandContrast(scale)` (M01), the stylesheet `./tokens.css`.
 
 ### 3.2 Custom brand colour (BR-23, M01)
 
-- `generateBrandScale(hex) → { scale, adjusted }` uses OKLCH with culori 4.0.2 and the lightness targets of the presets. It accepts only `^#[0-9A-Fa-f]{6}$`, normalises to lowercase and adjusts lightness until every pair passes in light and dark: button and link text at least 4.5:1, focus ring at least 3:1.
-- The API is authoritative; the W19 preview runs the same function.
+- `generateBrandScale(hex) → { scale, adjusted }` works in OKLCH with the curve of the presets. The conversion is some sixty lines of our own (`src/oklch.ts`) and not culori: the package stays without a dependency, and the function runs in the API, in the browser and later in the app. It accepts only `^#[0-9A-Fa-f]{6}$` and normalises to lowercase.
+- The colour itself is the button (step 600) when the text on it can be read; else the nearest darker one that can, and `adjusted` says so. The other steps follow the presets in the colour's hue, each moved until every pair passes in light and dark (`brandPairs`: button and link text at least 4.5:1, icons, borders and the focus ring at least 3:1), the same list that the presets' tests use.
+- `brandContrast(scale)` gives the two figures W19 shows, for the text on buttons and for links: the weaker value of the light and the dark theme.
+- The API is authoritative; the W19 preview runs the same function. What is no such colour is a field error on `customColor`, without a code of its own.
 - Storage in the practice database (P01): `practice_themes.custom_color` with `CHECK (custom_color ~ '^#[0-9a-f]{6}$')`, and `scale text[]` with `CHECK (array_length(scale, 1) = 11 AND array_to_string(scale, ',') ~ '^(#[0-9a-f]{6},){10}#[0-9a-f]{6}$')`. The response DTO declares the item pattern, so the generated zod schema checks it, and the web's `brandStyle` validates again.
 
 ### 3.3 Motion tokens (ADR 0008)

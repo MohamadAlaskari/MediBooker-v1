@@ -32,7 +32,7 @@ The user's message of 2026-12-01 ("mach weiter aber ich möchte noch Deutsch hin
 | 1 | **German as a third language** of the product, because the user may sell in Germany too. | A German catalogue next to Arabic (the default) and English; a practice chooses which of the languages it offers. Recorded in `CLAUDE.md`; built in I03 (`feat(i18n): add German as a third language`). |
 | 2 | **Hosting: a Hostinger VPS** per installation (D9's provider), but **nothing is deployed or published until every feature is done**; how is decided at the very end. | D9 decided for the provider; the location per practice and Hostinger's processor contract stay open for the end, with the DPO. OPS01 stays the last item before the mobile app, over SSH (decision 3 of 2026-11-12). What a plain VPS does not bring (a managed database with point-in-time recovery, a secret manager, KMS) is OPS01's and OPS02's to provide on the VPS. |
 | 3 | **An installation starts empty;** demo data (a practice with its management, its doctors and its services) comes only from the menu. | Neither stack seeds on its own: "Demo-Daten einspielen" adds the demo practices with their demo accounts, "Demo-Konten mit Passwörtern anzeigen" lists the accounts. Built in `feat(ops): start empty and add demo data from the menu`. |
-| 4 | **The public practice page is not yet as the user wants it** (the landing page, "about us", the team, the contact). | Reworked before anything is published: the user names what to change when M01 (the practice page's settings) comes, which already lets a practice write its own texts. |
+| 4 | **The public practice page is not yet as the user wants it** (the landing page, "about us", the team, the contact). | Reworked before anything is published. M01 part 1 lets a practice write its own texts and choose its sections; part 2 is the new page. On 2026-12-28 the user gave the measure for it: not every frame must stay as it is in Figma, the result must be professional, right, clean and of high quality, and where Figma is weak, Figma changes too. The design is therefore ours to decide; the proposal is in Figma ("Public page v2", page Patient Portal). |
 
 ## 1. Risks
 
@@ -115,7 +115,7 @@ U1 asked the user to rotate the credential or drop the database. On 2026-11-04 t
 | D5 | Visibility of the container images | client | F05 |
 | D1 | i18n library binding | decided 2026-11-06: B, next-intl (ADR 0013) | X04 |
 | D2 | Caching of the public practice page | decided 2026-11-06: A, not cached | P03 |
-| D3 | Address of the public practice page | client | M01 |
+| D3 | Address of the public practice page | decided 2026-11-10 by the user: C, the practice's own domain, with the page at its root (ADR 0016) | M01 |
 | D16 | Where patients enter their personal details: decided on 2026-11-06, option B | the user | A05 |
 | D14 | Reception staff on the public page | decided on 2026-11-12 by the user: A | not blocking; M03 builds option A |
 | D10 | E-mail, push, SMS and error-tracking providers | client with the DPO | N02, N03 |
@@ -154,7 +154,7 @@ Decided by the client on 2026-11-06: A, not cached. ADR 0003 records the reading
 
 ### D3. Address of the public practice page
 
-Product decision 8 in the [feature catalogue](../product/feature-catalog.md). Needed before M01 (slug settings); A05 builds the portal and dashboard routes on the default.
+**Decided on 2026-11-10: C.** Each practice has its own installation under its own registered domain, and its page is the root of that domain ([ADR 0016](../adr/0016-one-installation-per-practice.md)). The slug stays an internal name of the installation (`PRACTICE_SLUG`); practice management neither sees nor changes it (M01). The table and the recommendation below are the state before that decision.
 
 | Option | For | Against |
 |---|---|---|
@@ -369,7 +369,7 @@ Summary: every issue is accepted as a whole, several in a variant named in the n
 | RT-11 | Theme scale not constrained before CSS | accepted | P01, P02, P03 | `scale text[]` with a CHECK; the item pattern in the response DTO and the generated zod schema; `brandStyle` validates again and falls back to Teal (test with `#000;}</style><script>`). |
 | RT-12 | No guard against public caching of signed-in responses | accepted | X02 | `@PublicCache` works only on `@Public()` routes under `/api/v1/public/`, otherwise `no-store` and an error log; architecture test; every non-public route answers `no-store`. |
 | RT-13 | Public caching vs. immediate consent withdrawal | accepted | P02, P05, M03, X02 | Variant: the practice endpoint is `no-store` without ETag (RT-84, D2) instead of `no-cache` with ETag; free times keep `max-age=30`; M03 proves the request right after a withdrawal omits the member; no purge path is needed while nothing is cached. |
-| RT-14 | Another practice can claim a retired slug | accepted | F04, P02, M01, A04, OPS02 | `practice_slugs` in the platform database holds current and retired slugs in one uniqueness space; a retired slug answers 308; claiming it gives 409 `PRACTICE_SLUG_TAKEN`; offboarding keeps a tombstone. |
+| RT-14 | Another practice can claim a retired slug | accepted | F04, P02, M01, A04, OPS02 | `practice_slugs` in the platform database holds current and retired slugs in one uniqueness space; a retired slug answers 308; claiming it is refused (`SLUG_TAKEN` of the operator's command; no route changes a slug since ADR 0016); offboarding keeps a tombstone. |
 | RT-15 | Open redirect and e-mail link poisoning | accepted | P06, A02, A03, A05 | `safeReturnPath` with the listed rejections; `PUBLIC_WEB_URL` for every e-mail link; tests with a forged `Host`. |
 | RT-16 | Docker hardening | accepted | F05 | `.dockerignore` mirrors the secret patterns; `files: ["dist"]` (migrations ship in the migrate image); Trivy `vuln,secret` at HIGH and CRITICAL; `cap_drop`, `no-new-privileges` and limits as the OPS01 baseline; secrets only through `--mount=type=secret` (ADR 0010). |
 | RT-17 | Persisted CI token and unused OIDC grant | accepted | F02, F05 | `persist-credentials: false`; write permissions only in `publish`, which runs no install; no `id-token` in `deploy.yml` until OPS01; both rules in the pull request template. |

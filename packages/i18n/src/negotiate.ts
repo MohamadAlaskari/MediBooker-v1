@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, isLocale, type Locale } from './locales.js';
+import { DEFAULT_LOCALE, LOCALES, type Locale } from './locales.js';
 
 /** At most this many language ranges of a header are read: nobody needs more. */
 const MAX_LANGUAGE_RANGES = 20;
@@ -18,11 +18,22 @@ function languageRangeOf(part: string): LanguageRange {
   };
 }
 
+/** The languages to choose from, such as those a practice offers (M01), and the one for the rest. */
+export interface OfferedLocales {
+  readonly locales: readonly Locale[];
+  readonly defaultLocale: Locale;
+}
+
+const PRODUCT: OfferedLocales = { locales: LOCALES, defaultLocale: DEFAULT_LOCALE };
+
 /**
- * The first language of an `Accept-Language` header, by its quality, that the product supports;
- * otherwise the default locale. `en-US` matches `en`.
+ * The first language of an `Accept-Language` header, by its quality, that is offered; otherwise the
+ * default one. `en-US` matches `en`. Without an offer, the product's own languages.
  */
-export function negotiateLocale(acceptLanguage: string | null | undefined): Locale {
+export function negotiateLocale(
+  acceptLanguage: string | null | undefined,
+  { locales, defaultLocale }: OfferedLocales = PRODUCT,
+): Locale {
   const ranges = (acceptLanguage ?? '')
     .split(',')
     .slice(0, MAX_LANGUAGE_RANGES)
@@ -30,7 +41,8 @@ export function negotiateLocale(acceptLanguage: string | null | undefined): Loca
     .filter((range) => range.quality > 0)
     .sort((a, b) => b.quality - a.quality);
   for (const { language } of ranges) {
-    if (isLocale(language)) return language;
+    const offered = locales.find((locale) => locale === language);
+    if (offered !== undefined) return offered;
   }
-  return DEFAULT_LOCALE;
+  return defaultLocale;
 }

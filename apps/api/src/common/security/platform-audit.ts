@@ -10,11 +10,14 @@ export interface AccountAuditEntry {
   readonly outcome: 'SUCCEEDED' | 'FAILED';
   /** A code, never a message. */
   readonly errorCode?: string;
+  /** The practice whose entry in the registry it changed (M01). */
+  readonly practiceId?: string;
 }
 
 /**
- * The platform audit log of accounts (ADR 0004 §9): append-only for the app role, written in the
- * transaction of what it records, without personal data beyond the id.
+ * The platform audit log of accounts (ADR 0004 §9), and of what a practice's management changes in
+ * the registry (M01): append-only for the app role, written in the transaction of what it records,
+ * without personal data beyond the id.
  */
 @Injectable()
 export class PlatformAudit {
@@ -22,9 +25,21 @@ export class PlatformAudit {
     @InjectTransactionHost('platform') private readonly txHost: PlatformTransactionHost,
   ) {}
 
-  async record({ actor, action, outcome, errorCode }: AccountAuditEntry): Promise<void> {
+  async record({
+    actor,
+    action,
+    outcome,
+    errorCode,
+    practiceId,
+  }: AccountAuditEntry): Promise<void> {
     await this.txHost.tx.platformAuditEvent.create({
-      data: { actor, action, outcome, errorCode: errorCode ?? null },
+      data: {
+        actor,
+        action,
+        outcome,
+        errorCode: errorCode ?? null,
+        ...(practiceId === undefined ? {} : { practiceId }),
+      },
     });
   }
 }

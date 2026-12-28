@@ -75,20 +75,27 @@ interface FormErrorProps {
   readonly notFound?: string;
 }
 
+/** What a failure says to a person, in the language of the page. */
+export function useErrorText(): (error: unknown) => string {
+  const t = useTranslations('errors');
+  return (error) => {
+    const code = isApiError(error) ? error.code : 'UNEXPECTED_RESPONSE';
+    const params = isApiError(error) ? error.params : undefined;
+    return t.has(code as never) ? t(code as never, params as never) : t('INTERNAL_ERROR');
+  };
+}
+
 /** A failure of the whole form: in a live region, and only when no field of it already says so. */
 export function FormError({ error, fields = [], notFound }: FormErrorProps): ReactNode {
-  const t = useTranslations('errors');
+  const textOf = useErrorText();
   if (error === null || error === undefined) return null;
   if (isApiError(error) && error.fieldErrors.some(({ field }) => fields.includes(field))) {
     return null;
   }
-  const code = isApiError(error) ? error.code : 'UNEXPECTED_RESPONSE';
-  const params = isApiError(error) ? error.params : undefined;
-  const text = t.has(code as never) ? t(code as never, params as never) : t('INTERNAL_ERROR');
   return (
     <Alert role="alert" className="bg-bg-danger-subtle">
       <AlertDescription className="text-text-danger">
-        {code === 'NOT_FOUND' ? (notFound ?? text) : text}
+        {isApiError(error, 'NOT_FOUND') ? (notFound ?? textOf(error)) : textOf(error)}
       </AlertDescription>
     </Alert>
   );

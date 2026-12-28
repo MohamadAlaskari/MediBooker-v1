@@ -6,6 +6,25 @@ import { PRACTICE_SCHEMA_REQUIRED } from '../../generated/schema-versions.js';
 import type { PlatformPrismaService } from '../database/platform-prisma.service.js';
 import { PracticeResolver } from './practice-resolver.js';
 
+/** A deployed server of the installation al-noor that serves only practices in Germany. */
+const GERMAN_SERVER = parseEnv({
+  ...TEST_ENV,
+  APP_ENV: 'staging',
+  NODE_ENV: 'production',
+  TRUST_PROXY_HOPS: '1',
+  RATE_LIMIT_PER_MINUTE: '120',
+  SECRET_STORE: '',
+  PLATFORM_DATABASE_URL:
+    'postgresql://platform_app:pw@db.internal.test:5432/medibooker_platform?sslmode=verify-full&sslrootcert=/ca.pem',
+  MARKETS: 'DE',
+  PUBLIC_WEB_URL: 'https://web.example.test',
+  PRACTICE_SLUG: 'al-noor',
+  AUTH_SIGNING_KEY_REFS: 'hosted:auth-signing-key',
+  AUTH_SECRET_REF: 'hosted:auth-secret',
+  FIELD_ENCRYPTION_KEY_REFS: 'hosted:field-encryption-key',
+  BLIND_INDEX_KEY_REF: 'hosted:blind-index-key',
+});
+
 /** A registry row as the resolver selects it. */
 function registryRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -59,7 +78,7 @@ describe('PracticeResolver.resolveSlug', () => {
         id: PRACTICE_A,
         schemaVersion: PRACTICE_SCHEMA_REQUIRED,
       }) as unknown,
-      listing: { slug: 'current-slug', name: { en: 'A practice' } },
+      listing: { slug: 'current-slug', name: { en: 'A practice' }, published: true },
     });
     expect(findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { slug: 'retired-slug' } }),
@@ -96,6 +115,63 @@ describe('PracticeResolver.resolveSlug', () => {
   it('answers NOT_FOUND for an unpublished practice whatever its status', async () => {
     const { resolver } = slugResolverWith(slugRow({ status: 'SUSPENDED', publishedAt: null }));
     expect(await resolver.resolveSlug('slug')).toEqual({ answer: 'NOT_FOUND' });
+  });
+});
+
+describe('PracticeResolver.resolveInstallation (ADR 0016, M01)', () => {
+  const env = parseEnv({ ...TEST_ENV, PRACTICE_SLUG: 'al-noor' });
+
+  it('serves the practice of PRACTICE_SLUG, and says whether its page is public', async () => {
+    const { resolver, findUnique } = slugResolverWith(slugRow(), env);
+    expect(await resolver.resolveInstallation()).toMatchObject({
+      answer: 'SERVE',
+      listing: { slug: 'current-slug', published: true },
+    });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { slug: 'al-noor' } }),
+    );
+    const unpublished = slugResolverWith(slugRow({ publishedAt: null }), env);
+    expect(await unpublished.resolver.resolveInstallation()).toMatchObject({
+      answer: 'SERVE',
+      listing: { slug: 'current-slug', published: false },
+    });
+  });
+
+  it('answers NOT_FOUND without PRACTICE_SLUG, and for a slug no practice has', async () => {
+    const { resolver, findUnique } = slugResolverWith(slugRow());
+    expect(await resolver.resolveInstallation()).toEqual({ answer: 'NOT_FOUND' });
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(await slugResolverWith(null, env).resolver.resolveInstallation()).toEqual({
+      answer: 'NOT_FOUND',
+    });
+  });
+
+  it('applies the status table of public requests', async () => {
+    const suspended = slugResolverWith(slugRow({ status: 'SUSPENDED', publishedAt: null }), env);
+    expect(await suspended.resolver.resolveInstallation()).toEqual({
+      answer: 'UNAVAILABLE',
+      practiceId: PRACTICE_A,
+      reason: 'PRACTICE_STATUS_UNAVAILABLE',
+    });
+    // Being set up by the operator's command: there is no practice yet.
+    const provisioning = slugResolverWith(slugRow({ status: 'PROVISIONING' }), env);
+    expect(await provisioning.resolver.resolveInstallation()).toEqual({ answer: 'NOT_FOUND' });
+  });
+
+  it.each([
+    ['of a market this server does not serve', { market: 'SA' }, 'PRACTICE_MARKET_NOT_SERVED'],
+    [
+      'whose database is behind',
+      { market: 'DE', schemaVersion: '20260101000000_older' },
+      'PRACTICE_SCHEMA_BEHIND',
+    ],
+  ])('never serves a practice %s', async (_what, row, reason) => {
+    const { resolver } = slugResolverWith(slugRow(row), GERMAN_SERVER);
+    expect(await resolver.resolveInstallation()).toEqual({
+      answer: 'UNAVAILABLE',
+      practiceId: PRACTICE_A,
+      reason,
+    });
   });
 });
 
@@ -141,25 +217,8 @@ describe('PracticeResolver', () => {
       answer: 'UNAVAILABLE',
       reason: 'PRACTICE_STATUS_UNAVAILABLE',
     });
-    const staging = parseEnv({
-      ...TEST_ENV,
-      APP_ENV: 'staging',
-      NODE_ENV: 'production',
-      TRUST_PROXY_HOPS: '1',
-      RATE_LIMIT_PER_MINUTE: '120',
-      SECRET_STORE: '',
-      PLATFORM_DATABASE_URL:
-        'postgresql://platform_app:pw@db.internal.test:5432/medibooker_platform?sslmode=verify-full&sslrootcert=/ca.pem',
-      MARKETS: 'DE',
-      PUBLIC_WEB_URL: 'https://web.example.test',
-      PRACTICE_SLUG: 'al-noor',
-      AUTH_SIGNING_KEY_REFS: 'hosted:auth-signing-key',
-      AUTH_SECRET_REF: 'hosted:auth-secret',
-      FIELD_ENCRYPTION_KEY_REFS: 'hosted:field-encryption-key',
-      BLIND_INDEX_KEY_REF: 'hosted:blind-index-key',
-    });
     expect(
-      await resolverWith(registryRow(), staging).resolver.resolve(PRACTICE_A, 'request'),
+      await resolverWith(registryRow(), GERMAN_SERVER).resolver.resolve(PRACTICE_A, 'request'),
     ).toEqual({
       answer: 'UNAVAILABLE',
       reason: 'PRACTICE_MARKET_NOT_SERVED',

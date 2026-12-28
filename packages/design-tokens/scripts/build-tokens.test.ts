@@ -28,6 +28,7 @@ function semanticOf(declarations: ReadonlyMap<string, string>): Map<string, stri
 const lightTokens = semanticOf(declarationsOf('@theme static'));
 const darkTokens = semanticOf(declarationsOf("[data-theme='dark']"));
 const systemTokens = semanticOf(declarationsOf("  [data-theme='system']"));
+const lightScope = semanticOf(declarationsOf("[data-theme='light']"));
 
 describe('the build', () => {
   it('is deterministic', () => {
@@ -56,6 +57,10 @@ describe('semantic colours', () => {
 
   it('uses the dark values for the system theme too', () => {
     expect([...systemTokens]).toEqual([...darkTokens]);
+  });
+
+  it('declares the light values again for a light part of a dark page (W19)', () => {
+    expect([...lightScope]).toEqual([...lightTokens]);
   });
 
   it.each([
@@ -117,13 +122,15 @@ describe('typography', () => {
     expect(arabic.get('--text-display--line-height')).toBe('3rem');
 
     const english = declarationsOf(':root,\n:lang(en)');
-    expect(english.get('--font-sans')).toBe("var(--font-inter, 'Inter'), sans-serif");
+    expect(english.get('--font-sans')).toBe(
+      "var(--font-inter, 'Inter'), var(--font-noto-sans-arabic, 'Noto Sans Arabic'), sans-serif",
+    );
     expect(english.get('--text-display--line-height')).toBe('2.5rem');
   });
 
   it('exports the same styles for React Native and e-mails', () => {
     expect(typography.ar.fontStack).toBe('"Noto Sans Arabic", "Inter", sans-serif');
-    expect(typography.en.fontStack).toBe('"Inter", sans-serif');
+    expect(typography.en.fontStack).toBe('"Inter", "Noto Sans Arabic", sans-serif');
     expect(typography.ar.styles.headingH1).toEqual({
       fontFamily: 'Noto Sans Arabic',
       fontSize: 28,

@@ -1,11 +1,10 @@
-import { CalendarPlus, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { FrameBrand, isNamed, PRODUCT } from '@/components/practice-mark';
+import type { Installation } from '@/lib/installation';
 import { LanguageSwitch } from './language-switch';
-
-/** The product's name, where an installation names no practice of its own. */
-const PRODUCT = 'MediBooker';
 
 /**
  * Screen PW1: the practice's name on a wide screen (ADR 0016), and on any screen what the person came
@@ -13,11 +12,11 @@ const PRODUCT = 'MediBooker';
  */
 export function AuthShell({
   children,
-  brand,
+  practice,
 }: {
   readonly children: ReactNode;
-  /** The installation's practice; undefined where it names none. */
-  readonly brand?: string | undefined;
+  /** The installation's practice; undefined where it has none. */
+  readonly practice: Installation | undefined;
 }): ReactNode {
   const t = useTranslations('auth');
   const common = useTranslations('common');
@@ -26,10 +25,7 @@ export function AuthShell({
   return (
     <div className="min-h-screen bg-bg-canvas desktop:grid desktop:grid-cols-5">
       <aside className="hidden flex-col justify-between bg-bg-brand p-12 text-text-on-brand desktop:col-span-2 desktop:flex">
-        <p className="flex items-center gap-3 text-label-large">
-          <CalendarPlus aria-hidden className="size-6" />
-          {brand ?? PRODUCT}
-        </p>
+        <FrameBrand practice={practice} inverse />
         <div>
           <p className="text-heading-h1">{t('brand.title')}</p>
           <p className="mt-4 text-body-default">{t('brand.body')}</p>
@@ -50,12 +46,9 @@ export function AuthShell({
         </Link>
       </aside>
       <div className="flex min-h-screen flex-col px-4 py-4 desktop:col-span-3">
-        <header className="flex items-center justify-between">
-          <p className="flex items-center gap-2 text-label-large text-text-primary desktop:invisible">
-            <CalendarPlus aria-hidden className="size-6 text-icon-brand" />
-            {brand ?? PRODUCT}
-          </p>
-          <LanguageSwitch />
+        <header className="flex items-center justify-between gap-4">
+          <FrameBrand practice={practice} className="desktop:invisible" />
+          <LanguageSwitch locales={practice?.locales} />
         </header>
         <main
           id="main"
@@ -64,11 +57,11 @@ export function AuthShell({
         >
           {children}
         </main>
-        {brand === undefined ? null : (
+        {isNamed(practice) ? (
           <footer className="pt-4 text-center text-body-small text-text-secondary">
             {common('poweredBy', { product: PRODUCT })}
           </footer>
-        )}
+        ) : null}
       </div>
     </div>
   );

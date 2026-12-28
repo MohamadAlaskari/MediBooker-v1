@@ -1,7 +1,28 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_STUB_PORT, WEB_PORT } from './e2e/support/ports.ts';
+import {
+  API_STUB_PORT,
+  GERMAN_API_STUB_PORT,
+  GERMAN_WEB_PORT,
+  WEB_PORT,
+} from './e2e/support/ports.ts';
 
 const isCi = process.env.CI !== undefined && process.env.CI !== '';
+
+/** An installation of one practice, as in production (ADR 0016), on the production build. */
+function installation(slug: string, port: number, apiPort: number) {
+  const site = `http://localhost:${String(port)}`;
+  return {
+    command: `pnpm exec next start --port ${String(port)}`,
+    url: `${site}/healthz`,
+    reuseExistingServer: !isCi,
+    env: {
+      API_INTERNAL_URL: `http://127.0.0.1:${String(apiPort)}`,
+      PUBLIC_SITE_URL: site,
+      APP_ENV: 'ci',
+      PRACTICE_SLUG: slug,
+    },
+  };
+}
 
 /**
  * End-to-end tests against the production build (03 §14), one project per reading direction, each
@@ -39,20 +60,10 @@ export default defineConfig({
       command: 'node e2e/support/api-stub.ts',
       url: `http://127.0.0.1:${String(API_STUB_PORT)}/health`,
       reuseExistingServer: !isCi,
-      env: { API_STUB_PORT: String(API_STUB_PORT) },
     },
-    {
-      command: `pnpm exec next start --port ${String(WEB_PORT)}`,
-      url: `http://localhost:${String(WEB_PORT)}/healthz`,
-      reuseExistingServer: !isCi,
-      env: {
-        API_INTERNAL_URL: `http://127.0.0.1:${String(API_STUB_PORT)}`,
-        PUBLIC_SITE_URL: `http://localhost:${String(WEB_PORT)}`,
-        APP_ENV: 'ci',
-        // An installation of one practice, as in production (ADR 0016); the stub's other practices
-        // stay at their own paths for the cases they stand for.
-        PRACTICE_SLUG: 'al-noor',
-      },
-    },
+    // The stub's other practices stay at their own paths there, for the cases they stand for.
+    installation('al-noor', WEB_PORT, API_STUB_PORT),
+    // One practice in Germany, for what a practice's own languages change (smoke.spec.ts).
+    installation('an-der-weser', GERMAN_WEB_PORT, GERMAN_API_STUB_PORT),
   ],
 });

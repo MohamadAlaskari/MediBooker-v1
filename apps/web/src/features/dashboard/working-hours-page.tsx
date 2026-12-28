@@ -15,11 +15,11 @@ import {
   type WorkingHoursDto,
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
-import { CalendarOff, Info, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarOff, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ToneAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogContent, DialogTrigger } from '@/components/ui/dialog';
@@ -689,13 +689,7 @@ function BookingCard({
           </Button>
         </div>
       ) : null}
-      <Alert className="flex gap-3 bg-bg-info-subtle">
-        <Info aria-hidden className="size-5 shrink-0 text-icon-info" />
-        <div>
-          <AlertTitle>{t('bookedStay')}</AlertTitle>
-          <AlertDescription>{t('bookedStayBody')}</AlertDescription>
-        </div>
-      </Alert>
+      <ToneAlert title={t('bookedStay')}>{t('bookedStayBody')}</ToneAlert>
     </section>
   );
 }

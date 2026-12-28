@@ -2,7 +2,8 @@ import { isLocale, messages } from '@medibooker/i18n';
 import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { installationBrand } from '@/lib/api.server';
+import { installationForFrame } from '@/lib/api.server';
+import { installationOf } from '@/lib/installation';
 import { AuthProviders } from './auth-providers';
 import { AuthShell } from './auth-shell';
 
@@ -24,11 +25,13 @@ export async function AuthLayout({
 }: AuthLayoutProps): Promise<ReactNode> {
   if (!isLocale(locale)) notFound();
   const { a11y, auth, common, errors, validation } = messages[locale];
-  const practice = await installationBrand(locale);
+  const practice = await installationForFrame(locale);
   return (
     <NextIntlClientProvider messages={{ a11y, auth, common, errors, validation }}>
       <AuthProviders signedIn={signedIn}>
-        <AuthShell brand={practice?.name ?? undefined}>{children}</AuthShell>
+        <AuthShell practice={practice === undefined ? undefined : installationOf(practice)}>
+          {children}
+        </AuthShell>
       </AuthProviders>
     </NextIntlClientProvider>
   );

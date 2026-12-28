@@ -24,36 +24,32 @@ export function ServicesSection({ practice, format }: SectionProps): ReactNode {
   const t = useTranslations('practicePage.services');
   return (
     <PageSection id="services" title={t('title')} subtitle={t('subtitle')}>
-      {practice.services.length === 0 ? (
-        <p className="text-body-default text-text-secondary">{t('empty')}</p>
-      ) : (
-        <ul className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
-          {practice.services.map((service) => (
-            <li key={service.id} className={`${CARD_CLASS} flex items-start gap-3`}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-brand-subtle">
-                <Stethoscope aria-hidden className="size-5 text-icon-brand" />
-              </span>
-              <div>
-                <h3 className="text-heading-h3 text-text-primary">
-                  <bdi>{service.name}</bdi>
-                </h3>
-                <p className="tabular-times text-body-small text-text-secondary">
-                  {t('duration', {
-                    count: service.durationMinutes,
-                    minutes: format.number(service.durationMinutes),
-                  })}
-                </p>
-                {service.description === null ? null : (
-                  <p className="mt-1 text-body-small text-text-secondary">{service.description}</p>
-                )}
-                {service.referralRequired ? (
-                  <p className="mt-1 text-body-small text-text-warning">{t('referral')}</p>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
+        {practice.services.map((service) => (
+          <li key={service.id} className={`${CARD_CLASS} flex items-start gap-3`}>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-brand-subtle">
+              <Stethoscope aria-hidden className="size-5 text-icon-brand" />
+            </span>
+            <div>
+              <h3 className="text-heading-h3 text-text-primary">
+                <bdi>{service.name}</bdi>
+              </h3>
+              <p className="tabular-times text-body-small text-text-secondary">
+                {t('duration', {
+                  count: service.durationMinutes,
+                  minutes: format.number(service.durationMinutes),
+                })}
+              </p>
+              {service.description === null ? null : (
+                <p className="mt-1 text-body-small text-text-secondary">{service.description}</p>
+              )}
+              {service.referralRequired ? (
+                <p className="mt-1 text-body-small text-text-warning">{t('referral')}</p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
     </PageSection>
   );
 }
@@ -67,38 +63,34 @@ export function TeamSection({ practice, format }: SectionProps): ReactNode {
       subtitle={t('subtitle', { name: isolate(practice.name ?? '') })}
       className="bg-bg-surface"
     >
-      {practice.team.length === 0 ? (
-        <p className="text-body-default text-text-secondary">{t('empty')}</p>
-      ) : (
-        <ul className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
-          {practice.team.map((member) => (
-            <li
-              key={member.id}
-              className={`${CARD_CLASS} flex flex-col items-center p-6 text-center`}
+      <ul className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
+        {practice.team.map((member) => (
+          <li
+            key={member.id}
+            className={`${CARD_CLASS} flex flex-col items-center p-6 text-center`}
+          >
+            <span
+              aria-hidden
+              className="flex size-16 items-center justify-center rounded-full bg-bg-brand-muted text-heading-h3 text-text-brand"
             >
-              <span
-                aria-hidden
-                className="flex size-16 items-center justify-center rounded-full bg-bg-brand-muted text-heading-h3 text-text-brand"
-              >
-                {initialsOf(member)}
-              </span>
-              <h3 className="mt-3 text-label-large text-text-primary">
-                <bdi>{fullNameOf(member)}</bdi>
-              </h3>
-              {member.specialty === null && member.position === null ? null : (
-                <p className="mt-1 text-body-small text-text-secondary">
-                  <bdi>{member.specialty ?? member.position}</bdi>
-                </p>
-              )}
-              {member.languages.length === 0 ? null : (
-                <p className="mt-2 text-caption text-text-secondary">
-                  {format.languages(member.languages)}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+              {initialsOf(member)}
+            </span>
+            <h3 className="mt-3 text-label-large text-text-primary">
+              <bdi>{fullNameOf(member)}</bdi>
+            </h3>
+            {member.specialty === null && member.position === null ? null : (
+              <p className="mt-1 text-body-small text-text-secondary">
+                <bdi>{member.specialty ?? member.position}</bdi>
+              </p>
+            )}
+            {member.languages.length === 0 ? null : (
+              <p className="mt-2 text-caption text-text-secondary">
+                {format.languages(member.languages)}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
     </PageSection>
   );
 }

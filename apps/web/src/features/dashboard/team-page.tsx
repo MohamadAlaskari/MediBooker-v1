@@ -13,11 +13,11 @@ import {
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
 import { useMutation } from '@tanstack/react-query';
-import { Info, KeyRound, Pencil, UserCheck, UserX, type LucideIcon } from 'lucide-react';
+import { KeyRound, Pencil, UserCheck, UserX, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ToneAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -571,13 +571,9 @@ export function TeamPage(): ReactNode {
           </TabPanel>
         </Tabs>
       )}
-      <Alert className="mt-6 flex gap-3 bg-bg-info-subtle">
-        <Info aria-hidden className="size-5 shrink-0 text-icon-info" />
-        <div>
-          <AlertTitle>{t('joinTitle')}</AlertTitle>
-          <AlertDescription>{t('joinBody')}</AlertDescription>
-        </div>
-      </Alert>
+      <ToneAlert title={t('joinTitle')} className="mt-6">
+        {t('joinBody')}
+      </ToneAlert>
     </>
   );
 }

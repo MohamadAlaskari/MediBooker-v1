@@ -17,5 +17,6 @@ export const AuditLogFilterDtoCategory = {
   TEAM: 'TEAM',
   SCHEDULE: 'SCHEDULE',
   SERVICE: 'SERVICE',
+  SETTINGS: 'SETTINGS',
   AUDIT: 'AUDIT',
 } as const;

@@ -8,6 +8,7 @@ import * as zod from 'zod';
 
 
 /**
+ * Only while the page of the practice is public, 404 otherwise. When the page went offline between an attempt and its repeat with the same Idempotency-Key, the repeat answers 404 too, although the first attempt may have made the appointment: the list of the own appointments shows it.
  * @summary Book a free time for the own profile in this practice
  */
 export const BookAppointmentParams = zod.object({
@@ -109,6 +110,7 @@ export const CancelAppointmentResponse = zod.object({
 })
 
 /**
+ * Only while the page of the practice is public, 404 otherwise. When the page went offline between an attempt and its repeat with the same Idempotency-Key, the repeat answers 404 too, although the first attempt may have made the appointment: the list of the own appointments shows it.
  * @summary Move an own appointment to another free time; the service and the note stay
  */
 export const RescheduleAppointmentParams = zod.object({

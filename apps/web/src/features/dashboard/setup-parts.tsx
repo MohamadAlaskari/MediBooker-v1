@@ -7,7 +7,7 @@ import { isPracticeQueryOf } from './setup-view';
 
 /** A native field of the dashboard's forms, in the tokens of the Text Field of Figma. */
 export const CONTROL =
-  'min-h-touch-target rounded-md border border-border-strong bg-bg-surface px-3 text-body-default text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus aria-[invalid=true]:border-border-danger';
+  'min-h-12 rounded-md border border-border-strong bg-bg-surface px-4 text-body-default text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus aria-[invalid=true]:border-border-danger';
 
 /** After a change of the practice's setup or schedule: every answer of the practice is read again. */
 export function useInvalidatePractice(): () => Promise<void> {

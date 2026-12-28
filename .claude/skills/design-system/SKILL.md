@@ -18,9 +18,9 @@ Figma variables and styles are the single source of truth. They are exported to 
 |---|---|
 | Cover | Title, version, status |
 | Foundations | Colour primitives, semantic colours (Light / Dark), typography (English and Arabic specimens), spacing, radius, elevation |
-| Icons | `Icon/<lucide-name>` components (59; `Icon/log-in` has Direction = LTR, RTL mirrored), 24×24, 2 px stroke; Logo (Type = Mark, Full) |
+| Icons | `Icon/<lucide-name>` components (74; `Icon/log-in` and `Icon/log-out` have Direction = LTR, RTL mirrored), 24×24, 2 px stroke; Logo (Type = Mark, Full) |
 | Buttons | Button, Icon Button |
-| Form Controls | Text Field, Text Area, Checkbox, Radio, Switch, Theme Swatch |
+| Form Controls | Text Field, Text Area, Checkbox, Radio, Switch, Theme Swatch, Save Bar |
 | Badges & Avatars | Badge, Avatar, Doctor Option, Practice Mark, Team Card |
 | Booking | Time Slot, Calendar Day, Service Card, Step, Appointment Card, Calendar Event |
 | Navigation | System/Status Bar, System/Home Indicator, System/Push Notification, System/SMS Bubble, Top App Bar, Tab Bar Item, Tab Bar, Segment, Segmented Control, Tab, Sidebar Item, Sidebar, Portal Header |
@@ -28,7 +28,7 @@ Figma variables and styles are the single source of truth. They are exported to 
 | Data Display | List Item, Stat Card, Appointment Row |
 | Records & Family | Note Card, Attachment Tile, Upload Dropzone, Person Card, Timeline Item, Patient Row |
 | Patient App (Mobile) | 33 screens (390×844), see "Screens" below |
-| Clinic Dashboard (Web) | 21 screens W1–W21 (1440×1024) + theme example, see "Screens" below |
+| Clinic Dashboard (Web) | 22 screens W1–W22 (1440×1024) + theme examples + the compact frame on a phone, see "Screens" below |
 | Patient Portal (Web) | 12 screens PW1–PW12 (1440×1024) + public practice page PW13 (desktop) / PW14 (mobile web) in a band below + theme examples |
 | Email Templates | 10 e-mails E01–E10 (600 px), see "E-mail templates" below |
 | Tablet Layouts | T1–T8: app and portal portrait 834×1194, dashboard landscape 1194×834 |
@@ -40,10 +40,10 @@ Every component page has a header, the component sets and an examples frame with
 Every screens page (app, dashboard, portal, e-mails) has four rows: **Arabic RTL · Light** (top), **Arabic RTL · Dark**, **English LTR · Light**, **English LTR · Dark**. Frame names: `<number> <name> · EN`, `… · AR`, `… · AR · Dark`, `… · EN · Dark`. The column (x position) is the same for one screen in all four rows. The screen list with features is in `docs/product/feature-catalog.md` (section 5).
 
 - **Patient App:** 01 Sign in · 02 Home · 03–06 Book (service, date & time, review, booked) · 07/07b/08 My appointments (list, empty, cancel dialog) · 09–11 Sign up · 12 Verify email · 13 Forgot password · 14 Book – who is it for? · 15 Review – time taken · 16 Appointment details · 17 Reschedule · 18 Past appointments · 19 Health record · 20 Visit details · 21 Document viewer · 22 Profile · 23 Personal details · 24 Family members · 25 Add family member · 26 Privacy & data · 27 Language · 28 Allow notifications · 29 Notification settings · 30 Push – lock screen (iOS) · 31 Push – notification shade (Android) · 32 SMS – Messages.
-- **Clinic Dashboard:** W1 Today · W2 Calendar · W3 Sign in · W4 Two-factor · W5 Appointments · W6 Appointment details (drawer) · W7 Book for patient (modal) · W8 Patients · W9–W11 Patient record (Overview, Notes, Files) · W12 Services · W13 Edit service (modal) · W14 Working hours · W15 Team · W16 Invite staff (modal) · W17 Settings · W18 Audit log · W19 Settings – Appearance · W20 Settings – Practice page · W21 Settings – Notifications. W17, W19, W20 and W21 share the tab row General · Practice page · Appearance · Notifications.
-- **Patient Portal:** PW1 Sign in · PW2 Home · PW3–PW6 Book (person & service, date & time, review, booked) · PW7 My appointments · PW8 Appointment details · PW9 Cancel (modal) · PW10 Health record · PW11 Family · PW12 Settings – Notifications. Layout: Portal Header (72) + centred 1120 px container; side columns 320–420 px.
+- **Clinic Dashboard:** W1 Today · W2 Calendar · W3 Sign in · W4 Two-factor · W5 Appointments · W6 Appointment details (drawer) · W7 Book for patient (modal) · W8 Patients · W9–W11 Patient record (Overview, Notes, Files) · W12 Services · W13 Edit service (modal) · W14 Working hours · W15 Team · W16 Invite staff (modal) · W17 Settings · W18 Audit log · W19 Settings – Appearance · W20 Settings – Practice page · W21 Settings – Notifications. W22 Settings – Opening hours (M01). W17, W22, W20 and W19 share the tab row General · Opening hours · Practice page · Appearance, in this order; Notifications (W21) joins with N01. W17, W19 and W20 end in the Save Bar. States in frames of their own: W19 "Own colour", W20 "Not public", "Publish" and "Take offline". Section "Compact frame: phone (M01)": W17 and the menu at 390 px.
+- **Patient Portal:** PW1 Sign in · PW2 Home · PW3–PW6 Book (person & service, date & time, review, booked) · PW7 My appointments · PW8 Appointment details · PW9 Cancel (modal) · PW10 Health record · PW11 Family · PW12 Settings – Notifications. Layout: Portal Header (72) + centred 1120 px container; side columns 320–420 px. Section "Compact frame and page not found (M01)": PW2, the menu and the page "not found" on a phone.
 - **Public practice page (no sign-in):** PW13 desktop (1440, height hugs content) and PW14 mobile web (390). They sit in a band below the portal rows because they are taller than 1024 px: columns AR, AR dark, EN, EN dark, mobile next to desktop. Sections: public header (Practice Mark + name, section links, language switch, Sign in = Secondary with `Icon/log-in`, Create account = Primary; on PW14 the two buttons form a second header row), hero on `bg/brand-subtle` with open-now Badge, facts, Book appointment and Call us, opening hours card, **book online** (title, one line of text, Sign in = Primary with `Icon/log-in`, Create account = Secondary with `Icon/user-plus`; free times only on the signed-in booking page since B07, D19), services (Service Card with the `Indicator` layer hidden — information only, neither a link nor a selection), team (Team Card), find us and contact (List Item), footer with legal links and "Online booking with" + Logo.
-- **Tablet Layouts:** T1–T3 app (two panes, tab bar stays), T4–T6 dashboard (sidebar + list/detail panel instead of the drawer), T7–T8 portal (Portal Header `Size=Compact` with menu). Code breakpoints for the web: below 744 px phone layout (one column, compact header), 744–1279 px tablet (compact header, two columns), from 1280 px desktop (full header, 1120 container). React Native: two-pane layouts from 600 dp width.
+- **Tablet Layouts:** T1–T3 app (two panes, tab bar stays), T4–T6 dashboard (sidebar + list/detail panel instead of the drawer), T7–T8 portal (Portal Header `Size=Compact` with menu). Code breakpoints for the web: below 744 px phone layout (one column, compact header), 744–1279 px tablet (compact header, two columns), from 1280 px desktop (full header, 1120 container). As built (M01): the dashboard has the Compact Bar below 1280 px and the portal below 744 px, both with the Compact Menu. React Native: two-pane layouts from 600 dp width.
 - **Theme examples:** extra frames named `… · Theme <Preset>` (W19 · Theme Ocean, PW13 · EN · Theme Violet, PW14 · AR · Dark · Theme Ocean) show a practice theme; they are not part of the four rows.
 - The signed-in user in the sidebar matches the role the screen needs: reception (Nour Khalil) for booking screens, doctor (Dr. Lina Mansour) for clinical screens (W6, W9–W11), practice management (Rania Saad) for W12–W18.
 - Mock clinic calendar: week starts on Sunday, weekend Friday and Saturday, 19 Nov 2026 closed (team training). Use the same in every calendar.
@@ -129,7 +129,7 @@ All text/background pairs meet WCAG 2.2 AA (4.5:1) in both modes; borders and ic
 | Violet | 6.95 | 8.50 | 6.54 | 5.62 | 7.54 | 5.62 |
 | Graphite | 6.78 | 8.44 | 6.38 | 6.08 | 8.16 | 6.08 |
 
-- Custom colour: code generates the 11 steps with the same lightness targets (OKLCH) and runs the same pairs; if one fails, it changes lightness until it passes and reports `adjusted`. Never let a custom value bypass this check.
+- Custom colour: `generateBrandScale` makes the 11 steps on the presets' curve (OKLCH) and runs the same pairs. The colour itself is the button; if a text on it cannot be read, the nearest darker one that can takes its place and `adjusted` says so. W19 shows the contrast of button text and links, the weaker of light and dark. Never let a custom value bypass this check.
 - Graphite is close to the neutral greys: selection must never rely on the tint alone (selected cards also get the 2 px `border/brand`).
 - Pinned to Teal (explicit `Brand` mode on the component): the MediBooker `Logo` and `System/Push Notification`. Practice-owned elements (Practice Mark, buttons, links, selections) follow the theme.
 - Figma: preview a theme by setting the `Brand` mode on a frame or instance; Theme Swatch instances carry their preset as an explicit mode.
@@ -157,7 +157,7 @@ Eleven text styles. Each binds font family, weight and line height to the `Typog
 | `Label/Small` | 12 | 16 / 20 | Medium | Badges, emphasized captions |
 | `Caption` | 12 | 16 / 20 | Regular | Meta information |
 
-Code: font stack `"Noto Sans Arabic", "Inter", sans-serif` for `ar` (Latin snippets fall back to Inter) and `"Inter", sans-serif` for `en`; self-host the fonts. Mobile body text never below 16. Times use tabular figures.
+Code: font stack `"Noto Sans Arabic", "Inter", sans-serif` for `ar` (Latin snippets fall back to Inter) and `"Inter", "Noto Sans Arabic", sans-serif` for `en` and `de` (Arabic names on their pages); self-host the fonts, without a size-adjusted fallback between the two families (03 §9). Mobile body text never below 16. Times use tabular figures.
 
 ### Elevation (effect styles)
 
@@ -202,7 +202,7 @@ The paragraph direction comes from the first strong character. In code the conta
 
 ## Icons
 
-Lucide icons (ISC licence), 24×24, 2 px stroke, round caps. Figma components `Icon/<lucide-name>`, coloured with `color/icon/*`; in code `lucide-react` / `lucide-react-native` with the same names. Icons inside components are instance-swap properties. Icon-only buttons always need an accessible label.
+Lucide icons (ISC licence), 24×24, 2 px stroke, round caps. Figma components `Icon/<lucide-name>`, coloured with `color/icon/*`; in code `lucide-react` / `lucide-react-native` with the same names. Icons inside components are instance-swap properties. Icon-only buttons always need an accessible label. Sizes: 16 in a button, 20 in an Icon Button, an Alert and the Save Bar, 24 alone. A copy button (`Icon/copy`) shows `Icon/check` for two seconds and says "Copied" to a screen reader; a link that opens another page carries `Icon/external-link`.
 
 ## Components
 
@@ -214,14 +214,17 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | Button | Variant = Primary, Secondary, Ghost, Danger · Size = Large (48), Medium (40) · State = Default, Hover, Disabled · Direction | Label, Leading icon (bool + swap), Trailing icon (bool + swap), Loading |
 | Icon Button | Variant = Primary, Secondary, Ghost · Size = Large, Medium, Small | Icon (swap) |
 | Text Field | State = Default, Filled, Focused, Error, Disabled · Direction | Label, Value, Helper text, Show helper, Show label, Leading/Trailing icon (bool + swap) |
-| Text Area | State = Default, Filled, Focused, Error, Disabled · Direction | Label, Value, Helper text, Counter, Show helper, Show label |
+| Text Area | State = Default, Filled, Focused, Error, Disabled · Direction | Label, Value, Helper text, Counter, Show helper, Show label. An error takes the helper text's place, in both fields; the counter stays |
 | Checkbox | Checked = False, True, Indeterminate · State = Default, Disabled · Direction | Label (wraps; width 320 or Fill) |
 | Radio | Selected = False, True · State = Default, Disabled · Direction | Label (wraps; width 320 or Fill) |
 | Switch | On = False, True · State = Default, Disabled · Direction | – |
-| Badge | Tone = Neutral, Brand, Success, Warning, Danger, Info · Direction | Label, Dot |
+| Badge | Tone = Neutral, Brand, Success, Warning, Danger, Info · Direction | Label, Dot (for a state such as "Public"; `dot` in code) |
 | Language Switch | State = Default, Hover, Pressed, Focus, Open · Direction | Code (text). A ghost button of at least 44 × 44: `Icon/globe` 20, the code in Label/Default, `Icon/chevron-down` 16 (turned 180° when open); padding 8 / 12, gap 8, radius md |
 | Language Menu Item | State = Default, Hover, Focus · Selected = False, True · Direction | Code (text), Flag (swap of `Flag/sa`, `Flag/de`, `Flag/gb`). At least 44 high, padding 8 / 12, gap 12, radius sm; selected on `bg/brand-subtle` with `Icon/check` at the end; focus as an inset ring |
-| Language Menu | Direction | 160 wide, `bg/surface-raised`, border default, Elevation/2, padding 4; items AR, DE, EN in this order, only the practice's languages; 4 below the trigger, aligned to its start edge |
+| Language Menu | Direction | 160 wide, `bg/surface-raised`, border default, Elevation/2, padding 4; items AR, DE, EN in this order, only the practice's languages; 4 below the trigger, aligned to its start edge. A practice with one language has no switch |
+| Compact Bar | Direction | Show language switch. The frame's bar where the sidebar or the full header has no room: Practice Mark and name (which wraps, never cut off), Language Switch, `Icon/menu` as Icon Button; `bg/surface`, line `border/subtle` below |
+| Compact Menu | Area = Dashboard, Portal · Direction | The drawer it opens: 320 wide from the end edge, over `bg/overlay`, Elevation/3; the same head with `Icon/x`, then the items of the sidebar, the account and signing out |
+| Save Bar | Size = Desktop, Phone · State = Unsaved, Saved, Failed · Direction | The end of a page of settings: what is the case ("You have unsaved changes", "Everything is saved" with `Icon/circle-check`, or why it failed with `Icon/triangle-alert`), then "Discard changes" (Ghost, only with changes) and "Save changes" (Primary, always enabled). It stays at the bottom of the window; on a phone the message stands above the buttons. Leaving the page with unsaved changes opens a Dialog first ("Leave without saving?": Keep editing, Primary, above Leave without saving, Secondary) |
 | Flag/* | – | `sa` (Arabic), `de` (German), `gb` (English): 20 × 15 artwork with fixed colours like the logo, radius 2, a 1 px `border/subtle` outline; in code `public/flag-<country>.svg` and the `Flag` component |
 | Avatar | Size = Small (32), Medium (40), Large (56) | Initials |
 | Time Slot | State = Available, Selected, Unavailable · Direction | Time |
@@ -233,10 +236,10 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | Top App Bar | Type = Default, Large · Direction | Title, Show back, Show action |
 | Tab Bar / Tab Bar Item | Direction / Active = True, False | Label, Icon |
 | Segmented Control / Segment | Direction / Selected = True, False | Label |
-| Sidebar / Sidebar Item | Direction / State = Default, Active · Direction | Label, Icon |
-| Alert | Tone = Info, Success, Warning, Danger · Direction | Title, Description, Show description |
+| Sidebar / Sidebar Item | Direction / State = Default, Active · Direction | Label, Icon. The head is the Practice Mark with the practice's name (ADR 0016), the foot a small "Powered by MediBooker" |
+| Alert | Tone = Info, Success, Warning, Danger · Direction | Title, Description, Show description. `ToneAlert` in code; `role="note"`, and `alert` only for what just went wrong |
 | Toast | Tone = Info, Success, Danger · Direction | Message, Action label, Show action |
-| Dialog | Direction | Title, Body, Show icon |
+| Dialog | Direction | Title, Body, Show icon. In code 480 wide for a question, with Large buttons; 640 and 896 for a form |
 | Empty State | – | Title, Text, Show button, Icon |
 | List Item | Leading = Icon, Avatar, None · Trailing = Chevron, Switch, None · Direction | Title, Subtitle, Show subtitle, Icon |
 | Stat Card | Direction | Label, Value, Hint, Icon |
@@ -252,7 +255,7 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | System/Push Notification | Platform = iOS, Android · Direction | App, Title, Body, Time (OS mock for push previews; texts follow BR-13/BR-20; pinned to Teal) |
 | System/SMS Bubble | Direction | Text (OS messages-app mock for SMS previews; texts follow BR-21) |
 | Doctor Option | State = Default, Selected | Name, Meta, Show meta, Show placeholder, Placeholder icon (round photo = image fill on the layer `Photo`, only with consent; "Any doctor" uses the placeholder) |
-| Practice Mark | Size = Medium (40), Large (64) | Initials (logo fallback on `bg/brand`) |
+| Practice Mark | Size = Medium (40), Large (64) | Initials (logo fallback on `bg/brand`): the one or two letters of W19, or those of the practice's name; also in the frame of every page, beside the name |
 | Team Card | – | Name, Role, Languages, Show placeholder, Placeholder icon (photo on the layer `Photo`) |
 | Theme Swatch | Type = Preset, Custom · State = Default, Selected | Name, Caption, Show caption (preset = explicit `Brand` mode on the instance) |
 
@@ -305,5 +308,5 @@ Records & Family components map to the domain (`medibooker-domain`): Note Card =
 
 1. The `ui-designer` changes variables in Figma.
 2. A read-only `use_figma` script dumps the variables (names, types, per-mode values, alias targets) into `packages/design-tokens/tokens/*.json`: W3C DTCG, aliases kept, one file per collection and mode (`primitives`, `brand.<preset>`, `color.<mode>`, `typography.<mode>`, `dimension`). `text-styles`, `elevation`, `layout` and `motion` have no Figma variables and are edited with the Figma styles or this skill.
-3. `pnpm generate` runs `scripts/build-tokens.ts` and writes `css/tokens.css` (the Tailwind theme: Light in `@theme`, Dark in `[data-theme='dark']` and for `[data-theme='system']`, typography per `:lang()`, brand presets as `[data-brand='ocean']` etc. setting `--brand-50 … --brand-950`) and `src/generated/tokens.ts` (`BRAND_PRESETS`, `createColorTheme`, typography per locale, spacing, radius, motion) for React Native and e-mails. Set `data-theme` and `data-brand` on `<html>`. A custom practice colour overrides the `--brand-*` values at runtime.
+3. `pnpm generate` runs `scripts/build-tokens.ts` and writes `css/tokens.css` (the Tailwind theme: Light in `@theme`, Dark in `[data-theme='dark']` and for `[data-theme='system']`, typography per `:lang()`, brand presets as `[data-brand='ocean']` etc. setting `--brand-50 … --brand-950`) and `src/generated/tokens.ts` (`BRAND_PRESETS`, `createColorTheme`, typography per locale, spacing, radius, motion) for React Native and e-mails. Set `data-theme` and `data-brand` on `<html>`; `data-theme="light"` or `"dark"` on a part of a page shows that theme there (the preview of W19). A custom practice colour overrides the `--brand-*` values at runtime.
 4. `pnpm check:drift` and CI fail if the generated files are out of date.

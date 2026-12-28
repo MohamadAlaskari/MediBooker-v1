@@ -11,11 +11,11 @@ import {
 } from '@medibooker/api-client';
 import { getDirection, isolate, isLocale } from '@medibooker/i18n';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, Info, Pencil, Plus } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ToneAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -694,13 +694,9 @@ export function ServicesPage(): ReactNode {
           </table>
         )}
       </section>
-      <Alert className="mt-6 flex gap-3 bg-bg-info-subtle">
-        <Info aria-hidden className="size-5 shrink-0 text-icon-info" />
-        <div>
-          <AlertTitle>{t('textsTitle')}</AlertTitle>
-          <AlertDescription>{t('textsBody')}</AlertDescription>
-        </div>
-      </Alert>
+      <ToneAlert title={t('textsTitle')} className="mt-6">
+        {t('textsBody')}
+      </ToneAlert>
     </>
   );
 }

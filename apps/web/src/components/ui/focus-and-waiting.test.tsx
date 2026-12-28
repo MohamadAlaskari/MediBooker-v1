@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +11,21 @@ import { PasswordField, TextAreaField, TextField } from './text-field';
 
 function classListsOf(html: string): readonly string[] {
   return [...html.matchAll(/class="([^"]*)"/g)].map(([, classes]) => classes ?? '');
+}
+
+const SOURCE = fileURLToPath(new URL('../..', import.meta.url));
+const COMPONENTS = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' }).filter(
+  (file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'),
+);
+
+/** The class lists as a component writes them, a string or a template on one line. */
+function writtenClassListsOf(file: string): readonly string[] {
+  const source = readFileSync(join(SOURCE, file), 'utf8');
+  return [...source.matchAll(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g)].map(([text]) => text);
+}
+
+function hidesItsRing(classes: string): boolean {
+  return classes.includes(':outline-2') && /(?:^|[\s'"`])outline-none(?:$|[\s'"`])/.test(classes);
 }
 
 const WITH_A_RING: readonly (readonly [string, ReactNode])[] = [
@@ -46,9 +64,16 @@ describe('the focus ring', () => {
   it.each(WITH_A_RING)('of %s is not hidden by its own classes', (_name, element) => {
     const lists = classListsOf(renderToStaticMarkup(element));
     expect(lists.filter((classes) => classes.includes(':outline-2')).length).toBeGreaterThan(0);
-    expect(
-      lists.filter((classes) => classes.includes(':outline-2') && classes.includes('outline-none')),
-    ).toEqual([]);
+    expect(lists.filter(hidesItsRing)).toEqual([]);
+  });
+
+  // The menu of the languages lost its ring this way: a part that no test above draws.
+  it('is hidden by no component of the site', () => {
+    const lists = COMPONENTS.flatMap((file) =>
+      writtenClassListsOf(file).map((classes) => ({ file, classes })),
+    );
+    expect(lists.filter(({ classes }) => classes.includes(':outline-2')).length).toBeGreaterThan(5);
+    expect(lists.filter(({ classes }) => hidesItsRing(classes))).toEqual([]);
   });
 });
 

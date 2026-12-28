@@ -10,21 +10,49 @@ interface SwitchProps extends Omit<SwitchFieldProps, 'className' | 'children'> {
   readonly className?: string;
 }
 
-/**
- * The Switch of Figma on React Aria (ADR 0007): a track with a knob that moves to the end, also in
- * right-to-left, and a label that is part of a target of at least 44 px.
- */
+/** The track with its knob, which moves to the end of the reading direction. */
+export function SwitchTrack({
+  isSelected,
+  className,
+}: {
+  readonly isSelected: boolean;
+  readonly className?: string;
+}): ReactNode {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex h-[1.75rem] w-12 shrink-0 items-center rounded-full border-2 px-[0.125rem] transition-colors motion-reduce:transition-none',
+        isSelected ? 'border-bg-brand bg-bg-brand' : 'border-border-strong bg-bg-surface',
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          'size-5 rounded-full transition-transform motion-reduce:transition-none',
+          isSelected
+            ? 'translate-x-5 bg-icon-on-brand rtl:-translate-x-5'
+            : 'translate-x-[0.125rem] scale-[0.8] bg-icon-secondary rtl:-translate-x-[0.125rem]',
+        )}
+      />
+    </span>
+  );
+}
+
+/** The Switch of Figma on React Aria (ADR 0007), whose label is part of a target of at least 44 px. */
 export function Switch({ children, className, ...props }: SwitchProps): ReactNode {
   return (
     <SwitchField data-slot="switch" className={cn('flex flex-col', className)} {...props}>
       <SwitchButton className="group flex min-h-touch-target cursor-default items-center gap-3 text-start text-body-default text-text-primary data-[disabled]:opacity-60">
-        <span
-          aria-hidden
-          className="flex h-6 w-10 shrink-0 items-center rounded-full border border-border-strong bg-bg-surface p-px transition-colors group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-border-focus group-data-[selected]:border-border-brand group-data-[selected]:bg-bg-brand motion-reduce:transition-none"
-        >
-          <span className="size-5 rounded-full bg-icon-secondary shadow-elevation-1 transition-transform group-data-[selected]:translate-x-4 group-data-[selected]:bg-icon-on-brand rtl:group-data-[selected]:-translate-x-4 motion-reduce:transition-none" />
-        </span>
-        <span className="min-w-0">{children}</span>
+        {({ isSelected }) => (
+          <>
+            <SwitchTrack
+              isSelected={isSelected}
+              className="group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-border-focus"
+            />
+            <span className="min-w-0">{children}</span>
+          </>
+        )}
       </SwitchButton>
     </SwitchField>
   );

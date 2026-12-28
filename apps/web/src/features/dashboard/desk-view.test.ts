@@ -1,13 +1,6 @@
 import type { DeskDayDto } from '@medibooker/api-client';
 import { describe, expect, it } from 'vitest';
-import {
-  dayPartOf,
-  figuresOf,
-  initialsOf,
-  mainActionOf,
-  nextDay,
-  statusVariantOf,
-} from './desk-view';
+import { dayPartOf, figuresOf, mainActionOf, nextDay, statusVariantOf } from './desk-view';
 
 describe('dayPartOf', () => {
   it('greets by the hour of the practice', () => {
@@ -16,27 +9,6 @@ describe('dayPartOf', () => {
     expect(dayPartOf(12)).toBe('afternoon');
     expect(dayPartOf(17)).toBe('afternoon');
     expect(dayPartOf(18)).toBe('evening');
-  });
-});
-
-describe('initialsOf', () => {
-  it('takes the first letter of each name, in capitals', () => {
-    expect(initialsOf('sara', 'ahmed', 'en')).toBe('S‌A');
-  });
-
-  it('keeps two Arabic letters from joining, and leaves out an empty name', () => {
-    expect(initialsOf('سارة', 'أحمد', 'ar')).toBe('س‌أ');
-    expect(initialsOf('سارة', ' ', 'ar')).toBe('س');
-  });
-
-  it('shows bare letters, and the letter after the article of a family name', () => {
-    // Most Arabic family names start with ال: every avatar would show an alef.
-    expect(initialsOf('سَارَة', 'التَّجْرِيبِيَّة', 'ar')).toBe('س‌ت');
-    expect(initialsOf('مُصْطَفَى', 'ٱلْـهَاشِمِيّ', 'ar')).toBe('م‌ه');
-    expect(initialsOf('فيصل', 'آل سعود', 'ar')).toBe('ف‌س');
-    // A first name keeps its letters, and ال alone is a name, not an article.
-    expect(initialsOf('الياس', 'ال', 'ar')).toBe('ا‌ا');
-    expect(initialsOf('Sara', 'Al-Ahmad', 'en')).toBe('S‌A');
   });
 });
 

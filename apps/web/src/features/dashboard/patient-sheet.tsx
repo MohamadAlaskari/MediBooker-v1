@@ -5,15 +5,17 @@ import { isolate } from '@medibooker/i18n';
 import { Pencil } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { BookForPatient } from './book-for-patient';
 import { useDesk } from './desk-context';
-import { initialsOf, statusVariantOf } from './desk-view';
+import { statusVariantOf } from './desk-view';
 import { EditPatient, PatientExport } from './edit-patient';
 
 function Visits({
@@ -126,12 +128,10 @@ export function PatientSheet({
       ) : (
         <>
           <section className="flex flex-wrap items-center gap-4 rounded-lg bg-bg-subtle p-5">
-            <span
-              aria-hidden
-              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg-brand-subtle text-label-large text-text-brand"
-            >
-              {initialsOf(patient.firstName, patient.lastName, locale)}
-            </span>
+            <Avatar
+              size="large"
+              initials={initialsOf(patient.firstName, patient.lastName, locale)}
+            />
             <div className="min-w-0 flex-1">
               <p className="text-body-default text-text-secondary">
                 {t('born', {

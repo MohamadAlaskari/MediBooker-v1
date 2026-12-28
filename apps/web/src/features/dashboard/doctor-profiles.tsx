@@ -11,10 +11,10 @@ import {
 } from '@medibooker/api-client';
 import { getDirection, isLocale, isolate } from '@medibooker/i18n';
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff, Info, Pencil, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, UserPlus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ToneAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -401,13 +401,9 @@ export function DoctorProfilesPanel({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <Alert className="flex max-w-prose gap-3 bg-bg-info-subtle">
-          <Info aria-hidden className="size-5 shrink-0 text-icon-info" />
-          <div>
-            <AlertTitle>{t('consentHintTitle')}</AlertTitle>
-            <AlertDescription>{t('consentHintBody')}</AlertDescription>
-          </div>
-        </Alert>
+        <ToneAlert title={t('consentHintTitle')} className="max-w-prose">
+          {t('consentHintBody')}
+        </ToneAlert>
         <ProfileDialog locales={list.locales} onDone={onDone} />
       </div>
       <section

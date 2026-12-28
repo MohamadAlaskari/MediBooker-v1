@@ -19,7 +19,7 @@ export const exportAuditEventsBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$'
 
 
 export const ExportAuditEventsBody = zod.object({
-  "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'AUDIT']).optional().describe('A group of actions'),
+  "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'SETTINGS', 'AUDIT']).optional().describe('A group of actions'),
   "from": zod.iso.date().regex(exportAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
   "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
   "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did'),
@@ -34,7 +34,7 @@ export const ExportAuditEventsResponse = zod.object({
   "actorMembershipId": zod.uuid().nullable(),
   "actorName": zod.string().nullable().describe('A member\'s name; null otherwise'),
   "at": zod.iso.datetime({"offset":true}),
-  "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
+  "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('SETTINGS'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
   "id": zod.uuid(),
   "patientId": zod.uuid().nullable(),
   "subjectId": zod.uuid().nullable(),
@@ -59,7 +59,7 @@ export const searchAuditEventsBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$'
 
 
 export const SearchAuditEventsBody = zod.object({
-  "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'AUDIT']).optional().describe('A group of actions'),
+  "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'SETTINGS', 'AUDIT']).optional().describe('A group of actions'),
   "cursor": zod.string().optional().describe('The nextCursor of the page before'),
   "from": zod.iso.date().regex(searchAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
   "limit": zod.number().min(1).max(searchAuditEventsBodyLimitMax).default(searchAuditEventsBodyLimitDefault),
@@ -81,7 +81,7 @@ export const SearchAuditEventsResponse = zod.object({
   "patientId": zod.uuid().nullable().describe('For a patient')
 }),
   "at": zod.iso.datetime({"offset":true}),
-  "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
+  "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('SETTINGS'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
   "id": zod.uuid(),
   "subject": zod.object({
   "id": zod.uuid().nullable(),

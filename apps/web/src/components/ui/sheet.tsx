@@ -3,7 +3,16 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Dialog as DialogPrimitive, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { cn } from '@/lib/utils';
 import { Button } from './button';
+
+/** A drawer comes in from the end of the reading direction; with reduced motion it only fades. */
+export const DRAWER_MOTION =
+  '[--drawer-away:100%] rtl:[--drawer-away:-100%] data-[entering]:animate-[drawer-enter_var(--motion-duration-base)_var(--motion-ease-enter)] data-[exiting]:animate-[drawer-exit_var(--motion-duration-fast)_var(--motion-ease-exit)] motion-reduce:data-[entering]:animate-[menu-fade-in_var(--motion-duration-fast)_linear] motion-reduce:data-[exiting]:animate-[menu-fade-out_var(--motion-duration-fast)_linear]';
+
+/** The page behind it goes dark meanwhile. */
+export const OVERLAY_MOTION =
+  'data-[entering]:animate-[menu-fade-in_var(--motion-duration-base)_linear] data-[exiting]:animate-[menu-fade-out_var(--motion-duration-fast)_linear]';
 
 interface SheetProps {
   readonly isOpen: boolean;
@@ -33,9 +42,14 @@ export function Sheet({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable
-      className="fixed inset-0 z-50 bg-bg-overlay"
+      className={cn('fixed inset-0 z-50 bg-bg-overlay', OVERLAY_MOTION)}
     >
-      <Modal className="fixed inset-y-0 end-0 w-full max-w-[40rem] overflow-y-auto bg-bg-surface shadow-elevation-2">
+      <Modal
+        className={cn(
+          'fixed inset-y-0 end-0 w-full max-w-[40rem] overflow-y-auto bg-bg-surface shadow-elevation-2',
+          DRAWER_MOTION,
+        )}
+      >
         <DialogPrimitive data-slot="sheet" className="flex min-h-full flex-col outline-none">
           <div className="flex items-start gap-4 border-b border-border-subtle px-6 py-5">
             <div className="min-w-0 flex-1">

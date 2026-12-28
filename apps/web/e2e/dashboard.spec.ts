@@ -1,6 +1,7 @@
 import { messages } from '@medibooker/i18n';
 import type { Page, TestInfo } from '@playwright/test';
 import { STUB_CODE, STUB_RECOVERY_CODE } from './support/auth-stub';
+import { selected } from './support/journey';
 import { API_STUB_PORT } from './support/ports';
 import { expect, expectAccessibleAtBothWidths, test } from './support/test';
 
@@ -30,11 +31,6 @@ function texts(locale: Locale) {
 
 function desk(locale: Locale) {
   return messages[locale].dashboard;
-}
-
-/** The words of one case of an ICU select, as a screen shows them. */
-function selected(message: string, key: string): string {
-  return new RegExp(`${key} \\{([^}]*)\\}`).exec(message)?.[1] ?? key;
 }
 
 /** "Showing 21–25 of 25" in the stub's Latin digits. */
@@ -148,9 +144,6 @@ test.describe('the practice dashboard (08 A04)', () => {
     await expect(codes).toContainText(STUB_RECOVERY_CODE);
     await page.getByRole('button', { name: t.done }).click();
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByRole('complementary')).toContainText(
-      selected(desk(locale).shell.role, 'STAFF'),
-    );
     await expect(page.getByRole('complementary')).toContainText(desk(locale).shell.management);
     const stored = await page.evaluate(() => localStorage.length + sessionStorage.length);
     expect(stored).toBe(0);
@@ -744,8 +737,11 @@ test.describe('what the team sets up (08 M02, W12, W13, W20)', () => {
     await expect(page.getByText(d.services.readOnly)).toBeVisible();
     await expect(page.getByRole('button', { name: d.services.add })).toHaveCount(0);
 
+    // The opening hours are all it sees of the settings, so there is no way to other pages of them.
     await nav.getByRole('link', { name: d.shell.settings }).click();
+    await expect(page).toHaveURL(`/${locale}/dashboard/settings/hours`);
     await expect(page.getByRole('heading', { level: 1, name: d.settings.title })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: d.settings.tabs })).toHaveCount(0);
     const hours = page.getByRole('region', { name: d.settings.hoursTitle });
     await expect(hours).toContainText(d.settings.closed);
     await expectAccessibleAtBothWidths(page, 'the settings');

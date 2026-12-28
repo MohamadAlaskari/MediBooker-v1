@@ -42,6 +42,12 @@ export const IDEMPOTENCY_HEADER = {
   schema: { type: 'string', format: 'uuid' },
 } as const;
 
+/** For the two routes that need a public page: what a client that repeats an attempt must know. */
+const WHILE_PUBLIC =
+  'Only while the page of the practice is public, 404 otherwise. When the page went offline between ' +
+  'an attempt and its repeat with the same Idempotency-Key, the repeat answers 404 too, although ' +
+  'the first attempt may have made the appointment: the list of the own appointments shows it.';
+
 /** Appointments of a practice: who acts comes from the verified token only. */
 @ApiTags('appointments')
 @ApiBearerAuth()
@@ -55,8 +61,11 @@ export class AppointmentsController {
   ) {}
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { patient: true, confirmed: true })
-  @ApiOperation({ summary: 'Book a free time for the own profile in this practice' })
+  @PracticeScoped('id', { patient: true, confirmed: true, published: true })
+  @ApiOperation({
+    summary: 'Book a free time for the own profile in this practice',
+    description: WHILE_PUBLIC,
+  })
   @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: AppointmentDto })
   @Post()
@@ -94,9 +103,10 @@ export class AppointmentsController {
   }
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { patient: true, confirmed: true })
+  @PracticeScoped('id', { patient: true, confirmed: true, published: true })
   @ApiOperation({
     summary: 'Move an own appointment to another free time; the service and the note stay',
+    description: WHILE_PUBLIC,
   })
   @ApiParam({ name: 'appointmentId', format: 'uuid' })
   @ApiHeader(IDEMPOTENCY_HEADER)

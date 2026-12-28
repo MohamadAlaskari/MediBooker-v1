@@ -97,6 +97,14 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   generateSlots: { account: 403 },
   updateSlot: { account: 403 },
   setServiceProviders: { account: 403 },
+  // The practice's settings (M01): MFA_REQUIRED before anything else too.
+  getPracticeSettings: { account: 403 },
+  changePracticeSettings: { account: 403 },
+  getPracticePageSettings: { account: 403 },
+  changePracticePageSettings: { account: 403 },
+  setPracticePublication: { account: 403 },
+  getPracticeTheme: { account: 403 },
+  changePracticeTheme: { account: 403 },
 };
 
 /** The operationIds that answer without sign-in. */
@@ -111,6 +119,8 @@ export const PUBLIC_OPERATIONS: readonly string[] = [
   'resetPassword',
   // The token of a security e-mail is the proof (E10, A04).
   'secureAccount',
+  // The name, colours and languages of the installation's practice, for the frame of its pages (M01).
+  'getInstallation',
   'listPublicPractices',
   'getPublicPractice',
 ];

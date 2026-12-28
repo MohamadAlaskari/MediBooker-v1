@@ -18,7 +18,11 @@ import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import type { Prisma } from '../../generated/practice/client.js';
 import type { InsuranceTypeName } from '../account-profile/domain/profile.rules.js';
 import { type HoldLength, holdRangeOf } from '../scheduling/domain/hold.rules.js';
-import { PUBLIC_PROVIDER } from '../scheduling/domain/public-profile.js';
+import {
+  isOfferedOnPage,
+  PUBLIC_PROVIDER,
+  SHOWN_ON_PAGE,
+} from '../scheduling/domain/public-profile.js';
 import { bookableWindow, practiceBookableWindow } from '../scheduling/domain/slots.rules.js';
 import { AppointmentReader } from './appointment-reader.js';
 import { limitOverrideReasonContextOf, noteContextOf } from './appointment-texts.js';
@@ -458,7 +462,10 @@ export class AppointmentsService {
     if (!complete) throw new DomainException('PATIENT_PROFILE_INCOMPLETE');
   }
 
-  /** BR-03, BR-08, and a doctor who may be asked for by name; the service's time (BR-27). */
+  /**
+   * BR-03, BR-08, what the practice's page shows (BR-22, M01), and a doctor who may be asked for by
+   * name; the service's time (BR-27).
+   */
   private async requireBookable(
     { serviceId, startsAt, providerId }: Wanted,
     patient: PatientRow,
@@ -468,13 +475,23 @@ export class AppointmentsService {
     if (!isInBookingWindow(startsAt, bookableWindow(now, settings))) {
       throw new DomainException('OUTSIDE_BOOKING_WINDOW');
     }
+    const page = await this.txHost.tx.practicePage.findUniqueOrThrow({
+      where: { id: 1 },
+      select: SHOWN_ON_PAGE,
+    });
     const service = await this.txHost.tx.service.findUnique({
       where: { id: serviceId },
       select: SERVICE_FIELDS,
     });
-    if (service === null || !isServiceBookable(service, patient.insurance_type)) {
+    if (
+      service === null ||
+      !isOfferedOnPage(page, undefined) ||
+      !isServiceBookable(service, patient.insurance_type)
+    ) {
       throw new DomainException('SERVICE_NOT_BOOKABLE');
     }
+    // Hidden with the whole team, a doctor is as unknown as one without a public profile.
+    if (!isOfferedOnPage(page, providerId)) throw new DomainException('NOT_FOUND');
     if (providerId !== undefined) await this.requirePublicProvider(providerId);
     return service;
   }

@@ -12,14 +12,15 @@ import { ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { TextField } from '@/components/ui/text-field';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import { FormError } from '../auth/form-parts';
 import { AppointmentSheet } from './appointment-sheet';
 import { useDesk } from './desk-context';
-import { initialsOf } from './desk-view';
 import { Pager, useCursorPages, useSettled } from './pager';
 import { PatientSheet } from './patient-sheet';
 
@@ -53,12 +54,7 @@ function PatientRow({
     <tr className="border-t border-border-subtle">
       <td className={CELL}>
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-brand-subtle text-label-small text-text-brand"
-          >
-            {initialsOf(patient.firstName, patient.lastName, locale)}
-          </span>
+          <Avatar size="small" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
           <div className="min-w-0">
             <p dir="auto" className="text-label-default text-text-primary">
               {fullName}

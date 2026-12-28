@@ -1,11 +1,5 @@
-import { messages } from '@medibooker/i18n';
-import {
-  expect,
-  expectAccessible,
-  expectAccessibleAtBothWidths,
-  languageSwitch,
-  test,
-} from './support/test';
+import type { Locator } from '@playwright/test';
+import { expect, languageSwitch, test } from './support/test';
 
 test.describe('the web skeleton (08 F06)', () => {
   test('renders Arabic right to left and English left to right, from the path', async ({
@@ -23,29 +17,9 @@ test.describe('the web skeleton (08 F06)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Al Noor Medical Centre');
   });
 
-  test('renders German left to right, with its own texts (2026-12-01)', async ({ page }) => {
-    const de = messages.de;
-    await page.goto('/de/sign-in');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-    await expect(page.getByRole('heading', { level: 1, name: de.auth.signIn.title })).toBeVisible();
-    await expect(page.getByLabel(de.auth.passwordLabel, { exact: true })).toBeVisible();
-    // The switch names the code it shows; its menu each language in itself, German checked.
-    await languageSwitch(page).click();
-    await expect(page.getByRole('button', { name: 'DE – Deutsch, Sprache ändern' })).toBeVisible();
-    await expect(page.getByRole('menuitemradio', { name: 'العربية AR' })).toBeVisible();
-    await expect(page.getByRole('menuitemradio', { name: 'English EN' })).toBeVisible();
-    await expect(page.getByRole('menuitemradio', { name: 'Deutsch DE' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await expectAccessible(page, 'the open language menu');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toBeHidden();
-    await expectAccessibleAtBothWidths(page, 'the German sign-in page');
-  });
-
-  test('sends a path without a locale to the language of the visitor', async ({ request }) => {
+  test('sends a path without a locale to the language of the visitor, if the practice offers it', async ({
+    request,
+  }) => {
     const toEnglish = await request.get('/', {
       headers: { 'Accept-Language': 'en' },
       maxRedirects: 0,
@@ -53,23 +27,48 @@ test.describe('the web skeleton (08 F06)', () => {
     expect(toEnglish.status()).toBe(307);
     expect(toEnglish.headers().location).toMatch(/\/en$/);
 
-    const toGerman = await request.get('/', {
-      headers: { 'Accept-Language': 'de-AT,de;q=0.9' },
-      maxRedirects: 0,
-    });
-    expect(toGerman.status()).toBe(307);
-    expect(toGerman.headers().location).toMatch(/\/de$/);
+    // Neither French nor German here: the practice's default language (M01).
+    for (const language of ['fr', 'de-AT,de;q=0.9']) {
+      const toArabic = await request.get('/', {
+        headers: { 'Accept-Language': language },
+        maxRedirects: 0,
+      });
+      expect(toArabic.status()).toBe(307);
+      expect(toArabic.headers().location).toMatch(/\/ar$/);
+    }
+  });
 
-    const toArabic = await request.get('/', {
-      headers: { 'Accept-Language': 'fr' },
-      maxRedirects: 0,
-    });
-    expect(toArabic.status()).toBe(307);
-    expect(toArabic.headers().location).toMatch(/\/ar$/);
+  test('leads a page in a language the practice does not offer to its default one (M01)', async ({
+    request,
+  }) => {
+    for (const path of ['', '/sign-in']) {
+      const response = await request.get(`/de${path}`, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      expect(response.headers().location).toMatch(new RegExp(`/ar${path}$`));
+    }
   });
 
   test('answers 404 for a language it lacks', async ({ request }) => {
     expect((await request.get('/fr')).status()).toBe(404);
+  });
+
+  test('shows where the keyboard is, on the language switch and in its menu', async ({ page }) => {
+    const ringOf = (target: Locator): Promise<string> =>
+      target.evaluate((element) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(element);
+        return `${outlineStyle} ${outlineWidth}`;
+      });
+    await page.goto('/en/sign-in');
+    const trigger = languageSwitch(page);
+    await trigger.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(trigger).toBeFocused();
+    await expect.poll(() => ringOf(trigger)).toBe('solid 2px');
+    await page.keyboard.press('Enter');
+    const current = page.getByRole('menuitemradio', { name: 'English EN' });
+    await expect(current).toBeFocused();
+    await expect.poll(() => ringOf(current)).toBe('solid 2px');
   });
 
   test('gives every page a new nonce, strict headers and no cookie', async ({ request }) => {

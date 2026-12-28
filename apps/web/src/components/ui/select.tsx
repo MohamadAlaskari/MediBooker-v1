@@ -39,7 +39,7 @@ export function SelectTrigger({ className }: { readonly className?: string }): R
     <ButtonPrimitive
       data-slot="select-trigger"
       className={cn(
-        'flex min-h-touch-target w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-bg-surface px-3 text-start text-body-default text-text-primary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle',
+        'flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-bg-surface px-4 text-start text-body-default text-text-primary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle',
         className,
       )}
     >
@@ -69,7 +69,7 @@ export function SelectItem({ children, ...props }: ListBoxItemProps): ReactNode 
     <ListBoxItemPrimitive
       data-slot="select-item"
       // Inside the item: the list scrolls, and would cut off a ring around it.
-      className="flex min-h-touch-target cursor-default items-center gap-2 px-3 text-body-default text-text-primary select-none data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-border-focus data-[focused]:bg-bg-subtle data-[selected]:text-text-brand"
+      className="flex min-h-touch-target cursor-default items-center gap-2 px-4 text-body-default text-text-primary select-none data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-border-focus data-[focused]:bg-bg-subtle data-[selected]:text-text-brand"
       {...props}
     >
       {composeRenderProps(children, (content, { isSelected }) => (

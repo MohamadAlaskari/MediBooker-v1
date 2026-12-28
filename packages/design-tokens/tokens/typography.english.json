@@ -3,7 +3,7 @@
     "family": {
       "sans": {
         "$type": "fontFamily",
-        "$value": ["Inter", "sans-serif"]
+        "$value": ["Inter", "Noto Sans Arabic", "sans-serif"]
       }
     },
     "style": {

@@ -136,6 +136,15 @@ describe('toPublicPractice (BR-22, BR-24)', () => {
     });
   });
 
+  it('shows the letters the practice chose, or the first ones of its name (W19)', () => {
+    const rows = publicPracticeRows();
+    expect(toPublicPractice(rows, NOW, 'en').theme.initials).toBe('من');
+    const theme = { ...rows.theme, initials: null };
+    expect(toPublicPractice({ ...rows, theme }, NOW, 'en').theme.initials).toBe('AN');
+    expect(toPublicPractice({ ...rows, theme }, NOW, 'ar').theme.initials).toBe('م');
+    expect(toPublicPractice({ ...rows, theme, name: {} }, NOW, 'ar').theme.initials).toBeNull();
+  });
+
   it('never returns a photo: R02 stores them, with their own consent', () => {
     expect(toPublicPractice(publicPracticeRows(), NOW, undefined).team[0]?.photoUrl).toBeNull();
   });

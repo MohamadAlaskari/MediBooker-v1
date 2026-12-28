@@ -9,11 +9,12 @@ import { canWrite, InstallationPractice, WRITING_FALLBACK } from './installation
 const NAME = { ar: 'مركز النور الطبي', en: 'Al Noor Medical Centre' };
 const PRACTICE_ID = '00000000-0000-4000-8000-000000000001';
 const RIYADH = { timeZone: 'Asia/Riyadh', numberingSystem: 'arab', hourCycle: 'h12' };
+const SETTINGS = { ...RIYADH, supportedLocales: ['ar', 'en'], defaultLocale: 'ar' };
 
 function practiceWith(
   slug: string | undefined,
   name: unknown,
-  settings: () => Promise<unknown> = () => Promise.resolve(RIYADH),
+  settings: () => Promise<unknown> = () => Promise.resolve(SETTINGS),
 ): { practice: InstallationPractice; warn: ReturnType<typeof vi.fn> } {
   const findUnique = vi
     .fn()
@@ -42,53 +43,74 @@ function practiceWith(
 }
 
 describe('InstallationPractice (ADR 0016)', () => {
-  it('names the practice in the language asked for', async () => {
+  it('speaks the language of the account, under the name of the practice in it', async () => {
     const { practice } = practiceWith('al-noor', NAME);
-    await expect(practice.nameIn('en')).resolves.toBe('Al Noor Medical Centre');
-    await expect(practice.nameIn('ar')).resolves.toBe('مركز النور الطبي');
+    await expect(practice.voiceFor('en')).resolves.toEqual({
+      locale: 'en',
+      name: 'Al Noor Medical Centre',
+      writing: RIYADH,
+    });
+    await expect(practice.voiceFor('ar')).resolves.toMatchObject({
+      locale: 'ar',
+      name: 'مركز النور الطبي',
+    });
   });
 
-  it('falls back to its other language, also for a language it does not know', async () => {
-    await expect(practiceWith('al-noor', { ar: NAME.ar }).practice.nameIn('en')).resolves.toBe(
-      NAME.ar,
+  it('speaks its default language to an account whose own it does not offer (M01)', async () => {
+    const german = { ...SETTINGS, supportedLocales: ['de'], defaultLocale: 'de' };
+    const { practice } = practiceWith('an-der-weser', { de: 'Praxis an der Weser' }, () =>
+      Promise.resolve(german),
     );
-    await expect(practiceWith('al-noor', { en: NAME.en }).practice.nameIn('ar')).resolves.toBe(
-      NAME.en,
-    );
-    await expect(practiceWith('al-noor', NAME).practice.nameIn('xx')).resolves.toBe(NAME.ar);
+    for (const locale of ['ar', 'en', 'xx']) {
+      await expect(practice.voiceFor(locale)).resolves.toMatchObject({
+        locale: 'de',
+        name: 'Praxis an der Weser',
+      });
+    }
+  });
+
+  it('is named in its default language where it has no name in the other', async () => {
+    await expect(
+      practiceWith('al-noor', { ar: NAME.ar }).practice.voiceFor('en'),
+    ).resolves.toMatchObject({ locale: 'en', name: NAME.ar });
   });
 
   it('names none without a practice of the installation, an unknown slug or a name', async () => {
-    await expect(practiceWith(undefined, NAME).practice.nameIn('en')).resolves.toBeUndefined();
-    await expect(practiceWith('al-noor', null).practice.nameIn('en')).resolves.toBeUndefined();
-    await expect(practiceWith('al-noor', {}).practice.nameIn('en')).resolves.toBeUndefined();
-  });
-
-  it('writes a time as the practice does, from its own database (A04)', async () => {
-    await expect(practiceWith('al-noor', NAME).practice.writing()).resolves.toEqual(RIYADH);
+    for (const { practice } of [
+      practiceWith(undefined, NAME),
+      practiceWith('al-noor', null),
+      practiceWith('al-noor', {}),
+    ]) {
+      const { locale, name } = await practice.voiceFor('en');
+      expect(locale).toBe('en');
+      expect(name).toBeUndefined();
+    }
   });
 
   it('writes in UTC with Latin digits where it names no practice or cannot reach it', async () => {
-    await expect(practiceWith(undefined, NAME).practice.writing()).resolves.toEqual(
-      WRITING_FALLBACK,
-    );
-    await expect(practiceWith('al-noor', null).practice.writing()).resolves.toEqual(
-      WRITING_FALLBACK,
-    );
+    for (const { practice } of [practiceWith(undefined, NAME), practiceWith('al-noor', null)]) {
+      const { writing } = await practice.voiceFor('en');
+      expect(writing).toEqual(WRITING_FALLBACK);
+    }
     const { practice, warn } = practiceWith('al-noor', NAME, () =>
       Promise.reject(new Error('down')),
     );
-    await expect(practice.writing()).resolves.toEqual(WRITING_FALLBACK);
+    // Its own languages are not known then either: the account's, and the name it has.
+    await expect(practice.voiceFor('en')).resolves.toEqual({
+      locale: 'en',
+      name: NAME.en,
+      writing: WRITING_FALLBACK,
+    });
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('writes in UTC where the settings name a zone or digits no formatter takes', async () => {
     for (const broken of [
-      { ...RIYADH, timeZone: 'Mars/Olympus_Mons' },
-      { ...RIYADH, numberingSystem: 'x!' },
+      { ...SETTINGS, timeZone: 'Mars/Olympus_Mons' },
+      { ...SETTINGS, numberingSystem: 'x!' },
     ]) {
       const { practice, warn } = practiceWith('al-noor', NAME, () => Promise.resolve(broken));
-      await expect(practice.writing()).resolves.toEqual(WRITING_FALLBACK);
+      await expect(practice.voiceFor('en')).resolves.toMatchObject({ writing: WRITING_FALLBACK });
       expect(warn).toHaveBeenCalledTimes(1);
     }
     expect(canWrite(RIYADH)).toBe(true);

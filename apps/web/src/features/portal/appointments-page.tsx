@@ -412,7 +412,12 @@ export function PastOfPractice({
 }
 
 /** PW7: what is to come across the person's practices, and what has been in each. */
-export function AppointmentsPage(): ReactNode {
+export function AppointmentsPage({
+  takesBookings = true,
+}: {
+  /** False while the practice page is not public (M01): what is booked stays, nothing new. */
+  readonly takesBookings?: boolean;
+}): ReactNode {
   const t = useTranslations('portal.list');
   const practices = useListMyPractices();
   // Back from an appointment of the history, to the history, which shows it again (B06).
@@ -435,7 +440,9 @@ export function AppointmentsPage(): ReactNode {
         <TabPanel id="upcoming">
           <Upcoming practices={practices.data?.items} onChanged={onChanged}>
             {practices.data !== undefined ? (
-              <BookLinks practices={practices.data.items} />
+              takesBookings ? (
+                <BookLinks practices={practices.data.items} />
+              ) : null
             ) : practices.isPending ? null : (
               <LoadError query={practices} onPassed={onChanged} />
             )}

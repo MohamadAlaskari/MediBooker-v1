@@ -9,7 +9,7 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import { FixedClock } from '../../common/time/fixed-clock.js';
 import { MAX_DOCTOR_PROFILES } from './domain/doctor-profile.rules.js';
 import { CONSENT_END_AUDIT } from './consent-end.js';
-import { DoctorProfiles, PROFILE_AUDIT, storedTexts } from './doctor-profiles.service.js';
+import { DoctorProfiles, PROFILE_AUDIT } from './doctor-profiles.service.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
 const NOW = Temporal.Instant.from('2026-11-29T10:00:00Z');
@@ -365,14 +365,5 @@ describe('DoctorProfiles (M03 part 2b)', () => {
     );
     await expect(refused).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(practiceDb.staffMember.update).not.toHaveBeenCalled();
-  });
-});
-
-describe('storedTexts', () => {
-  it('reads only texts per language from what is stored', () => {
-    expect(storedTexts({ ar: 'نص', en: 3 })).toEqual({ ar: 'نص' });
-    expect(storedTexts(null)).toEqual({});
-    expect(storedTexts('text')).toEqual({});
-    expect(storedTexts(['a'])).toEqual({});
   });
 });

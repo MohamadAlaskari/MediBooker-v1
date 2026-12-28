@@ -1,3 +1,4 @@
+import { practiceInitials } from '@medibooker/i18n';
 import { plainDateOf } from '../../common/time/convert.js';
 import type {
   OpeningHours,
@@ -14,7 +15,7 @@ import {
 } from '../account-profile/domain/profile.rules.js';
 import { negotiateLocale, textFor } from './domain/locale.js';
 import { computeOpenNow } from './domain/open-now.js';
-import type { PublicPracticeDto } from './public-practice.dto.js';
+import type { PublicPracticeDto, PublicThemeDto } from './public-practice.dto.js';
 
 /** What the database and the registry say about a practice, as the service read it. */
 export interface PublicPracticeRows {
@@ -47,6 +48,22 @@ function insuranceTypesOf(stored: readonly string[]): readonly InsuranceTypeName
 }
 
 /**
+ * The practice's colours and letters: its own, or the first letters of its name (W19), so that the
+ * mark beside the name is never empty.
+ */
+export function toPublicTheme(theme: PracticeTheme, name: string | null): PublicThemeDto {
+  const ofName = practiceInitials(name ?? '');
+  return {
+    preset: theme.preset,
+    customColor: theme.customColor,
+    scale: theme.scale,
+    adjusted: theme.adjusted,
+    logoUrl: null,
+    initials: theme.initials ?? (ofName === '' ? null : ofName),
+  };
+}
+
+/**
  * The public view of a practice (BR-22, BR-24) for one request: the texts in the negotiated locale
  * and every field copied by name. Pure: `now` comes from the Clock, `acceptLanguage` from the
  * request.
@@ -60,6 +77,7 @@ export function toPublicPractice(
   const { defaultLocale, supportedLocales, timeZone } = settings;
   const locale = negotiateLocale(acceptLanguage, supportedLocales, defaultLocale);
   const text = (value: unknown): string | null => textFor(value, locale, defaultLocale);
+  const name = text(rows.name);
   const specialDays = rows.specialDays.map((day) => ({
     ...day,
     isoDate: plainDateOf(day.date).toString(),
@@ -83,7 +101,7 @@ export function toPublicPractice(
     insuranceNumberTypes: insuranceTypesOf(settings.insuranceNumberTypes),
     cancellationDeadlineHours: settings.cancellationDeadlineHours,
     slug: rows.slug,
-    name: text(rows.name),
+    name,
     locale,
     defaultLocale,
     supportedLocales,
@@ -100,14 +118,7 @@ export function toPublicPractice(
     directions: page.showDirections ? text(page.directions) : null,
     legalNoticeUrl: page.legalNoticeUrl,
     privacyPolicyUrl: page.privacyPolicyUrl,
-    theme: {
-      preset: theme.preset,
-      customColor: theme.customColor,
-      scale: theme.scale,
-      adjusted: theme.adjusted,
-      logoUrl: null,
-      initials: theme.initials,
-    },
+    theme: toPublicTheme(theme, name),
     openNow: open === null ? null : open.openNow,
     nextChangeAt: open?.nextChangeAt?.toString() ?? null,
     openingHours: page.showOpeningHours

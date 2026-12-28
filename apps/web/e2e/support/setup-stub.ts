@@ -85,7 +85,9 @@ function setupOf(email: string): Setup {
 }
 
 /** The texts as the API keeps them: trimmed, without the empty ones. */
-function textsOf(texts: Readonly<Record<string, unknown>> | undefined): Record<string, string> {
+export function textsOf(
+  texts: Readonly<Record<string, unknown>> | undefined,
+): Record<string, string> {
   return Object.fromEntries(
     Object.entries(texts ?? {}).flatMap(([locale, text]) =>
       typeof text === 'string' && text.trim() !== '' ? [[locale, text.trim()]] : [],

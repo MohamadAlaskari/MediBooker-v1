@@ -1,21 +1,33 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildCsp } from './lib/csp';
 import { localeRedirectPath } from './lib/locale-redirect';
+import { offeredLanguages } from './lib/offered-languages';
+import { parseServerEnv, type ServerEnv } from './lib/server-env';
 import { SESSION_HINT_COOKIE } from './lib/session-hint';
 import { signInRedirect } from './lib/signed-in-redirect';
 
 const CSP_HEADER = 'Content-Security-Policy';
 
+let serverEnv: ServerEnv | undefined;
+
+/** On first use, as in api.server: `next build` loads this module without the environment. */
+function environment(): ServerEnv {
+  serverEnv ??= parseServerEnv(process.env);
+  return serverEnv;
+}
+
 /**
- * Runs on every page request (03 §4): sends a path without a locale to the visitor's language, a
- * visitor without a sign-in away from a page for signed-in people, and gives every page a new
- * nonce. The policy also goes on the request headers, because Next reads
- * the nonce for its own scripts from there.
+ * Runs on every page request (03 §4): sends a path without a locale to the visitor's language, and
+ * one in a language the installation's practice does not offer to its default one (M01), a visitor
+ * without a sign-in away from a page for signed-in people, and gives every page a new nonce. The
+ * policy also goes on the request headers, because Next reads the nonce for its own scripts from
+ * there.
  */
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const target = localeRedirectPath(
     request.nextUrl.pathname,
     request.headers.get('accept-language'),
+    await offeredLanguages(environment(), request.headers.get('x-forwarded-for')),
   );
   if (target !== undefined) {
     const url = request.nextUrl.clone();

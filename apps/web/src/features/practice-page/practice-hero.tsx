@@ -11,6 +11,7 @@ import {
   openingRowsOf,
   openStatusOf,
   specialDayLineOf,
+  takesBookings,
   telHref,
   type SpecialDayLine,
 } from './practice-view';
@@ -27,8 +28,7 @@ function OpenBadge({ practice, format }: PracticeHeroProps): ReactNode {
   if (status === undefined) return null;
   const { key, ...values } = status;
   return (
-    <Badge variant={practice.openNow === true ? 'success' : 'neutral'}>
-      <span aria-hidden className="size-2 rounded-full bg-current" />
+    <Badge dot variant={practice.openNow === true ? 'success' : 'neutral'}>
       {t(key, values as never)}
     </Badge>
   );
@@ -140,10 +140,12 @@ export function PracticeHero({
             </li>
           </ul>
           <div className="mt-6 flex flex-wrap gap-3">
-            <LinkButton href={bookHref(locale, practice.slug)}>
-              <CalendarPlus aria-hidden data-icon="inline-start" />
-              {t('bookAppointment')}
-            </LinkButton>
+            {takesBookings(practice) ? (
+              <LinkButton href={bookHref(locale, practice.slug)}>
+                <CalendarPlus aria-hidden data-icon="inline-start" />
+                {t('bookAppointment')}
+              </LinkButton>
+            ) : null}
             {practice.phone === null ? null : (
               <LinkButton variant="outline" href={telHref(practice.phone)}>
                 <Phone aria-hidden data-icon="inline-start" />

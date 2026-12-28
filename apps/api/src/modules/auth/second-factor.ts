@@ -182,7 +182,7 @@ export class SecondFactor {
       });
       return user;
     });
-    const issuer = (await this.installation.nameIn(account.locale)) ?? DEFAULT_ISSUER;
+    const { name: issuer = DEFAULT_ISSUER } = await this.installation.voiceFor(account.locale);
     return { secret, otpauthUri: otpauthUri({ secret, account: account.email, issuer }) };
   }
 

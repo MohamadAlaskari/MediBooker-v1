@@ -23,7 +23,7 @@ export interface StaffMembership {
 export interface PracticeContext {
   readonly practice: ResolvedPractice;
   readonly lease: PracticeLease;
-  /** Only on a `@PracticeScoped('slug')` route: the registry's slug and name of the practice. */
+  /** Only on a public route, by slug or the installation's: what the registry lists of it. */
   readonly listing?: PracticeListing;
   /** Only on a `{ patient: true }` route: the caller's own profile in this practice. */
   readonly selfPatientId?: string;

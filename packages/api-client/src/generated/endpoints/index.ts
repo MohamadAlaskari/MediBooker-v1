@@ -5,6 +5,7 @@ export * from './desk/desk';
 export * from './free-times/free-times';
 export * from './me/me';
 export * from './patients/patients';
+export * from './practice-settings/practice-settings';
 export * from './practice-setup/practice-setup';
 export * from './public-practice/public-practice';
 export * from './scheduling/scheduling';

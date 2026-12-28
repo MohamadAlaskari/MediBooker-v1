@@ -16,6 +16,11 @@
     outline-offset: var(--border-width-strong);
   }
 
+  /* What gets the focus scrolls into view above the save bar of the settings, not under it. */
+  html:has([data-slot='save-bar']) {
+    scroll-padding-bottom: calc(var(--spacing-16) * 2);
+  }
+
   /* Times line up in columns; Arabic text must not be tracked (design-system skill). */
   .tabular-times {
     font-variant-numeric: tabular-nums;
@@ -35,6 +40,19 @@
   to {
     opacity: 0;
     transform: translateY(calc(-1 * var(--spacing-1)));
+  }
+}
+
+/* A drawer's, from its edge of the window (Figma: Move in, ADR 0008). */
+@keyframes drawer-enter {
+  from {
+    transform: translateX(var(--drawer-away));
+  }
+}
+
+@keyframes drawer-exit {
+  to {
+    transform: translateX(var(--drawer-away));
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { brandPairs } from './brand-pairs.js';
 import {
   createColorTheme,
   type BrandPreset,
@@ -59,7 +60,6 @@ function textPairs(theme: ColorTheme): Pair[] {
       [
         ['text/primary', text.primary],
         ['text/secondary', text.secondary],
-        ['text/brand', text.brand],
         ['text/danger', text.danger],
         ['text/success', text.success],
         ['text/warning', text.warning],
@@ -69,14 +69,9 @@ function textPairs(theme: ColorTheme): Pair[] {
     ),
     // Not on bg/subtle: 4.43:1 in light, so meta text on a hover row uses text/secondary.
     ...onSurfaces(theme, [['text/tertiary', text.tertiary]]),
-    ['text/on-brand on bg/brand', text.onBrand, bg.brand],
-    ['text/on-brand on bg/brand-hover', text.onBrand, bg.brandHover],
-    ['text/on-brand on bg/brand-pressed', text.onBrand, bg.brandPressed],
     ['text/on-danger on bg/danger', text.onDanger, bg.danger],
     ['text/on-danger on bg/danger-hover', text.onDanger, bg.dangerHover],
     ['text/inverse on bg/inverse', text.inverse, bg.inverse],
-    ['text/brand on bg/brand-subtle', text.brand, bg.brandSubtle],
-    ['text/brand on bg/brand-muted', text.brand, bg.brandMuted],
     ['text/danger on bg/danger-subtle', text.danger, bg.dangerSubtle],
     ['text/success on bg/success-subtle', text.success, bg.successSubtle],
     ['text/warning on bg/warning-subtle', text.warning, bg.warningSubtle],
@@ -92,19 +87,15 @@ function graphicPairs(theme: ColorTheme): Pair[] {
       [
         ['icon/primary', icon.primary],
         ['icon/secondary', icon.secondary],
-        ['icon/brand', icon.brand],
         ['icon/danger', icon.danger],
         ['icon/success', icon.success],
         ['icon/warning', icon.warning],
         ['icon/info', icon.info],
         ['border/strong', border.strong],
-        ['border/brand', border.brand],
         ['border/danger', border.danger],
-        ['border/focus', border.focus],
       ],
       [['bg/subtle', bg.subtle]],
     ),
-    ['icon/on-brand on bg/brand', icon.onBrand, bg.brand],
     ['icon/on-danger on bg/danger', icon.onDanger, bg.danger],
     ['icon/inverse on bg/inverse', icon.inverse, bg.inverse],
   ];
@@ -153,6 +144,13 @@ describe('semantic pairs', () => {
       ([, foreground, background]) => contrastRatio(foreground, background) < 3,
     );
     expect(failing.map(([label]) => label)).toEqual([]);
+  });
+
+  it.each(CASES)('$preset $scheme: every pair of the brand reads', ({ preset, scheme }) => {
+    const failing = brandPairs(themeOf(preset, scheme)).filter(
+      ({ foreground, background, minimum }) => contrastRatio(foreground, background) < minimum,
+    );
+    expect(failing.map(({ label }) => label)).toEqual([]);
   });
 
   it('keeps the one known exception visible', () => {

@@ -240,6 +240,7 @@ function buildCss(): string {
     ),
   );
 
+  const lightLines = ['color-scheme: light;', ...colorDeclarations(light)];
   const darkLines = ['color-scheme: dark;', ...colorDeclarations(dark)];
 
   return [
@@ -247,6 +248,8 @@ function buildCss(): string {
     block('@theme static', theme),
     block(':root', plain),
     ...presets,
+    // Also inside a dark page: the preview of the practice's colours shows both (W19).
+    block("[data-theme='light']", lightLines),
     block("[data-theme='dark']", darkLines),
     media('(prefers-color-scheme: dark)', block("[data-theme='system']", darkLines)),
     block(':root,\n:lang(en)', typographyDeclarations(english)),

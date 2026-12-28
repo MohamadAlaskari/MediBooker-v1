@@ -18,7 +18,7 @@ import {
   renderAccountEmail,
   type AccountEmailDetails,
 } from './account-email.js';
-import { InstallationPractice } from './installation-practice.js';
+import { InstallationPractice, type PracticeWriting } from './installation-practice.js';
 import { LEASE_MINUTES, nextAttemptAfter } from './domain/outbox.rules.js';
 import { EmailSender } from './email-sender.js';
 
@@ -107,16 +107,19 @@ export class AccountOutbox implements OnApplicationBootstrap, OnApplicationShutd
    * What a security e-mail tells (A04): when, as the practice writes a time, and E10's device. The
    * time is the sign-in's, or the queuing of the e-mail, which happened in the same transaction.
    */
-  private async detailsOf(row: {
-    readonly template: AccountNotificationTemplate;
-    readonly createdAt: Date;
-    readonly session: { readonly device: string | null; readonly createdAt: Date } | null;
-  }): Promise<AccountEmailDetails | undefined> {
+  private detailsOf(
+    row: {
+      readonly template: AccountNotificationTemplate;
+      readonly createdAt: Date;
+      readonly session: { readonly device: string | null; readonly createdAt: Date } | null;
+    },
+    writing: PracticeWriting,
+  ): AccountEmailDetails | undefined {
     if (!isSecurityTemplate(row.template)) return undefined;
     return {
       at: instantOf(row.session?.createdAt ?? row.createdAt),
       device: row.template === 'NEW_SIGN_IN' ? (row.session?.device ?? null) : undefined,
-      ...(await this.practice.writing()),
+      ...writing,
     };
   }
 
@@ -149,14 +152,15 @@ export class AccountOutbox implements OnApplicationBootstrap, OnApplicationShutd
       return false;
     }
     try {
+      const { locale, name, writing } = await this.practice.voiceFor(row.user.locale);
       const email = renderAccountEmail(
         row.template,
-        row.user.locale,
+        locale,
         this.env.PUBLIC_WEB_URL,
         linked && token !== null ? await this.secrets.accountTokenOf(token.id) : undefined,
         // In the practice's name (ADR 0016); the product's where an installation names none.
-        (await this.practice.nameIn(row.user.locale)) ?? 'MediBooker',
-        await this.detailsOf(row),
+        name ?? 'MediBooker',
+        this.detailsOf(row, writing),
       );
       await this.sender.send({ to: row.user.email, ...email });
       await this.platform.accountNotification.updateMany({

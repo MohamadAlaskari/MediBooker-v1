@@ -23,6 +23,7 @@ import { AppointmentsModule } from './modules/appointments/appointments.module.j
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
+import { PracticeSettingsModule } from './modules/practice-settings/practice-settings.module.js';
 import { PracticeSetupModule } from './modules/practice-setup/practice-setup.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
 import { PublicPracticeModule } from './modules/public-practice/public-practice.module.js';
@@ -65,6 +66,7 @@ export class AppModule {
         AppointmentsModule,
         PublicPracticeModule,
         PracticeSetupModule,
+        PracticeSettingsModule,
         SchedulingModule,
         ObjectStorageModule,
       ],

@@ -5,6 +5,7 @@ import {
   LINES_TEXT,
   minutesOf,
   specialDayOf,
+  storedTexts,
   textsOf,
 } from './practice-setup.rules.js';
 
@@ -26,6 +27,17 @@ describe('textsOf', () => {
       { field: 'name.de', code: 'UNKNOWN_FIELD' },
       { field: 'name.ar', code: 'REQUIRED' },
       { field: 'name.en', code: 'REQUIRED' },
+    ]);
+  });
+
+  it('asks a required text only in the languages of a list, and keeps the others (M01)', () => {
+    const offered = { ...required, required: ['ar'] };
+    expect(textsOf('name', { ar: 'فحص', en: 'Check-up' }, LOCALES, offered)).toEqual({
+      problems: [],
+      value: { ar: 'فحص', en: 'Check-up' },
+    });
+    expect(textsOf('name', { en: 'Check-up' }, LOCALES, offered).problems).toEqual([
+      { field: 'name.ar', code: 'REQUIRED' },
     ]);
   });
 
@@ -132,5 +144,14 @@ describe('specialDayOf', () => {
       { field: 'opensAt', code: 'INVALID_VALUE' },
       { field: 'closesAt', code: 'INVALID_VALUE' },
     ]);
+  });
+});
+
+describe('storedTexts', () => {
+  it('reads only texts per language from what is stored', () => {
+    expect(storedTexts({ ar: 'نص', en: 3 })).toEqual({ ar: 'نص' });
+    expect(storedTexts(null)).toEqual({});
+    expect(storedTexts('text')).toEqual({});
+    expect(storedTexts(['a'])).toEqual({});
   });
 });

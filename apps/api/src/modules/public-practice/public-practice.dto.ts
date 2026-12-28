@@ -44,8 +44,42 @@ export class PublicThemeDto {
   @ApiProperty({ type: String, nullable: true, description: 'Null until logos are stored' })
   readonly logoUrl!: null;
 
-  @ApiProperty({ type: String, nullable: true, example: 'LH' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The practice's own letters, or the first ones of its name (W19)",
+    example: 'LH',
+  })
   readonly initials!: string | null;
+}
+
+/** What the frame of an installation's pages shows (M01), before its practice page is public too. */
+export class PublicInstallationDto {
+  @ApiProperty({ format: 'uuid', description: 'What the routes of a signed-in person name it by' })
+  readonly id!: string;
+
+  @ApiProperty({ description: 'The current slug', example: 'al-noor' })
+  readonly slug!: string;
+
+  @ApiProperty({
+    description: 'Whether its practice page is public; the page answers 404 while it is not',
+  })
+  readonly published!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  readonly name!: string | null;
+
+  @ApiProperty({ description: 'The locale of the name, also in Content-Language', example: 'ar' })
+  readonly locale!: string;
+
+  @ApiProperty({ example: 'ar' })
+  readonly defaultLocale!: string;
+
+  @ApiProperty({ type: [String], description: 'The languages its pages offer', example: ['ar'] })
+  readonly supportedLocales!: readonly string[];
+
+  @ApiProperty({ type: PublicThemeDto })
+  readonly theme!: PublicThemeDto;
 }
 
 export class PublicOpeningHoursDto {

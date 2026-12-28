@@ -9,6 +9,20 @@ import {
 } from 'react-aria-components';
 import { cn } from '@/lib/utils';
 
+/**
+ * A row of tabs stays one row: where there is no room for all of them, it scrolls sideways. The line
+ * below them is a shadow, because a box that scrolls would cut off a tab that covers its border.
+ */
+export const TAB_ROW =
+  'relative flex gap-1 overflow-x-auto shadow-[inset_0_-1px_var(--color-border-default)] [scrollbar-width:none]';
+
+/**
+ * Its focus ring is inside, where the row does not cut it off. A little narrower on a phone, so that
+ * the next tab shows at the edge and one sees that the row goes on.
+ */
+export const TAB =
+  'flex min-h-touch-target shrink-0 items-center border-b-2 px-3 text-label-default whitespace-nowrap tablet:px-4';
+
 /** The Tab of Figma on React Aria, as `shadcn add tabs` builds it, adapted to the tokens (ADR 0007). */
 export function Tabs({
   className,
@@ -24,13 +38,7 @@ export function Tabs({
 export function TabList({
   ...props
 }: Omit<ComponentProps<typeof TabListPrimitive>, 'className'>): ReactNode {
-  return (
-    <TabListPrimitive
-      data-slot="tab-list"
-      className="flex gap-2 border-b border-border-subtle"
-      {...props}
-    />
-  );
+  return <TabListPrimitive data-slot="tab-list" className={TAB_ROW} {...props} />;
 }
 
 export function Tab({
@@ -39,7 +47,10 @@ export function Tab({
   return (
     <TabPrimitive
       data-slot="tab"
-      className="-mb-px flex min-h-touch-target cursor-default items-center border-b-2 border-transparent px-4 text-label-default text-text-secondary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:text-text-primary data-[selected]:border-border-brand data-[selected]:text-text-brand"
+      className={cn(
+        TAB,
+        'cursor-default border-transparent text-text-secondary data-[focus-visible]:outline-2 data-[focus-visible]:-outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:text-text-primary data-[selected]:border-border-brand data-[selected]:text-text-brand',
+      )}
       {...props}
     />
   );

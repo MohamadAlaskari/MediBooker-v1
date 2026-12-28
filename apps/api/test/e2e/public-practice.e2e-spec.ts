@@ -9,6 +9,7 @@ import {
 } from '../../src/common/tenancy/practice-resolver.js';
 import { PublishedPractices } from '../../src/common/tenancy/published-practices.js';
 import { FixedClock } from '../../src/common/time/fixed-clock.js';
+import { INSTALLATION_REQUESTS_PER_MINUTE } from '../../src/modules/public-practice/public-installation.controller.js';
 import { PUBLIC_PRACTICE_REQUESTS_PER_MINUTE } from '../../src/modules/public-practice/public-practice.controller.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { PRACTICE_A, practiceRoute } from '../support/practice-routes.js';
@@ -25,7 +26,7 @@ const ROUTE = practiceRoute(PRACTICE_A);
 const SERVED: SlugResolution = {
   answer: 'SERVE',
   route: ROUTE,
-  listing: { slug: ROWS.slug, name: ROWS.name },
+  listing: { slug: ROWS.slug, name: ROWS.name, published: true },
 };
 
 /** A practice client that returns the synthetic rows: the routes never reach a database here. */
@@ -44,7 +45,11 @@ const PUBLISHED_SLUGS = ['al-noor', 'lindenhof', 'the-third'];
 function setUp(resolveSlug: (slug: string) => SlugResolution) {
   const release = vi.fn();
   const acquire = vi.fn(() => Promise.resolve({ practiceId: PRACTICE_A, client, release }));
-  const resolver = { resolveSlug: vi.fn((slug: string) => Promise.resolve(resolveSlug(slug))) };
+  const resolver = {
+    resolveSlug: vi.fn((slug: string) => Promise.resolve(resolveSlug(slug))),
+    // The installation's own practice: the same answer, for no slug of a path.
+    resolveInstallation: vi.fn(() => Promise.resolve(resolveSlug('al-noor'))),
+  };
   const published = {
     slugs: vi.fn((_after: string | undefined, take: number) =>
       Promise.resolve(PUBLISHED_SLUGS.slice(0, take)),
@@ -283,6 +288,75 @@ describe('GET /api/v1/public/practices/:slug without a database', () => {
         await request(app.getHttpServer()).get(`${PATH}/unknown`).expect(404);
       }
       const response = await request(app.getHttpServer()).get(`${PATH}/unknown`).expect(429);
+      expect(response.headers['retry-after']).toBeDefined();
+    });
+  });
+});
+
+describe('GET /api/v1/public/installation without a database (M01)', () => {
+  const INSTALLATION = '/api/v1/public/installation';
+
+  describe('before the practice page is public', () => {
+    const { app: created, acquire } = setUp(() => ({
+      ...SERVED,
+      listing: { slug: ROWS.slug, name: ROWS.name, published: false },
+    }));
+    let app: NestExpressApplication;
+
+    beforeAll(async () => {
+      app = await created;
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    it('answers without sign-in with what the frame of a page shows, and nothing else', async () => {
+      const response = await request(app.getHttpServer())
+        .get(INSTALLATION)
+        .set('Accept-Language', 'en')
+        .expect(200);
+      expect(response.body).toEqual({
+        id: PRACTICE_A,
+        slug: 'al-noor',
+        published: false,
+        name: 'Al Noor Centre',
+        locale: 'en',
+        defaultLocale: 'ar',
+        supportedLocales: ['ar', 'en'],
+        theme: {
+          preset: 'TEAL',
+          customColor: null,
+          scale: [],
+          adjusted: false,
+          logoUrl: null,
+          initials: 'من',
+        },
+      });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['content-language']).toBe('en');
+      expect(acquire).toHaveBeenCalledWith(ROUTE, 'public');
+    });
+  });
+
+  describe('the rate limit', () => {
+    const { app: created } = setUp(() => ({ answer: 'NOT_FOUND' }));
+    let app: NestExpressApplication;
+
+    beforeAll(async () => {
+      app = await created;
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    it('answers 404 for an installation without a practice, and 429 for the 301st request of an address within a minute', async () => {
+      expect(INSTALLATION_REQUESTS_PER_MINUTE).toBe(300);
+      for (let count = 0; count < INSTALLATION_REQUESTS_PER_MINUTE; count += 1) {
+        await request(app.getHttpServer()).get(INSTALLATION).expect(404);
+      }
+      const response = await request(app.getHttpServer()).get(INSTALLATION).expect(429);
       expect(response.headers['retry-after']).toBeDefined();
     });
   });

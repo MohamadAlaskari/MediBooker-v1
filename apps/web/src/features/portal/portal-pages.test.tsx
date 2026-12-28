@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { AppointmentDetailsPage } from './appointment-details-page';
 import { AppointmentsPage, PastOfPractice } from './appointments-page';
 import { Booked, BookPage, Review } from './book-page';
+import { HomePage } from './home-page';
 import { Confirm, ReschedulePage } from './reschedule-page';
 import { JoinStep } from './practice-details-steps';
 
@@ -142,15 +143,15 @@ function textOf(html: string): string {
 
 const noop = (): void => undefined;
 
-describe('the list of appointments', () => {
-  const list = (items: readonly AppointmentDto[], missing: readonly object[] = []): object => ({
-    items,
-    unavailablePractices: missing,
-  });
-  const withPractices = (client: QueryClient): void => {
-    answered(client, PRACTICES, { items: [MY_PRACTICE] });
-  };
+const list = (items: readonly AppointmentDto[], missing: readonly object[] = []): object => ({
+  items,
+  unavailablePractices: missing,
+});
+const withPractices = (client: QueryClient): void => {
+  answered(client, PRACTICES, { items: [MY_PRACTICE] });
+};
 
+describe('the list of appointments', () => {
   it('says there is nothing only when nothing is missing either', () => {
     const empty = render(<AppointmentsPage />, (client) => {
       withPractices(client);
@@ -256,6 +257,51 @@ describe('the list of appointments', () => {
     );
     expect(html).toContain(`aria-label="إلغاء ${isolate('24-Stunden-EKG')}،`);
     expect(html).toContain(`احجز لدى ${isolate('24 Stunden Praxis')}`);
+  });
+});
+
+describe('booking while the practice takes none online (M01)', () => {
+  const BOOK = '/en/book/al-noor';
+  const home = (seed: (client: QueryClient) => void, isPublic = true): string =>
+    render(
+      isPublic ? <HomePage slug={SLUG} practiceHref="/en" bookHref={BOOK} /> : <HomePage />,
+      (client) => {
+        withPractices(client);
+        answered(client, LIST, list([]));
+        seed(client);
+      },
+    );
+
+  it('starts on the home and in the list while the practice page is public', () => {
+    const html = home((client) => {
+      answered(client, PAGE, PRACTICE);
+    });
+    expect(html).toContain(`href="${BOOK}"`);
+    expect(html).toContain(portal.home.book);
+  });
+
+  it('is not offered on the home without a public page, and nothing there fails', () => {
+    const html = home(() => undefined, false);
+    expect(html).not.toContain('/book/');
+    expect(html).not.toContain(portal.home.book);
+    expect(html).not.toContain(portal.list.retry);
+    expect(html).toContain(portal.home.empty);
+  });
+
+  it('is not offered on the home by a practice that hides its services', () => {
+    const html = home((client) => {
+      answered(client, PAGE, { ...PRACTICE, services: [] });
+    });
+    expect(html).not.toContain('/book/');
+  });
+
+  it('is not offered in the list without a public page', () => {
+    const html = render(<AppointmentsPage takesBookings={false} />, (client) => {
+      withPractices(client);
+      answered(client, LIST, list([appointment()]));
+    });
+    expect(html).not.toContain('/book/');
+    expect(html).toContain('Check-up');
   });
 });
 

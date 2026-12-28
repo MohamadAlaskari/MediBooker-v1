@@ -17,12 +17,11 @@ import { Button, LinkButton } from '@/components/ui/button';
 import { practiceFormat } from '@/lib/format';
 import { TEXT_LINK, useFocusOnArrival } from '../auth/form-parts';
 import { ContactRow } from '../practice-page/contact-row';
-import { mailtoHref, mapsHref, telHref } from '../practice-page/practice-view';
+import { mailtoHref, mapsHref, takesBookings, telHref } from '../practice-page/practice-view';
 import { formatOf, practiceById, textIn, whenParts } from './appointment-view';
 import { fanOutRetryDelay, MissingPractices, retryFanOut } from './appointments-page';
 import { downloadCalendarFile } from './calendar-file';
 import { CancelButton } from './cancel-button';
-import { bookHref } from './free-times/free-times-view';
 import {
   Card,
   LoadError,
@@ -175,7 +174,6 @@ function NextAppointment({
               ) : null}
               <Button
                 variant="ghost"
-                className="text-text-brand"
                 onPress={() => {
                   downloadCalendarFile(
                     {
@@ -322,10 +320,15 @@ function PracticeContact({
 }
 
 interface HomePageProps {
-  /** The installation's practice (ADR 0016); undefined where it serves several. */
-  readonly slug: string | undefined;
+  /**
+   * The installation's practice (ADR 0016) while its page is public (M01); left out where there is
+   * none to ask about, as in an installation of several.
+   */
+  readonly slug?: string | undefined;
   /** Its page, which only the server knows. */
-  readonly practiceHref: string | undefined;
+  readonly practiceHref?: string | undefined;
+  /** Where a booking starts (B07); left out while the practice takes none online (M01). */
+  readonly bookHref?: string | undefined;
 }
 
 /**
@@ -333,7 +336,7 @@ interface HomePageProps {
  * without a way back lands (B06). Family, the record and a doctor's instructions follow with FA01,
  * R03 and R01.
  */
-export function HomePage({ slug, practiceHref }: HomePageProps): ReactNode {
+export function HomePage({ slug, practiceHref, bookHref }: HomePageProps): ReactNode {
   const t = useTranslations('portal');
   const locale = useLocale();
   const profile = useGetProfile();
@@ -345,8 +348,9 @@ export function HomePage({ slug, practiceHref }: HomePageProps): ReactNode {
   });
   const practices = useListMyPractices();
   const { arrival, said, onChanged } = useArrivals();
-  // A booking starts on its own page (B07); where there are several practices, the list leads to each.
-  const booking = slug === undefined ? `/${locale}/appointments` : bookHref(locale, slug);
+  // A practice that hides its services says so only on its page.
+  const booking =
+    practice.data === undefined || takesBookings(practice.data) ? bookHref : undefined;
   const today =
     practice.data === undefined
       ? undefined
@@ -402,10 +406,12 @@ export function HomePage({ slug, practiceHref }: HomePageProps): ReactNode {
           today={today}
           focusOnArrival={arrival > 0}
         />
-        <LinkButton href={booking}>
-          <CalendarPlus aria-hidden data-icon="inline-start" />
-          {t('home.book')}
-        </LinkButton>
+        {booking === undefined ? null : (
+          <LinkButton href={booking}>
+            <CalendarPlus aria-hidden data-icon="inline-start" />
+            {t('home.book')}
+          </LinkButton>
+        )}
       </header>
       <StatusNote>{said}</StatusNote>
       <div className="grid grid-cols-1 gap-6 desktop:grid-cols-3">

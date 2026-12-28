@@ -38,6 +38,7 @@ function invitationOf(place: Partial<Invitation> = {}): Invitation {
 function setUp({
   rows = [{ id: 'row-1', attempts: 1, tokenVersion: 1, invitation: invitationOf() }],
   practiceName = { en: 'Al Noor Medical Center' },
+  languages = { supportedLocales: ['ar', 'en'], defaultLocale: 'ar' },
   poll = 5,
 }: {
   readonly rows?: {
@@ -47,10 +48,12 @@ function setUp({
     invitation: Invitation | null;
   }[];
   readonly practiceName?: unknown;
+  readonly languages?: { readonly supportedLocales: string[]; readonly defaultLocale: string };
   readonly poll?: number;
 } = {}) {
   const updates: { id: string; data: Record<string, unknown> }[] = [];
   const db = {
+    practiceSettings: { findUniqueOrThrow: vi.fn(() => Promise.resolve(languages)) },
     $queryRaw: vi.fn(() => Promise.resolve(rows.map(({ id, attempts }) => ({ id, attempts })))),
     notificationOutbox: {
       findUnique: vi.fn(({ where }: { where: { id: string } }) => {
@@ -192,7 +195,17 @@ describe('PracticeOutbox', () => {
     expect(last.updates).toEqual([{ id: 'row-1', data: { status: 'FAILED' } }]);
   });
 
-  it('names the practice in the other language, or the product when the registry has no name', async () => {
+  it('invites in the default language when the practice gave up the one it invited in (M01)', async () => {
+    const { outbox, sent } = setUp({
+      practiceName: { de: 'Praxis an der Weser', en: 'Practice on the Weser' },
+      languages: { supportedLocales: ['de'], defaultLocale: 'de' },
+    });
+    await outbox.processDue(PRACTICE);
+    expect(sent[0]?.subject).toContain('Praxis an der Weser');
+    expect(sent[0]?.text).toContain('https://practice.example/de/');
+  });
+
+  it('names the practice in its default language, or the product when the registry has no name', async () => {
     const other = setUp({ practiceName: { ar: 'مركز النور الطبي' } });
     await other.outbox.processDue(PRACTICE);
     expect(other.sent[0]?.subject).toContain('مركز النور الطبي');

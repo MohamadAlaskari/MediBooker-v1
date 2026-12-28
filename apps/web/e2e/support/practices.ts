@@ -106,6 +106,47 @@ function textOf(language: string): Partial<PublicPracticeDto> {
   return language === 'ar' ? ARABIC_TEXT : {};
 }
 
+/** The practice of the German installation: other languages, another week and other colours. */
+const IN_GERMANY: Partial<PublicPracticeDto> = {
+  id: idOf(18),
+  slug: 'an-der-weser',
+  name: 'Praxis an der Weser',
+  defaultLocale: 'de',
+  supportedLocales: ['de', 'en'],
+  timeZone: 'Europe/Berlin',
+  weekStart: 1,
+  weekendDays: [6, 7],
+  phone: '+49 421 000000',
+  email: 'info@an-der-weser.example',
+  address: 'Beispielweg 12, 28199 Bremen',
+  legalNoticeUrl: 'https://an-der-weser.example/impressum',
+  privacyPolicyUrl: 'https://an-der-weser.example/datenschutz',
+  // Its today is a Sunday.
+  openNow: false,
+  nextChangeAt: '2026-11-09T07:00:00.000Z',
+  openingHours: [1, 2, 3, 4, 5].map((weekday) => ({
+    weekday,
+    opensAt: '08:00',
+    closesAt: '16:00',
+  })),
+  specialDays: [],
+};
+
+const GERMAN_TEXT: Partial<PublicPracticeDto> = {
+  locale: 'de',
+  about: 'Hausärztliche Versorgung und Impfungen für Erwachsene und Kinder.',
+  directions: 'Straßenbahn 4, Haltestelle Beispielweg. Parkplätze hinter dem Haus.',
+  services: [
+    {
+      id: SERVICE_ID,
+      name: 'Vorsorgeuntersuchung',
+      description: 'Einmal im Jahr',
+      durationMinutes: 30,
+      referralRequired: false,
+    },
+  ],
+};
+
 const LONG_ARABIC = 'مركز طبي متخصص في طب الأسرة والتطعيمات والتشخيص للكبار والأطفال '.repeat(4);
 
 const THEME = practice({}).theme;
@@ -247,6 +288,12 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
       specialDays: [],
       team: [],
       services: [],
+    }),
+  'an-der-weser': (language) =>
+    practice({
+      ...IN_GERMANY,
+      ...(language === 'de' ? GERMAN_TEXT : {}),
+      theme: { ...THEME, preset: 'OCEAN', initials: 'PW' },
     }),
 };
 

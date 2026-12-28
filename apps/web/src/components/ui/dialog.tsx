@@ -19,8 +19,13 @@ interface DialogContentProps {
   readonly description?: ReactNode;
   /** False while a request runs: neither Escape nor a press outside may leave it without its answer. */
   readonly isDismissable?: boolean;
-  /** Wide for a dialog with columns, such as booking for a patient (W7); medium for a form (W13). */
+  /**
+   * The Dialog of Figma, which asks one thing; its Modal is medium for a form (W13) and wide for one
+   * with columns, such as booking for a patient (W7).
+   */
   readonly size?: 'default' | 'medium' | 'wide';
+  /** For a dialog that no button opens: without a `DialogTrigger` around it. */
+  readonly open?: { readonly isOpen: boolean; readonly onOpenChange: (isOpen: boolean) => void };
   readonly children: ReactNode | ((close: () => void) => ReactNode);
 }
 
@@ -33,11 +38,13 @@ export function DialogContent({
   description,
   isDismissable = true,
   size = 'default',
+  open,
   children,
 }: DialogContentProps): ReactNode {
   const descriptionId = useId();
   return (
     <ModalOverlay
+      {...open}
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={!isDismissable}
       // On a small or zoomed window the dialog can be taller than the screen, and the page below it
@@ -46,8 +53,8 @@ export function DialogContent({
     >
       <Modal
         className={cn(
-          'my-auto w-full rounded-lg bg-bg-surface p-6 shadow-elevation-2',
-          { default: 'max-w-[28rem]', medium: 'max-w-[40rem]', wide: 'max-w-[56rem]' }[size],
+          'my-auto w-full rounded-xl bg-bg-surface p-6 shadow-elevation-2',
+          { default: 'max-w-[30rem]', medium: 'max-w-[40rem]', wide: 'max-w-[56rem]' }[size],
         )}
       >
         <DialogPrimitive
@@ -58,7 +65,13 @@ export function DialogContent({
         >
           {({ close }) => (
             <>
-              <Heading slot="title" className="text-heading-h3 text-text-primary">
+              <Heading
+                slot="title"
+                className={cn(
+                  'text-text-primary',
+                  size === 'default' ? 'text-heading-h2' : 'text-heading-h3',
+                )}
+              >
                 {title}
               </Heading>
               {description === undefined ? null : (

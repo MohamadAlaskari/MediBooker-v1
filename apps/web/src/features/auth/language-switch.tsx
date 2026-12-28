@@ -9,6 +9,7 @@ import { Button as ButtonPrimitive } from 'react-aria-components';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Flag } from '@/components/ui/flag';
 import { ownLanguageName } from '@/lib/format';
+import { leavePage } from '@/lib/leave-page';
 
 /** A language's code as the switch shows it: Latin capitals, also on an Arabic page. */
 function codeOf(locale: string): string {
@@ -20,18 +21,19 @@ function codeOf(locale: string): string {
  * globe and the current language's code; its menu names each language by flag and code, the current
  * one checked. Its name holds the code it shows (WCAG 2.5.3), and each language is named in itself.
  * A new language is a new document, so the page loads anew, with its fragment, which can hold a
- * token.
+ * token. A practice with one language has nothing to switch.
  */
 export function LanguageSwitch({
   locales = LOCALES,
 }: {
-  /** The languages to offer: on a practice's page, the practice's own. */
-  readonly locales?: readonly string[];
+  /** The languages to offer: the practice's own, wherever there is one (M01). */
+  readonly locales?: readonly string[] | undefined;
 }): ReactNode {
   const locale = useLocale();
   const pathname = usePathname();
   const t = useTranslations('a11y');
   const rest = pathname.slice(locale.length + 1);
+  if (locales.length < 2) return null;
   return (
     <DropdownMenuTrigger>
       <ButtonPrimitive
@@ -39,7 +41,7 @@ export function LanguageSwitch({
           code: codeOf(locale),
           language: ownLanguageName(locale),
         })}
-        className="group inline-flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-label-default text-text-primary outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle data-[pressed]:bg-bg-muted aria-expanded:bg-bg-subtle"
+        className="group inline-flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-label-default text-text-primary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle data-[pressed]:bg-bg-muted aria-expanded:bg-bg-subtle"
       >
         <Globe aria-hidden className="size-5 text-icon-primary" />
         <span dir="ltr" translate="no">
@@ -59,7 +61,9 @@ export function LanguageSwitch({
         onSelectionChange={(keys) => {
           const [chosen] = keys === 'all' ? [] : [...keys];
           if (typeof chosen === 'string' && chosen !== locale) {
-            window.location.assign(`/${chosen}${rest}${window.location.hash}`);
+            leavePage(() => {
+              window.location.assign(`/${chosen}${rest}${window.location.hash}`);
+            });
           }
         }}
       >

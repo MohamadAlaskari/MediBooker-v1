@@ -7,6 +7,11 @@ import type {
 import { isolate } from '@medibooker/i18n';
 import type { PracticeFormat } from '@/lib/format';
 
+/** Whether patients book online here: a practice that hides its services takes no booking (M01). */
+export function takesBookings({ services }: Pick<PublicPracticeDto, 'services'>): boolean {
+  return services.length > 0;
+}
+
 /** What the status badge says, as a message key with its arguments. */
 export type OpenStatus =
   | { readonly key: 'open' }

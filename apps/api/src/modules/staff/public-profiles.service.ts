@@ -12,8 +12,8 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
+import { storedTexts } from '../practice-setup/domain/practice-setup.rules.js';
 import { consentStepOf } from './domain/doctor-profile.rules.js';
-import { storedTexts } from './doctor-profiles.service.js';
 import type { MyPublicProfileDto, PublicProfileDecisionDto } from './doctor-profiles.dto.js';
 
 /** The audit actions of a person's own decision, with their doctor as the subject (BR-24). */

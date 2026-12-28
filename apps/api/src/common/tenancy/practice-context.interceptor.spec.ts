@@ -45,6 +45,16 @@ class Handlers {
     // a route handler's body does not matter here
   }
 
+  @PracticeScoped('id', { patient: true, confirmed: true, published: true })
+  bookingPatient(): void {
+    // a route handler's body does not matter here
+  }
+
+  @PracticeScoped('installation')
+  installation(): void {
+    // a route handler's body does not matter here
+  }
+
   @PracticeScoped('id', { join: true })
   join(): void {
     // a route handler's body does not matter here
@@ -61,6 +71,8 @@ const SCOPED: unknown = Reflect.get(Handlers.prototype, 'scoped');
 const PLAIN: unknown = Reflect.get(Handlers.prototype, 'plain');
 const PATIENT: unknown = Reflect.get(Handlers.prototype, 'patient');
 const CONFIRMED_PATIENT: unknown = Reflect.get(Handlers.prototype, 'confirmedPatient');
+const BOOKING_PATIENT: unknown = Reflect.get(Handlers.prototype, 'bookingPatient');
+const INSTALLATION: unknown = Reflect.get(Handlers.prototype, 'installation');
 const JOIN: unknown = Reflect.get(Handlers.prototype, 'join');
 const ACCOUNT: unknown = Reflect.get(Handlers.prototype, 'account');
 
@@ -77,6 +89,11 @@ function setUp(resolution: PracticeResolution = { answer: 'SERVE', route: ROUTE 
   const resolver = {
     resolve: vi.fn().mockResolvedValue(resolution),
     resolvePublished: vi.fn().mockResolvedValue(resolution),
+    resolveInstallation: vi.fn().mockResolvedValue({
+      answer: 'SERVE',
+      route: ROUTE,
+      listing: { slug: 'al-noor', name: { en: 'Al Noor' }, published: false },
+    }),
   };
   const connections = { acquire: vi.fn().mockResolvedValue(lease), close: vi.fn() };
   const index = {
@@ -440,6 +457,83 @@ describe('PracticeContextInterceptor (02 §5)', () => {
           handlerOf(() => of(1)),
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(connections.acquire).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a route of a patient who books: { patient, confirmed, published } (M01)', () => {
+    it('answers 404 while the page is not public, and opens no client', async () => {
+      const { interceptor, resolver, connections, contextOf } = setUp({ answer: 'NOT_FOUND' });
+      await expect(
+        interceptAs(
+          interceptor,
+          contextOf(BOOKING_PATIENT),
+          handlerOf(() => of(1)),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(resolver.resolvePublished).toHaveBeenCalledWith(PRACTICE_A);
+      expect(resolver.resolve).not.toHaveBeenCalled();
+      expect(connections.acquire).not.toHaveBeenCalled();
+    });
+
+    it('asks for the confirmed address and the index row before the practice', async () => {
+      const { interceptor, index, resolver, contextOf } = setUp();
+      index.isVerified.mockResolvedValue(false);
+      await expect(
+        interceptAs(
+          interceptor,
+          contextOf(BOOKING_PATIENT),
+          handlerOf(() => of(1)),
+        ),
+      ).rejects.toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+      index.isVerified.mockResolvedValue(true);
+      index.capacitiesOf.mockResolvedValue([]);
+      await expect(
+        interceptAs(
+          interceptor,
+          contextOf(BOOKING_PATIENT),
+          handlerOf(() => of(1)),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(resolver.resolvePublished).not.toHaveBeenCalled();
+    });
+
+    it('gives the handler the own profile of the caller', async () => {
+      const { interceptor, contextOf } = setUp();
+      await expect(
+        interceptAs(
+          interceptor,
+          contextOf(BOOKING_PATIENT),
+          handlerOf(() => defer(() => of(cls.get('practice')?.selfPatientId))),
+        ),
+      ).resolves.toBe('own-patient');
+    });
+  });
+
+  describe("the installation's own route (ADR 0016, M01)", () => {
+    it('leases the practice for a public request without a caller, and names its listing', async () => {
+      const { interceptor, connections, release, contextOf } = setUp();
+      await expect(
+        intercept(
+          interceptor,
+          contextOf(INSTALLATION, {}),
+          handlerOf(() => defer(() => of(cls.get('practice')?.listing))),
+        ),
+      ).resolves.toEqual({ slug: 'al-noor', name: { en: 'Al Noor' }, published: false });
+      expect(connections.acquire).toHaveBeenCalledWith(ROUTE, 'public');
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers 404 where the installation names no practice', async () => {
+      const { interceptor, resolver, connections, contextOf } = setUp();
+      resolver.resolveInstallation.mockResolvedValue({ answer: 'NOT_FOUND' });
+      await expect(
+        intercept(
+          interceptor,
+          contextOf(INSTALLATION, {}),
+          handlerOf(() => of(1)),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(connections.acquire).not.toHaveBeenCalled();
     });
   });

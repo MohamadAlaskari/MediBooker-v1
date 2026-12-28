@@ -7,8 +7,7 @@ const OWN_PATH: PracticePath = (locale, slug) => `/${locale}/${slug}`;
 
 /**
  * One address per practice and language, each naming the others, without a date: the list has none
- * (08 P02). Every language of the site, because the registry does not know a practice's languages;
- * the page exists in each of them, with its own canonical address.
+ * (08 P02).
  */
 export function sitemapEntries(
   site: string,

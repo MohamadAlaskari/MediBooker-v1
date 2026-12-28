@@ -1,9 +1,11 @@
 'use client';
 
 import { useLogout } from '@medibooker/api-client';
+import { LogOut } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { leaveForGood } from '@/lib/leave-page';
 import { safeReturnPath } from '@/lib/safe-return-path';
 import { announceSignOut, onSessionChangeElsewhere } from '@/lib/session-broadcast';
 import { FormError } from './form-parts';
@@ -18,8 +20,10 @@ export function useSessionChangeElsewhere(): void {
   useEffect(
     () =>
       onSessionChangeElsewhere((change) => {
-        if (change === 'signed-out') window.location.replace(`/${locale}/sign-in`);
-        else window.location.reload();
+        leaveForGood(() => {
+          if (change === 'signed-out') window.location.replace(`/${locale}/sign-in`);
+          else window.location.reload();
+        });
       }),
     [locale],
   );
@@ -28,9 +32,12 @@ export function useSessionChangeElsewhere(): void {
 /** Ends the session here and in the other tabs. */
 export function SignOutButton({
   className,
+  iconOnly = false,
   next,
 }: {
   readonly className?: string;
+  /** Only the arrow out of the door, beside the person it signs out (Figma Sidebar). */
+  readonly iconOnly?: boolean;
   /**
    * The way back after signing in again, as signing in takes it: only a safe path of this site
    * (`safeReturnPath`), anything else signs in without one.
@@ -40,11 +47,14 @@ export function SignOutButton({
   const t = useTranslations('auth.account');
   const locale = useLocale();
   const logout = useLogout();
+  const failure = <FormError error={logout.error} />;
   return (
     <>
-      <FormError error={logout.error} />
+      {iconOnly ? null : failure}
       <Button
-        variant="outline"
+        {...(iconOnly
+          ? ({ variant: 'ghost', size: 'icon', 'aria-label': t('signOut') } as const)
+          : ({ variant: 'outline' } as const))}
         {...(className === undefined ? {} : { className })}
         isPending={logout.isPending}
         onPress={() => {
@@ -55,16 +65,20 @@ export function SignOutButton({
                 announceSignOut();
                 // A new document: nothing of this person stays in memory for whoever comes next.
                 const back = safeReturnPath(next);
-                window.location.replace(
-                  `/${locale}/sign-in${back === undefined ? '' : `#next=${encodeURIComponent(back)}`}`,
-                );
+                leaveForGood(() => {
+                  window.location.replace(
+                    `/${locale}/sign-in${back === undefined ? '' : `#next=${encodeURIComponent(back)}`}`,
+                  );
+                });
               },
             },
           );
         }}
       >
-        {t('signOut')}
+        {iconOnly ? <LogOut aria-hidden className="size-4 rtl:rotate-180" /> : t('signOut')}
       </Button>
+      {/* Below the row of the person, where it does not push the button away. */}
+      {iconOnly ? failure : null}
     </>
   );
 }

@@ -4,13 +4,15 @@ import { isApiError, type DeskAppointmentRowDto } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
+import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { useDesk } from './desk-context';
-import { initialsOf, mainActionOf, statusVariantOf } from './desk-view';
+import { mainActionOf, statusVariantOf } from './desk-view';
 import { useDeskChange } from './use-desk-change';
 
 /** Rows under one heading, such as a day; without a label, rows on their own. */
@@ -51,12 +53,7 @@ function AppointmentRow({
       <td className={`${CELL} text-label-large whitespace-nowrap text-text-primary`}>{time}</td>
       <td className={CELL}>
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-brand-subtle text-label-small text-text-brand"
-          >
-            {initialsOf(patient.firstName, patient.lastName, locale)}
-          </span>
+          <Avatar size="small" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
           <div className="min-w-0">
             <p dir="auto" className="text-label-default text-text-primary">
               {fullName}

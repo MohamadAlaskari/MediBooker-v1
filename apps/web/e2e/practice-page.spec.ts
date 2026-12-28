@@ -1,5 +1,11 @@
 import { API_STUB_PORT } from './support/ports';
-import { chooseLanguage, expect, languageSwitch, test } from './support/test';
+import {
+  chooseLanguage,
+  expect,
+  expectAccessibleAtBothWidths,
+  languageSwitch,
+  test,
+} from './support/test';
 
 const SECTIONS = ['opening-hours', 'book-online', 'services', 'team', 'find-us'];
 const BACK_TO_BOOKING = `#next=${encodeURIComponent('/en/book/al-noor')}`;
@@ -219,10 +225,33 @@ test.describe('the public practice page (08 P03)', () => {
     await expect(page.getByText(/Closed now · opens Monday at ٠٨:٠٠/)).toBeVisible();
   });
 
-  test('leaves out what a practice hides', async ({ page }) => {
+  test('leaves out what a practice hides, and with its services the online booking', async ({
+    page,
+  }) => {
     await page.goto('/en/hidden');
-    await expect(page.locator('#opening-hours')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Opening hours' })).toHaveCount(0);
+    await expect(page.locator('#find-us')).toBeAttached();
+    for (const id of ['opening-hours', 'services', 'team']) {
+      await expect(page.locator(`#${id}`)).toHaveCount(0);
+    }
+    for (const name of ['Opening hours', 'Services', 'Team', 'Book appointment']) {
+      await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+    }
+    await expectAccessibleAtBothWidths(page, 'a page with hidden sections');
+  });
+
+  test('says that a page does not exist under the name of the practice, with ways on', async ({
+    page,
+  }) => {
+    await page.goto('/en/nobody');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+    await expect(page.getByText('Al Noor Medical Centre')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/en/sign-in',
+    );
+    await expectAccessibleAtBothWidths(page, 'a page that does not exist');
+    await page.getByRole('link', { name: 'Back to the start page' }).click();
+    await expect(page).toHaveURL(/\/en$/);
   });
 });
 

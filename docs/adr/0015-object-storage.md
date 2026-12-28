@@ -4,7 +4,7 @@ Status: Accepted — 2026-11-07 (F09), the user's decision
 
 ## Context
 
-Images and PDFs will come with R02 (attachments, BR-17), M01 (the practice logo) and M03 (staff photos). The user chose on 2026-11-07: Azure Blob Storage in production, Azurite on the developer's machine, and an abstraction so that another provider can be connected later ("als abstract aufbauen damit später egal welche kommt leicht zu provider verbinden"). Files of a practice are health data (`health-data-security`), and every practice has its own database (ADR 0005), so every file belongs to exactly one practice.
+Images and PDFs will come with R02 (attachments, BR-17), and with it the practice logo and the staff photos, which need the same upload, check and re-encoding (planned for M01 and M03 when this was decided). The user chose on 2026-11-07: Azure Blob Storage in production, Azurite on the developer's machine, and an abstraction so that another provider can be connected later ("als abstract aufbauen damit später egal welche kommt leicht zu provider verbinden"). Files of a practice are health data (`health-data-security`), and every practice has its own database (ADR 0005), so every file belongs to exactly one practice.
 
 ## Decision
 
