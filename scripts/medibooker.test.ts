@@ -64,6 +64,19 @@ describe('medibooker', () => {
     expect(out).toContain('docker compose --env-file .env.prod -f compose.prod.yaml build');
   });
 
+  it('leaves the result on screen until w shows the menu again', () => {
+    const stayed = run(['--dry-run'], '2\n1\n9\nq\n');
+    const command = stayed.out.indexOf('compose.prod.yaml build');
+    expect(command).toBeGreaterThan(stayed.out.indexOf('MediBooker prod'));
+    expect(stayed.out.indexOf('MediBooker prod', command)).toBe(-1);
+    expect(stayed.out).toContain('w) Menü anzeigen');
+    expect(stayed.out).toContain('Bitte w, b oder q.');
+
+    const shown = run(['--dry-run'], '2\n1\nw\nq\n');
+    const shownCommand = shown.out.indexOf('compose.prod.yaml build');
+    expect(shown.out.indexOf('MediBooker prod', shownCommand)).toBeGreaterThan(shownCommand);
+  });
+
   it('starts directly and prints the links after the commands', () => {
     const { code, out } = run(['dev', 'up', '--dry-run']);
     expect(code).toBe(0);

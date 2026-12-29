@@ -555,6 +555,25 @@ function statusOf(stack: Stack, session: Session): string {
   return statusLineOf(result.status === 0 ? result.stdout : '');
 }
 
+const CONTINUE = 'w) Menü anzeigen    b) Betrieb wechseln    q) Beenden';
+
+/**
+ * After a result, stay on that screen. The menu only comes back on `w`, so the output stays
+ * readable instead of scrolling away under the list.
+ */
+async function waitToReturn(lines: LineReader): Promise<'menu' | 'back' | 'quit'> {
+  console.log(`\n${CONTINUE}`);
+  for (;;) {
+    const answer = await lines.ask('Auswahl: ');
+    if (answer === undefined) return 'quit';
+    const text = answer.trim().toLowerCase();
+    if (text === 'w') return 'menu';
+    if (text === 'b') return 'back';
+    if (text === 'q') return 'quit';
+    console.log(style.yellow(`Bitte w, b oder q.\n${CONTINUE}`));
+  }
+}
+
 /** One stack's list until the user goes back (true) or quits (false). */
 async function stackMenu(stack: Stack, session: Session, lines: LineReader): Promise<boolean> {
   const actions = actionsOf(stack);
@@ -570,6 +589,9 @@ async function stackMenu(stack: Stack, session: Session, lines: LineReader): Pro
       if (text !== '') console.log(style.yellow('Bitte eine Nummer aus der Liste.'));
     } else {
       await runAction(action, stack, session);
+      const next = await waitToReturn(lines);
+      if (next === 'quit') return false;
+      if (next === 'back') return true;
     }
   }
 }
