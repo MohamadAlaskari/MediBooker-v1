@@ -31,6 +31,20 @@ async function toSettings(page: Page, locale: Locale, path = ''): Promise<void> 
   await expect(news(page, texts(locale).saveBar.saved)).toBeVisible();
 }
 
+/** Lets the browser paint one frame, as a phone does between two widths when it is turned. */
+async function nextFrame(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            done();
+          });
+        });
+      }),
+  );
+}
+
 async function save(page: Page, locale: Locale): Promise<void> {
   await page.getByRole('button', { name: texts(locale).saveBar.save }).click();
 }
@@ -632,8 +646,10 @@ test.describe('the dashboard on a phone (08 M01)', () => {
     await toSettings(page, locale, '/appearance');
     // Whole, but for the part of a pixel that a scroll position rounds away.
     await expect(last).toBeInViewport({ ratio: 0.99 });
-    // Also after the window changed its width with the page open.
+    // Also after the window changed its width with the page open. The row only learns a width at a
+    // painted frame (its observer), so a turn of the phone paints one between the two widths.
     await page.setViewportSize({ width: 1440, height: 1024 });
+    await nextFrame(page);
     await page.setViewportSize(PHONE);
     await expect(last).toBeInViewport({ ratio: 0.99 });
 
