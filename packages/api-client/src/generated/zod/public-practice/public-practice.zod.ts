@@ -64,12 +64,17 @@ export const GetPublicPracticeHeader = zod.object({
 })
 
 export const GetPublicPracticeResponse = zod.object({
-  "about": zod.string().nullable(),
+  "about": zod.string().nullable().describe('Paragraphs, with an empty line between them'),
   "address": zod.string().nullable(),
   "cancellationDeadlineHours": zod.number().describe('Until how many hours before the start a patient can change an appointment online'),
   "defaultLocale": zod.string(),
   "directions": zod.string().nullable().describe('Null when the practice hides its directions'),
   "email": zod.string().nullable(),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.string().nullable(),
+  "title": zod.string()
+})).describe('What the practice stands for'),
   "hourCycle": zod.string(),
   "id": zod.uuid().describe('What the routes of a signed-in patient name it by'),
   "insuranceNumberTypes": zod.array(zod.enum(['PUBLIC', 'PRIVATE', 'SELF_PAY'])).describe('The insurance types for which this practice asks for a number (BR-10)'),
@@ -88,9 +93,11 @@ export const GetPublicPracticeResponse = zod.object({
 })),
   "phone": zod.string().nullable(),
   "privacyPolicyUrl": zod.string().nullable(),
+  "receptionTeam": zod.boolean().describe('Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk'),
   "services": zod.array(zod.object({
   "description": zod.string().nullable(),
   "durationMinutes": zod.number(),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
   "id": zod.uuid(),
   "name": zod.string().nullable(),
   "referralRequired": zod.boolean().describe('Patients bring a referral letter (BR-26)')
@@ -104,8 +111,10 @@ export const GetPublicPracticeResponse = zod.object({
   "opensAt": zod.string().nullable()
 })).describe('The next 60 days'),
   "supportedLocales": zod.array(zod.string()),
+  "tagline": zod.string().nullable().describe('One sentence below the name'),
   "team": zod.array(zod.object({
   "firstName": zod.string(),
+  "hasPage": zod.boolean().describe('Whether there is a page about the person to read (GET …/team/{id})'),
   "id": zod.uuid(),
   "isProvider": zod.boolean(),
   "languages": zod.array(zod.string()),
@@ -125,7 +134,41 @@ export const GetPublicPracticeResponse = zod.object({
 }),
   "timeZone": zod.string().describe('IANA zone: every wall-clock time here is local to it'),
   "today": zod.string().describe('Today\'s date in the practice\'s time zone'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.string().nullable(),
+  "title": zod.string()
+})).describe('What to know before a visit; empty when the practice hides its directions'),
   "weekStart": zod.number().describe('ISO weekday'),
   "weekendDays": zod.array(zod.number()).describe('ISO weekdays')
+})
+
+/**
+ * @summary The page about a doctor of a published practice
+ */
+export const GetPublicDoctorParams = zod.object({
+  "doctorId": zod.uuid(),
+  "slug": zod.string()
+})
+
+export const GetPublicDoctorHeader = zod.object({
+  "Accept-Language": zod.string().optional().describe('Chooses among the practice\'s locales; default: its default locale')
+})
+
+export const GetPublicDoctorResponse = zod.object({
+  "about": zod.string().nullable().describe('Paragraphs, with an empty line between them'),
+  "career": zod.array(zod.object({
+  "period": zod.string().nullable(),
+  "title": zod.string()
+})).describe('Training and career'),
+  "firstName": zod.string(),
+  "focusAreas": zod.array(zod.string()),
+  "id": zod.uuid(),
+  "languages": zod.array(zod.string()),
+  "lastName": zod.string(),
+  "locale": zod.string().describe('The language of the texts, also in Content-Language'),
+  "position": zod.string().nullable(),
+  "specialty": zod.string().nullable(),
+  "title": zod.string().nullable()
 })
 

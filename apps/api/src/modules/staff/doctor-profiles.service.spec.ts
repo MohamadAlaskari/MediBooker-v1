@@ -30,6 +30,19 @@ interface Doctor {
   hiddenAt: Date | null;
   readonly membership: { readonly id: string; readonly status: string } | null;
   consents: { readonly id: string }[];
+  /** The page about the doctor (doctor-pages.service.ts). */
+  about?: unknown;
+  focusAreas?: unknown;
+  career?: unknown;
+  pageRevision?: number;
+  pageAgreedRevision?: number | null;
+}
+
+interface Change {
+  readonly where: { readonly id: string };
+  readonly data: Partial<Omit<Doctor, 'pageRevision'>> & {
+    readonly pageRevision?: { readonly increment: number };
+  };
 }
 
 function setUp({
@@ -47,6 +60,9 @@ function setUp({
       hiddenAt: null,
       membership: { id: 'membership-lina', status: 'ACTIVE' },
       consents: [{ id: 'consent-lina' }],
+      about: { en: 'Welcome' },
+      pageRevision: 2,
+      pageAgreedRevision: 1,
     },
     {
       id: OMAR,
@@ -82,12 +98,15 @@ function setUp({
                 title: doctor.title,
                 first_name: doctor.firstName,
                 last_name: doctor.lastName,
+                specialty: doctor.specialty,
               },
             ],
       );
     }),
     practiceSettings: {
-      findUniqueOrThrow: vi.fn().mockResolvedValue({ supportedLocales: ['ar', 'en'] }),
+      findUniqueOrThrow: vi
+        .fn()
+        .mockResolvedValue({ supportedLocales: ['ar', 'en'], defaultLocale: 'ar' }),
     },
     staffConsent: {
       updateMany: vi.fn(({ where }: { where: { staffMemberId: string } }) => {
@@ -114,10 +133,16 @@ function setUp({
           return Promise.resolve({ id: NEW_DOCTOR });
         },
       ),
-      update: vi.fn(({ where, data }: { where: { id: string }; data: Partial<Doctor> }) => {
+      update: vi.fn(({ where, data: { pageRevision: step, ...data } }: Change) => {
         const doctor = byId(where.id);
-        if (doctor !== undefined) Object.assign(doctor, data);
+        if (doctor === undefined) return Promise.resolve(undefined);
+        Object.assign(doctor, data);
+        if (step !== undefined) doctor.pageRevision = (doctor.pageRevision ?? 0) + step.increment;
         return Promise.resolve(doctor);
+      }),
+      updateMany: vi.fn(({ where, data }: Change) => {
+        Object.assign(byId(where.id) ?? {}, data);
+        return Promise.resolve({ count: 1 });
       }),
     },
   };
@@ -160,6 +185,7 @@ describe('DoctorProfiles (M03 part 2b)', () => {
     const { profiles, inPractice } = setUp();
     const list = await inPractice(() => profiles.list());
     expect(list.locales).toEqual(['ar', 'en']);
+    expect(list.defaultLocale).toBe('ar');
     expect(list.doctors).toEqual([
       {
         id: LINA,
@@ -172,6 +198,8 @@ describe('DoctorProfiles (M03 part 2b)', () => {
         hidden: false,
         consent: true,
         membershipId: 'membership-lina',
+        // Practice management changed it since the doctor agreed.
+        page: 'WAITING',
       },
       {
         id: OMAR,
@@ -184,6 +212,7 @@ describe('DoctorProfiles (M03 part 2b)', () => {
         consent: false,
         // A deactivated member is no longer this doctor's account.
         membershipId: null,
+        page: 'NONE',
       },
     ]);
   });
@@ -275,7 +304,10 @@ describe('DoctorProfiles (M03 part 2b)', () => {
   });
 
   it('corrects specialty and languages, audited, and keeps the consent', async () => {
-    const { profiles, relay, inPractice, actions } = setUp();
+    const { profiles, doctors, relay, inPractice, actions } = setUp();
+    const lina = doctors.find(({ id }) => id === LINA);
+    if (lina === undefined) throw new Error('fixture without this doctor');
+    lina.pageAgreedRevision = 2;
     const changed = await inPractice(() =>
       profiles.update(
         ACTOR,
@@ -289,13 +321,33 @@ describe('DoctorProfiles (M03 part 2b)', () => {
         undefined,
       ),
     );
-    expect(changed).toMatchObject({ specialty: { en: 'Family medicine' }, consent: true });
+    // The page about the doctor stays as agreed: its words are the same.
+    expect(changed).toMatchObject({
+      specialty: { en: 'Family medicine' },
+      consent: true,
+      page: 'AGREED',
+    });
+    expect(lina.pageRevision).toBe(2);
     expect(actions()).toEqual([PROFILE_AUDIT.update]);
     expect(relay.recordRevocation).not.toHaveBeenCalled();
   });
 
+  it('keeps the specialty of a language the practice does not offer now (M01)', async () => {
+    const { profiles, doctors, inPractice } = setUp();
+    const lina = doctors.find(({ id }) => id === LINA);
+    if (lina === undefined) throw new Error('fixture without this doctor');
+    lina.specialty = { ar: 'طب عام', de: 'Allgemeinmedizin' };
+    await inPractice(() =>
+      profiles.update(ACTOR, LINA, { specialty: { en: 'Family medicine' } }, undefined),
+    );
+    expect(lina.specialty).toEqual({ de: 'Allgemeinmedizin', en: 'Family medicine' });
+  });
+
   it('ends the consent with a change of the name it was given under (BR-24)', async () => {
-    const { profiles, relay, inPractice, actions } = setUp();
+    const { profiles, doctors, relay, inPractice, actions } = setUp();
+    const lina = doctors.find(({ id }) => id === LINA);
+    if (lina === undefined) throw new Error('fixture without this doctor');
+    lina.pageAgreedRevision = 2;
     const changed = await inPractice(() =>
       profiles.update(
         ACTOR,
@@ -318,7 +370,11 @@ describe('DoctorProfiles (M03 part 2b)', () => {
       languages: ['en'],
       hidden: false,
       consent: false,
+      page: 'WAITING',
     });
+    // The yes to the page ended too, and one from a page still open under the old name is none:
+    // it names a revision that is over.
+    expect(lina).toMatchObject({ pageRevision: 3, pageAgreedRevision: null });
     expect(actions()).toEqual([PROFILE_AUDIT.update, CONSENT_END_AUDIT.name]);
     const taken = { kind: 'CONSENT_WITHDRAWN', subjectId: LINA, occurredAt: NOW.toString() };
     expect(relay.recordRevocation).toHaveBeenCalledWith(taken);

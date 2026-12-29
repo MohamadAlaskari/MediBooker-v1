@@ -18,18 +18,18 @@ Figma variables and styles are the single source of truth. They are exported to 
 |---|---|
 | Cover | Title, version, status |
 | Foundations | Colour primitives, semantic colours (Light / Dark), typography (English and Arabic specimens), spacing, radius, elevation |
-| Icons | `Icon/<lucide-name>` components (74; `Icon/log-in` and `Icon/log-out` have Direction = LTR, RTL mirrored), 24×24, 2 px stroke; Logo (Type = Mark, Full) |
+| Icons | `Icon/<lucide-name>` components (79; `Icon/log-in` and `Icon/log-out` have Direction = LTR, RTL mirrored), 24×24, 2 px stroke; Logo (Type = Mark, Full) |
 | Buttons | Button, Icon Button |
-| Form Controls | Text Field, Text Area, Checkbox, Radio, Switch, Theme Swatch, Save Bar |
+| Form Controls | Text Field, Text Area, Checkbox, Radio, Radio Tile, Switch, Theme Swatch, Save Bar |
 | Badges & Avatars | Badge, Avatar, Doctor Option, Practice Mark, Team Card |
 | Booking | Time Slot, Calendar Day, Service Card, Step, Appointment Card, Calendar Event |
-| Navigation | System/Status Bar, System/Home Indicator, System/Push Notification, System/SMS Bubble, Top App Bar, Tab Bar Item, Tab Bar, Segment, Segmented Control, Tab, Sidebar Item, Sidebar, Portal Header |
+| Navigation | System/Status Bar, System/Home Indicator, System/Push Notification, System/SMS Bubble, Top App Bar, Tab Bar Item, Tab Bar, Segment, Segmented Control, Tab, Sidebar Item, Sidebar, Portal Header, Compact Bar, Compact Menu, Practice Header, Practice Footer |
 | Feedback | Alert, Toast, Dialog, Empty State |
-| Data Display | List Item, Stat Card, Appointment Row |
+| Data Display | List Item, Stat Card, Appointment Row, Page Entry |
 | Records & Family | Note Card, Attachment Tile, Upload Dropzone, Person Card, Timeline Item, Patient Row |
 | Patient App (Mobile) | 33 screens (390×844), see "Screens" below |
-| Clinic Dashboard (Web) | 22 screens W1–W22 (1440×1024) + theme examples + the compact frame on a phone, see "Screens" below |
-| Patient Portal (Web) | 12 screens PW1–PW12 (1440×1024) + public practice page PW13 (desktop) / PW14 (mobile web) in a band below + theme examples |
+| Clinic Dashboard (Web) | 24 screens W1–W24 (1440×1024) + theme examples + the compact frame on a phone + a section for frames taller than 1024 px, see "Screens" below |
+| Patient Portal (Web) | 12 screens PW1–PW12 (1440×1024) + the public pages PW13–PW16 in a section of their own, with theme examples |
 | Email Templates | 10 e-mails E01–E10 (600 px), see "E-mail templates" below |
 | Tablet Layouts | T1–T8: app and portal portrait 834×1194, dashboard landscape 1194×834 |
 
@@ -40,18 +40,18 @@ Every component page has a header, the component sets and an examples frame with
 Every screens page (app, dashboard, portal, e-mails) has four rows: **Arabic RTL · Light** (top), **Arabic RTL · Dark**, **English LTR · Light**, **English LTR · Dark**. Frame names: `<number> <name> · EN`, `… · AR`, `… · AR · Dark`, `… · EN · Dark`. The column (x position) is the same for one screen in all four rows. The screen list with features is in `docs/product/feature-catalog.md` (section 5).
 
 - **Patient App:** 01 Sign in · 02 Home · 03–06 Book (service, date & time, review, booked) · 07/07b/08 My appointments (list, empty, cancel dialog) · 09–11 Sign up · 12 Verify email · 13 Forgot password · 14 Book – who is it for? · 15 Review – time taken · 16 Appointment details · 17 Reschedule · 18 Past appointments · 19 Health record · 20 Visit details · 21 Document viewer · 22 Profile · 23 Personal details · 24 Family members · 25 Add family member · 26 Privacy & data · 27 Language · 28 Allow notifications · 29 Notification settings · 30 Push – lock screen (iOS) · 31 Push – notification shade (Android) · 32 SMS – Messages.
-- **Clinic Dashboard:** W1 Today · W2 Calendar · W3 Sign in · W4 Two-factor · W5 Appointments · W6 Appointment details (drawer) · W7 Book for patient (modal) · W8 Patients · W9–W11 Patient record (Overview, Notes, Files) · W12 Services · W13 Edit service (modal) · W14 Working hours · W15 Team · W16 Invite staff (modal) · W17 Settings · W18 Audit log · W19 Settings – Appearance · W20 Settings – Practice page · W21 Settings – Notifications. W22 Settings – Opening hours (M01). W17, W22, W20 and W19 share the tab row General · Opening hours · Practice page · Appearance, in this order; Notifications (W21) joins with N01. W17, W19 and W20 end in the Save Bar. States in frames of their own: W19 "Own colour", W20 "Not public", "Publish" and "Take offline". Section "Compact frame: phone (M01)": W17 and the menu at 390 px.
+- **Clinic Dashboard:** W1 Today · W2 Calendar · W3 Sign in · W4 Two-factor · W5 Appointments · W6 Appointment details (drawer) · W7 Book for patient (modal) · W8 Patients · W9–W11 Patient record (Overview, Notes, Files) · W12 Services · W13 Edit service (modal) · W14 Working hours · W15 Team · W16 Invite staff (modal) · W17 Settings · W18 Audit log · W19 Settings – Appearance · W20 Settings – Practice page · W21 Settings – Notifications. W22 Settings – Opening hours (M01) · W23 My public profile and W24 Preview of the practice page (M01 part 2). W17, W22, W20 and W19 share the tab row General · Opening hours · Practice page · Appearance, in this order; Notifications (W21) joins with N01. W17, W19 and W20 end in the Save Bar. States in frames of their own: W19 "Own colour", W20 "Not public", "Publish" and "Take offline". Section "Compact frame: phone (M01)": W17 and the menu at 390 px. A frame that needs more than 1024 px stands in the section "Taller than 1024" below the rows (W20, W13, W15 "Page about a doctor", W23 waiting and agreed), with a note at its place in the rows; a dialog over such a page is a frame of 1024 px in the rows ("W20 … · Edit strength").
 - **Patient Portal:** PW1 Sign in · PW2 Home · PW3–PW6 Book (person & service, date & time, review, booked) · PW7 My appointments · PW8 Appointment details · PW9 Cancel (modal) · PW10 Health record · PW11 Family · PW12 Settings – Notifications. Layout: Portal Header (72) + centred 1120 px container; side columns 320–420 px. Section "Compact frame and page not found (M01)": PW2, the menu and the page "not found" on a phone.
-- **Public practice page (no sign-in):** PW13 desktop (1440, height hugs content) and PW14 mobile web (390). They sit in a band below the portal rows because they are taller than 1024 px: columns AR, AR dark, EN, EN dark, mobile next to desktop. Sections: public header (Practice Mark + name, section links, language switch, Sign in = Secondary with `Icon/log-in`, Create account = Primary; on PW14 the two buttons form a second header row), hero on `bg/brand-subtle` with open-now Badge, facts, Book appointment and Call us, opening hours card, **book online** (title, one line of text, Sign in = Primary with `Icon/log-in`, Create account = Secondary with `Icon/user-plus`; free times only on the signed-in booking page since B07, D19), services (Service Card with the `Indicator` layer hidden — information only, neither a link nor a selection), team (Team Card), find us and contact (List Item), footer with legal links and "Online booking with" + Logo.
+- **Public pages (no sign-in), section of their own (reworked in M01 part 2):** the practice page PW13 desktop (1440) and PW14 phone (390), the page about a doctor PW15 and PW16. In this order: Practice Header (mark and name, section links, language switch, Sign in = Secondary, Book appointment = Primary; below 1280 px a menu holds the links, signing in and signing up), hero (the name in `Display/Large`, one sentence, open-now Badge, Book appointment and Call us, and a calm mosaic of the brand's tints with service icons, never a stock photo), facts, "About us" with up to four highlights, three steps to an appointment, services (Service Card with icon, note and referral, information only: neither a link nor a selection), team (Team Card; a doctor with a page is a link to it, the reception one card without names), contact with the opening hours, the way there and "Good to know", Practice Footer. A section without content is left out, with its link in the header. On a phone Book appointment and the call stay at the bottom of the window. Free times only on the signed-in booking page (B07, D19).
 - **Tablet Layouts:** T1–T3 app (two panes, tab bar stays), T4–T6 dashboard (sidebar + list/detail panel instead of the drawer), T7–T8 portal (Portal Header `Size=Compact` with menu). Code breakpoints for the web: below 744 px phone layout (one column, compact header), 744–1279 px tablet (compact header, two columns), from 1280 px desktop (full header, 1120 container). As built (M01): the dashboard has the Compact Bar below 1280 px and the portal below 744 px, both with the Compact Menu. React Native: two-pane layouts from 600 dp width.
 - **Theme examples:** extra frames named `… · Theme <Preset>` (W19 · Theme Ocean, PW13 · EN · Theme Violet, PW14 · AR · Dark · Theme Ocean) show a practice theme; they are not part of the four rows.
-- The signed-in user in the sidebar matches the role the screen needs: reception (Nour Khalil) for booking screens, doctor (Dr. Lina Mansour) for clinical screens (W6, W9–W11), practice management (Rania Saad) for W12–W18.
+- The signed-in user in the sidebar matches the role the screen needs: reception (Nour Khalil) for booking screens, doctor (Dr. Lina Mansour) for clinical screens (W6, W9–W11), practice management (Rania Saad) for W12–W18. Its list matches too: "Team" only for practice management, "My public profile" only for a doctor (W6, W9–W11, W23).
 - Mock clinic calendar: week starts on Sunday, weekend Friday and Saturday, 19 Nov 2026 closed (team training). Use the same in every calendar.
 
 ## Clickable prototype
 
 - Every screens page is a prototype. Flow starting points per page and row: `App · العربية (فاتح)`, `App · English (light)`, `… (داكن)`, `… (dark)`, `Push · …`, `SMS · …`, `Dashboard · …`, `Portal · …`, `Practice page · …`, `Practice page (mobile) · …`, `Tablet app · …`, `Tablet dashboard · …`, `Tablet portal · …`.
-- Section links on the long public page use the Scroll-to action (Scroll animate 0.4 s) to the section frame. "Sign in" (header and book online) and "Book appointment" open PW1 Sign in of the same row; "Create account" opens the app's 09 Sign up – Account of the same language and mode through an Open link action; service cards have no link.
+- Section links on the long public page use the Scroll-to action (Scroll animate 0.4 s) to the section frame. "Sign in" and "Book appointment" open PW1 Sign in of the same language and mode; "Create account" opens the app's 09 Sign up – Account of the same language and mode through an Open link action; a doctor's card opens PW15 or PW16, which leads back; service cards have no link.
 - Interactions are set directly on component instances, also nested ones (tab bar items, sidebar items, header tabs, dialog actions, the Top App Bar `Back`). Back buttons and modal close buttons use the BACK action.
 - Transitions: forward on mobile = Push from the reading direction (Left in English, Right in Arabic), 0.3 s ease-out; tabs, web pages and modals = Dissolve 0.2 s; dashboard drawer = Move in from the end edge.
 - Language switches (27 Language "Apply", web language buttons) navigate to the same screen in the other language row; dark rows link to dark rows.
@@ -131,7 +131,7 @@ All text/background pairs meet WCAG 2.2 AA (4.5:1) in both modes; borders and ic
 
 - Custom colour: `generateBrandScale` makes the 11 steps on the presets' curve (OKLCH) and runs the same pairs. The colour itself is the button; if a text on it cannot be read, the nearest darker one that can takes its place and `adjusted` says so. W19 shows the contrast of button text and links, the weaker of light and dark. Never let a custom value bypass this check.
 - Graphite is close to the neutral greys: selection must never rely on the tint alone (selected cards also get the 2 px `border/brand`).
-- Pinned to Teal (explicit `Brand` mode on the component): the MediBooker `Logo` and `System/Push Notification`. Practice-owned elements (Practice Mark, buttons, links, selections) follow the theme.
+- Pinned to Teal (explicit `Brand` mode on the component): the MediBooker `Logo` (teal/600, on a dark page teal/400; `--logo` in `theme.css`) and `System/Push Notification`. Practice-owned elements (Practice Mark, buttons, links, selections) follow the theme.
 - Figma: preview a theme by setting the `Brand` mode on a frame or instance; Theme Swatch instances carry their preset as an explicit mode.
 - Code: web sets `--brand-50 … --brand-950` on `:root` (server-rendered, no flash); React Native gets the scale in the theme provider; e-mails get the values as inline styles. Unit tests check the contrast pairs for every preset and for sample custom colours.
 
@@ -141,11 +141,12 @@ All text/background pairs meet WCAG 2.2 AA (4.5:1) in both modes; borders and ic
 
 ### Typography
 
-Eleven text styles. Each binds font family, weight and line height to the `Typography` collection, so the same style renders Inter (English) or Noto Sans Arabic (Arabic). Letter spacing is 0 everywhere (Arabic must not be tracked).
+Twelve text styles. Each binds font family, weight and line height to the `Typography` collection, so the same style renders Inter (English) or Noto Sans Arabic (Arabic). Letter spacing is 0 everywhere (Arabic must not be tracked).
 
 | Style | Size | Line height en / ar | Weight | Use |
 |---|---|---|---|---|
-| `Display` | 32 | 40 / 48 | Bold | Success screens |
+| `Display/Large` | 48 | 56 / 72 | Bold | The name of the practice or of a doctor at the head of a public page, on a desktop |
+| `Display` | 32 | 40 / 48 | Bold | Success screens; the same name on a phone and a tablet |
 | `Heading/H1` | 28 | 36 / 44 | Bold | Page titles |
 | `Heading/H2` | 22 | 28 / 36 | Semi Bold | Section titles |
 | `Heading/H3` | 18 | 24 / 30 | Semi Bold | Card titles |
@@ -174,7 +175,7 @@ The web components are shadcn/ui on React Aria, restyled to the Figma components
 ## RTL (Arabic) rules
 
 - Figma has no native RTL auto layout. Direction-dependent components therefore have a variant property **`Direction = LTR | RTL`**: child order reversed, start alignment on the right, text right-aligned, start-edge accents and borders moved, directional icons swapped.
-- Components with `Direction`: Button, Text Field, Text Area, Checkbox, Radio, Switch, Badge, Time Slot, Service Card, Step, Appointment Card, Calendar Event, Top App Bar, Tab Bar, Segmented Control, Tab, Sidebar Item, Sidebar, Portal Header, System/Push Notification, System/SMS Bubble, Alert, Toast, Dialog, List Item, Stat Card, Appointment Row, Note Card, Attachment Tile, Person Card, Timeline Item, Patient Row. Symmetric components have none: Icon Button, Avatar, Calendar Day, Tab Bar Item, Segment, Empty State, Upload Dropzone, Logo, System bars, Doctor Option, Practice Mark, Team Card, Theme Swatch (centred content).
+- Components with `Direction`: Button, Text Field, Text Area, Checkbox, Radio, Switch, Badge, Time Slot, Service Card, Step, Appointment Card, Calendar Event, Top App Bar, Tab Bar, Segmented Control, Tab, Sidebar Item, Sidebar, Portal Header, Compact Bar, Compact Menu, Practice Header, Practice Footer, System/Push Notification, System/SMS Bubble, Alert, Toast, Dialog, List Item, Stat Card, Appointment Row, Page Entry, Team Card, Note Card, Attachment Tile, Person Card, Timeline Item, Patient Row. Symmetric components have none: Icon Button, Avatar, Calendar Day, Tab Bar Item, Segment, Radio Tile, Empty State, Upload Dropzone, Logo, System bars, Doctor Option, Practice Mark, Theme Swatch (centred content).
 - An Arabic screen = Typography mode Arabic + `Direction=RTL` on every instance + mirrored screen layout. Switch Direction first, then set texts: overrides of nested exposed instances do not survive a variant switch.
 - Directional icons flip: chevron-left ↔ chevron-right, arrow-left ↔ arrow-right ("Continue" points left in Arabic; "back" points right); log-in uses `Icon/log-in` Direction=RTL (code `rtl:rotate-180`). Never mirror clocks, check marks, media controls or the logo.
 - Week strips and time grids run right-to-left; the week start and weekend days come from the clinic settings.
@@ -192,6 +193,7 @@ The paragraph direction comes from the first strong character. In code the conta
 | Security code (OTP) boxes | Always LTR, also in Arabic | `dir="ltr"` on the group | Row named `Code (LTR)` is not mirrored |
 | "from → to" | Arrow points left in Arabic: `12 ساعة ← 24 ساعة` | In the translation | Same text |
 | Language names | Never translated (English, العربية, Deutsch); the language switch (2026-12-01) shows the globe and the *current* code (AR, EN, DE) in Latin capitals with `dir="ltr"`, and its menu each language by flag and code | The switch's accessible name holds the code it shows ("EN – English, change language"); a menu item is named by the language in itself and its code ("العربية AR") with `lang` on the name | Language Switch `Code` = `AR` on Arabic screens |
+| Texts in several languages on one screen (W23) | Each language is a block of its own, named by the language in itself and read from its own side; the titles in it stay in the screen's language | `dir` of the language on the block, `lang` on each text and on the name | A frame `Words · <language>` with the language's `Typography` mode; the titles keep the screen's |
 | Phone number, e-mail, IDs alone in a cell or field | Rendered LTR, aligned to the start (right) | `<bdi>` / `dir="ltr"` on the input | No mark needed |
 
 ### Arabic wording for roles and people
@@ -217,19 +219,20 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | Text Area | State = Default, Filled, Focused, Error, Disabled · Direction | Label, Value, Helper text, Counter, Show helper, Show label. An error takes the helper text's place, in both fields; the counter stays |
 | Checkbox | Checked = False, True, Indeterminate · State = Default, Disabled · Direction | Label (wraps; width 320 or Fill) |
 | Radio | Selected = False, True · State = Default, Disabled · Direction | Label (wraps; width 320 or Fill) |
+| Radio Tile | Selected = False, True · State = Default, Hover, Focus | Icon. One choice among pictures, 44 × 44 at least: the icon of a service (W13) or of an entry of the practice page (W20); selected with the 2 px `border/brand` on `bg/brand-subtle`. Each has a name for a screen reader |
 | Switch | On = False, True · State = Default, Disabled · Direction | – |
 | Badge | Tone = Neutral, Brand, Success, Warning, Danger, Info · Direction | Label, Dot (for a state such as "Public"; `dot` in code) |
 | Language Switch | State = Default, Hover, Pressed, Focus, Open · Direction | Code (text). A ghost button of at least 44 × 44: `Icon/globe` 20, the code in Label/Default, `Icon/chevron-down` 16 (turned 180° when open); padding 8 / 12, gap 8, radius md |
 | Language Menu Item | State = Default, Hover, Focus · Selected = False, True · Direction | Code (text), Flag (swap of `Flag/sa`, `Flag/de`, `Flag/gb`). At least 44 high, padding 8 / 12, gap 12, radius sm; selected on `bg/brand-subtle` with `Icon/check` at the end; focus as an inset ring |
 | Language Menu | Direction | 160 wide, `bg/surface-raised`, border default, Elevation/2, padding 4; items AR, DE, EN in this order, only the practice's languages; 4 below the trigger, aligned to its start edge. A practice with one language has no switch |
 | Compact Bar | Direction | Show language switch. The frame's bar where the sidebar or the full header has no room: Practice Mark and name (which wraps, never cut off), Language Switch, `Icon/menu` as Icon Button; `bg/surface`, line `border/subtle` below |
-| Compact Menu | Area = Dashboard, Portal · Direction | The drawer it opens: 320 wide from the end edge, over `bg/overlay`, Elevation/3; the same head with `Icon/x`, then the items of the sidebar, the account and signing out |
+| Compact Menu | Area = Dashboard, Portal, Practice page · Direction | The drawer it opens: 320 wide from the end edge, over `bg/overlay`, Elevation/3; the same head with `Icon/x`, then the items of the sidebar, the account and signing out |
 | Save Bar | Size = Desktop, Phone · State = Unsaved, Saved, Failed · Direction | The end of a page of settings: what is the case ("You have unsaved changes", "Everything is saved" with `Icon/circle-check`, or why it failed with `Icon/triangle-alert`), then "Discard changes" (Ghost, only with changes) and "Save changes" (Primary, always enabled). It stays at the bottom of the window; on a phone the message stands above the buttons. Leaving the page with unsaved changes opens a Dialog first ("Leave without saving?": Keep editing, Primary, above Leave without saving, Secondary) |
 | Flag/* | – | `sa` (Arabic), `de` (German), `gb` (English): 20 × 15 artwork with fixed colours like the logo, radius 2, a 1 px `border/subtle` outline; in code `public/flag-<country>.svg` and the `Flag` component |
 | Avatar | Size = Small (32), Medium (40), Large (56) | Initials |
 | Time Slot | State = Available, Selected, Unavailable · Direction | Time |
 | Calendar Day | State = Default, Today, Selected, Disabled | Day, Has slots |
-| Service Card | State = Default, Selected · Direction | Title, Meta, Icon |
+| Service Card | State = Default, Selected · Direction | Title, Meta, Icon, Description, Show description, Referral, Show referral |
 | Step | State = Upcoming, Current, Complete · Direction | Number, Label |
 | Appointment Card | Status = Booked, Cancelled · Direction | Service, Date & time, Doctor, Day, Month, Show actions, Patient, Show patient (family bookings) |
 | Calendar Event | State = Booked, Checked in, Available, Blocked · Direction | Title, Meta |
@@ -252,11 +255,14 @@ Variant properties use `Property=Value`; code props use the same names in camelC
 | Timeline Item | Direction | Month, Day, Title, Meta, Notes, Files |
 | Patient Row | Type = Header, Row · Direction | Initials, Patient, Patient meta, Phone, Insurance, Family, Last visit, Next appointment |
 | Portal Header | Size = Desktop, Compact · Direction | User name (+ exposed nav tabs `Nav Home`, `Nav Appointments`, `Nav Book`, `Nav Record`, `Nav Family`, `Language switch`, `Avatar`; Compact = tablet with menu button) |
+| Practice Header | Direction | The head of the public pages: Practice Mark and name, section links, Language Switch, Sign in (Secondary), Book appointment (Primary); without what the practice does not have |
+| Practice Footer | Size = Desktop, Phone · Direction | Name and address, the legal pages, "Online booking with" + Logo |
+| Page Entry | Position = First, Middle, Last, Only · Direction | Icon, Title, Text, Show text, Note, Show note (for example "Not translated yet: Deutsch"). One entry of a list of the practice page in W20, with Edit, up, down and remove; `Position` decides which arrows there are |
 | System/Push Notification | Platform = iOS, Android · Direction | App, Title, Body, Time (OS mock for push previews; texts follow BR-13/BR-20; pinned to Teal) |
 | System/SMS Bubble | Direction | Text (OS messages-app mock for SMS previews; texts follow BR-21) |
 | Doctor Option | State = Default, Selected | Name, Meta, Show meta, Show placeholder, Placeholder icon (round photo = image fill on the layer `Photo`, only with consent; "Any doctor" uses the placeholder) |
 | Practice Mark | Size = Medium (40), Large (64) | Initials (logo fallback on `bg/brand`): the one or two letters of W19, or those of the practice's name; also in the frame of every page, beside the name |
-| Team Card | – | Name, Role, Languages, Show placeholder, Placeholder icon (photo on the layer `Photo`) |
+| Team Card | Direction | Initials, Name, Role, Languages, Show languages, Link ("About Dr. …"), Show link, Show initials, Show icon (the reception's card). A photo will fill the circle (M01 part 3, only with the person's consent) |
 | Theme Swatch | Type = Preset, Custom · State = Default, Selected | Name, Caption, Show caption (preset = explicit `Brand` mode on the instance) |
 
 Button has 48 variants (24 × Direction); the Direction axis is a mirror, not a design dimension.

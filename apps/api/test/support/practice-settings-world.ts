@@ -31,8 +31,11 @@ export const SETTINGS_ROW = {
 };
 
 export const PAGE_ROW = {
+  tagline: { ar: 'رعاية للعائلة' },
   about: { ar: 'عن العيادة', en: 'About us' },
+  highlights: [{ icon: 'users', title: { ar: 'للعائلة كلها' }, text: { ar: 'للكبار والأطفال' } }],
   directions: { en: 'Free parking' },
+  visitNotes: [],
   showServices: true,
   showOpeningHours: true,
   showTeam: true,
@@ -91,7 +94,11 @@ export function settingsWorld({
     ipHashOf: vi.fn().mockResolvedValue('ip-hash'),
   };
   const listing = {
-    read: vi.fn().mockResolvedValue({ name: { ar: 'عيادة النور', en: 'Al Noor' }, published }),
+    read: vi.fn().mockResolvedValue({
+      name: { ar: 'عيادة النور', en: 'Al Noor' },
+      published,
+      slug: 'al-noor',
+    }),
     rename: vi.fn(() => {
       order.push('rename');
       return Promise.resolve();

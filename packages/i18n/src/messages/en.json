@@ -89,10 +89,10 @@
     "metaTitle": "{name}: book an appointment online",
     "metaDescription": "Opening hours, services, team and contact of {name}. Book your appointment online.",
     "nav": {
+      "about": "About us",
       "services": "Services",
-      "team": "Team",
-      "openingHours": "Opening hours",
-      "findUs": "Find us"
+      "team": "Our team",
+      "contact": "Contact"
     },
     "status": {
       "open": "Open now",
@@ -104,13 +104,68 @@
     "hero": {
       "bookAppointment": "Book appointment",
       "callUs": "Call us",
-      "languages": "We speak {languages}"
+      "note": "To book, you sign in or create a free account."
+    },
+    "facts": {
+      "title": "At a glance",
+      "today": "Today",
+      "closedToday": "Closed today",
+      "phone": "Phone",
+      "address": "Address",
+      "languages": "Languages"
+    },
+    "about": {
+      "title": "About us"
+    },
+    "steps": {
+      "title": "Your appointment in three steps",
+      "subtitle": "Book online, day and night.",
+      "serviceTitle": "Choose a service",
+      "serviceBody": "You see how long it takes and what to bring.",
+      "timeTitle": "Pick a free time",
+      "timeBody": "With the doctor of your choice, after signing in.",
+      "timeBodyAnyDoctor": "You see every free time after signing in.",
+      "confirmTitle": "Confirm your booking",
+      "confirmBody": "It counts at once. You can move or cancel it online until {count, plural, one {{hours} hour} other {{hours} hours}} before.",
+      "confirmBodyAnyTime": "It counts at once. You can move or cancel it online until it begins."
     },
     "bookOnline": {
-      "title": "Book online",
-      "body": "Sign in to see our free times and book your appointment. New here? A free account takes a minute.",
       "signIn": "Sign in",
       "signUp": "Create account"
+    },
+    "services": {
+      "title": "Services",
+      "subtitle": "What you can book online.",
+      "duration": "{count, plural, one {approx. {minutes} min} other {approx. {minutes} min}}",
+      "referral": "Please bring a referral letter.",
+      "unsure": "Not sure which service you need?",
+      "unsureCall": "Call us"
+    },
+    "team": {
+      "title": "Our team",
+      "subtitle": "The people who look after you.",
+      "languages": "Languages: {languages}",
+      "about": "About {name}",
+      "reception": "Reception team",
+      "receptionBody": "Appointments, forms and questions."
+    },
+    "doctor": {
+      "metaDescription": "{name} at {practice}: focus areas, career and languages.",
+      "about": "About {name}",
+      "focusAreas": "Focus areas",
+      "career": "Training and career",
+      "bookHint": "You choose the doctor when you book."
+    },
+    "contact": {
+      "title": "Contact",
+      "subtitle": "This is how you reach us.",
+      "call": "Call us",
+      "callAction": "Call now",
+      "write": "Write to us",
+      "writeAction": "Send e-mail",
+      "writeHint": "Please do not send medical details by e-mail.",
+      "visit": "Visit us",
+      "visitAction": "Open in maps"
     },
     "hours": {
       "title": "Opening hours",
@@ -122,6 +177,12 @@
       "specialClosedLabel": "{date}: closed ({label})",
       "specialOpen": "{date}: {from}–{to}",
       "specialOpenLabel": "{date}: {from}–{to} ({label})"
+    },
+    "visit": {
+      "title": "Good to know for your visit",
+      "insurance": "We accept {types}.",
+      "insuranceBody": "Please bring your insurance card.",
+      "insuranceType": "{type, select, PUBLIC {public insurance} PRIVATE {private insurance} SELF_PAY {self-pay} other {other insurance}}"
     },
     "freeTimes": {
       "placeholder": "Please call us and we will find a time for you.",
@@ -142,25 +203,6 @@
       "error": "The free times could not be loaded.",
       "retry": "Try again",
       "orCall": "Prefer to call?"
-    },
-    "services": {
-      "title": "Services",
-      "subtitle": "What you can book with us.",
-      "duration": "{count, plural, one {approx. {minutes} min} other {approx. {minutes} min}}",
-      "referral": "Please bring a referral letter."
-    },
-    "team": {
-      "title": "Our team",
-      "subtitle": "The people at {name}."
-    },
-    "findUs": {
-      "title": "Find us",
-      "gettingHere": "Getting here",
-      "contact": "Contact",
-      "openInMaps": "Open in maps",
-      "phone": "Phone",
-      "languagesSpoken": "Languages spoken",
-      "emailHint": "Please do not send medical details by e-mail."
     },
     "footer": {
       "copyright": "© {year} {name}",
@@ -372,6 +414,8 @@
   "privacyPage": {
     "title": "Privacy notice",
     "body": "The privacy notice is being written and will be here before the launch.",
+    "practiceBody": "How {practice} handles your data is in its own privacy policy.",
+    "practiceLink": "Open the privacy policy",
     "back": "Back"
   },
   "emails": {
@@ -854,6 +898,7 @@
       "name": "Service name",
       "note": "Preparation note for patients",
       "noteHint": "Shown to everyone on the practice page and in the app, before and after booking. No names and nothing about anyone's health.",
+      "icon": "Icon on the practice page",
       "duration": "Duration",
       "insurance": "For patients with",
       "insuranceHint": "All chosen: every insurance type the practice takes.",
@@ -987,7 +1032,7 @@
       "services": "Services",
       "openingHours": "Opening hours",
       "team": "Team",
-      "directions": "Directions and parking",
+      "directions": "Directions and notes for a visit",
       "legalTitle": "Legal pages",
       "legalBody": "Linked at the bottom of your page.",
       "privacyPolicy": "Privacy policy (web address)",
@@ -1000,8 +1045,14 @@
       "aboutBody": "Write it in every language you offer.",
       "languages": "Texts per language",
       "description": "Description",
-      "descriptionHint": "Shown at the top of the page.",
-      "directionsHint": "Bus, parking, lift, wheelchair access.",
+      "descriptionHint": "Under “About us”. An empty line starts a new paragraph.",
+      "directionsHint": "For example the bus line and the stop. Parking and step-free access fit better in the list below.",
+      "tagline": "One sentence about your practice",
+      "taglineHint": "Below the name, for example “Medical care for the whole family.”",
+      "visitTitle": "Good to know for a visit",
+      "visitBody": "Beside your opening hours. The page adds the insurance types you accept.",
+      "gettingHere": "Getting here",
+      "preview": "Preview",
       "counter": "{count} / {max}",
       "teamTitle": "Team on the page",
       "teamBody": "Each doctor decides in their own profile whether they appear.",
@@ -1020,6 +1071,72 @@
       "cancel": "Cancel",
       "publishedNews": "Your page is public now.",
       "offlineNews": "Your page is offline now."
+    },
+    "pageItems": {
+      "highlights": "What you stand for",
+      "highlightsBody": "Up to {max} strengths beside your description.",
+      "visitNotes": "Notes",
+      "visitNotesBody": "Up to {max}, for example parking, step-free access or ways to pay.",
+      "empty": "Nothing here yet.",
+      "addHighlight": "Add a strength",
+      "editHighlight": "Edit strength",
+      "addVisitNote": "Add a note",
+      "editVisitNote": "Edit note",
+      "full": "The page shows at most {max}. Remove one to add another.",
+      "edit": "Edit {title}",
+      "moveUp": "Move {title} up",
+      "moveDown": "Move {title} down",
+      "movedNews": "{title} is now number {position} of {count}.",
+      "notTranslated": "Not translated yet: {languages}",
+      "wrong": "Please check this entry.",
+      "dialogBody": "It is on your page once you save the settings.",
+      "icon": "Icon",
+      "languages": "Texts per language",
+      "title": "Title",
+      "text": "One or two sentences (optional)",
+      "titleMissing": "Please enter the title in this language. It also appears where a translation is missing.",
+      "apply": "Apply",
+      "remove": "Remove",
+      "cancel": "Cancel"
+    },
+    "pageIcons": {
+      "stethoscope": "Stethoscope",
+      "heart-pulse": "Heart",
+      "syringe": "Syringe",
+      "droplet": "Drop",
+      "test-tube": "Test tube",
+      "pill": "Pill",
+      "activity": "Pulse line",
+      "audio-waveform": "Ultrasound",
+      "bone": "Bone",
+      "brain": "Brain",
+      "eye": "Eye",
+      "ear": "Ear",
+      "baby": "Baby",
+      "flower-2": "Flower",
+      "bandage": "Bandage",
+      "apple": "Apple",
+      "clipboard-list": "Clipboard",
+      "file-text": "Document",
+      "shield-check": "Shield",
+      "heart-handshake": "Heart and hands",
+      "users": "People",
+      "clock": "Clock",
+      "calendar-check": "Calendar",
+      "globe": "Globe",
+      "credit-card": "Card",
+      "bus": "Bus",
+      "car": "Car",
+      "accessibility": "Wheelchair",
+      "phone": "Phone",
+      "info": "Info"
+    },
+    "pagePreview": {
+      "title": "Preview of the practice page",
+      "body": "Only your team sees this page. It shows what is saved.",
+      "back": "Back to the settings",
+      "linkNews": "This link works on the public page, not in the preview.",
+      "loading": "Loading the preview"
     },
     "appearance": {
       "colourTitle": "Theme colour",
@@ -1257,20 +1374,22 @@
       "add": "Add doctor profile",
       "edit": "Edit",
       "name": "Doctor",
-      "specialty": "Specialty",
-      "languages": "Languages",
       "account": "Account",
       "noAccount": "No account linked",
       "page": "Practice page",
       "listing": "{listing, select, LISTED {Listed} HIDDEN {Hidden by practice management} other {Not agreed yet}}",
-      "hide": "Hide from the page",
-      "show": "Show on the page again",
+      "ownPage": "Own page",
+      "ownPageState": "{state, select, WAITING {Own page: waits for the doctor} AGREED {Own page: agreed} other {No page of their own}}",
+      "ownPageNews": "The page about {name} was saved. Patients see it only after the doctor agrees to it under “My public profile”.",
+      "ownPageGoneNews": "There is no page about {name} any more.",
+      "hide": "Hide",
+      "show": "Show again",
       "addedNews": "The profile of {name} was added. It appears on the practice page only after the doctor agrees in their own profile.",
       "savedNews": "The profile of {name} was saved.",
       "hiddenNews": "The profile of {name} is no longer on the practice page.",
       "shownNews": "The profile of {name} is on the practice page again, if the doctor agreed.",
       "consentHintTitle": "Only the doctor decides",
-      "consentHintBody": "A profile appears on the practice page only after the doctor agrees under \"My public profile\". Practice management can hide a profile, but cannot agree for anyone."
+      "consentHintBody": "A profile and the page about the doctor appear only after the doctor agrees to them under “My public profile”. Practice management can hide a profile, but cannot agree for anyone."
     },
     "profileForm": {
       "addTitle": "Add a doctor profile",
@@ -1296,6 +1415,37 @@
       "showBody": "The practice page shows this doctor again if the doctor has agreed.",
       "cancel": "Cancel"
     },
+    "doctorPage": {
+      "title": "Page about {name}",
+      "body": "Patients open it from the team on your practice page, but only after the doctor agrees to exactly this text.",
+      "myTitle": "The page about you",
+      "myBodyPublic": "Patients open it from the team on the practice page. What you save is public at once, because you agreed to your profile.",
+      "myBodyLater": "Patients open it from the team on the practice page, once you agree to your profile.",
+      "myBodyWaiting": "Somebody else changed this page, so patients do not see it yet. Save your changes, then agree to the whole text.",
+      "loading": "Loading the page",
+      "languages": "Texts per language",
+      "about": "Introduction",
+      "aboutHint": "The way of working and what matters most. An empty line starts a new paragraph. Nothing about individual patients, please.",
+      "focusAreas": "Focus areas",
+      "focusAreasHint": "Up to {max}, a few words each, for example “Diabetes care”.",
+      "focusArea": "Focus area {number}",
+      "addFocusArea": "Add focus area",
+      "removeFocusArea": "Remove focus area {number}",
+      "career": "Training and career",
+      "careerHint": "Up to {max} steps, the latest first. Years are optional, for example “2012 – 2018”.",
+      "years": "Years",
+      "step": "Step {number}",
+      "addStep": "Add step",
+      "removeStep": "Remove step {number}",
+      "moveStepUp": "Move step {number} up",
+      "moveStepDown": "Move step {number} down",
+      "movedNews": "This step is now number {position} of {count}.",
+      "original": "{language}: {text}",
+      "notOffered": "The practice does not offer this language at the moment. This text appears as soon as it does.",
+      "needed": "Please enter this in this language. It also appears where a translation is missing.",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
     "publicProfile": {
       "title": "My public profile",
       "loading": "Loading your profile",
@@ -1306,10 +1456,23 @@
       "listingTitle": "{state, select, LISTED {Your profile is on the practice page} HIDDEN {Practice management hid your profile} TEAM_NOT_SHOWN {The practice page shows no team at the moment} other {Your profile is not on the practice page}}",
       "listingBody": "{state, select, LISTED {Patients see it on the practice’s public page. You can withdraw your consent at any time.} HIDDEN {The page does not show it, whatever you decide. Your decision stays and applies when it is shown again.} TEAM_NOT_SHOWN {Your decision applies as soon as the page shows its team again.} other {It appears only after you agree below.}}",
       "renew": "The text below changed since you agreed. Agree again to the current text.",
+      "page": "The page about you",
+      "pageState": "{state, select, WAITING {Waits for your agreement} AGREED {Agreed} other {No text yet}}",
+      "pageNone": "Many people want to know who looks after them: a short text, your focus areas, your career. Whether there is such a page is up to you.",
+      "pageLater": "Patients see it only after you agree to your profile below.",
+      "pageChanged": "Somebody else changed this text since you agreed. Patients do not see the page until you agree to it.",
+      "pageWrite": "Write the text",
+      "pageEdit": "Edit the text",
+      "pageAgree": "Agree to this text",
+      "pageNews": "Your page was saved.",
       "consentTitle": "Before you agree",
+      "consentGivenTitle": "What you agreed to",
       "consentIntro": "With your consent, the practice's public page lists your profile:",
       "consentFields": "your title, name, specialty and the languages you speak, without a photo;",
-      "consentPublic": "the page is on the public internet, and search engines can show it;",
+      "consentCorrections": "practice management keeps these details: a changed specialty or language is public at once; after a change of your title or name, the page leaves your profile out until you agree again;",
+      "consentPage": "if there is a text about you, a page of your own with exactly the text above, in every language shown there;",
+      "consentPageChange": "what you write there yourself is public as soon as you save it; if somebody else changed the text, only after you agree to it;",
+      "consentPublic": "the page is on the public internet: everyone can read it, and search engines can find you there by your name;",
       "consentWithdraw": "you can withdraw your consent here at any time, and the practice page leaves your profile out at once;",
       "consentCopies": "copies others made before, such as a search engine's, cannot be recalled at once; the page asks search engines not to keep copies;",
       "consentAnyDoctor": "your free times can still appear without your name under \"any doctor\".",

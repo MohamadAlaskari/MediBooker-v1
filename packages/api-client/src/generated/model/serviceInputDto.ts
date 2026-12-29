@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageIcon } from './pageIcon';
 import type { ServiceInputDtoAllowedInsuranceTypesItem } from './serviceInputDtoAllowedInsuranceTypesItem';
 import type { ServiceInputDtoDescription } from './serviceInputDtoDescription';
 import type { ServiceInputDtoName } from './serviceInputDtoName';
@@ -23,6 +24,8 @@ export interface ServiceInputDto {
      * @maximum 480
      */
   durationMinutes: number;
+  /** What patients see beside its name */
+  icon?: PageIcon;
   isBookableOnline?: boolean;
   /** In every language of the practice, at most 80 characters */
   name: ServiceInputDtoName;

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1
  */
 import type { PublicOpeningHoursDto } from './publicOpeningHoursDto';
+import type { PublicPageItemDto } from './publicPageItemDto';
 import type { PublicPracticeDtoInsuranceNumberTypesItem } from './publicPracticeDtoInsuranceNumberTypesItem';
 import type { PublicPracticeDtoInsuranceProviderTypesItem } from './publicPracticeDtoInsuranceProviderTypesItem';
 import type { PublicPracticeDtoInsuranceTypesItem } from './publicPracticeDtoInsuranceTypesItem';
@@ -14,7 +15,10 @@ import type { PublicTeamMemberDto } from './publicTeamMemberDto';
 import type { PublicThemeDto } from './publicThemeDto';
 
 export interface PublicPracticeDto {
-  /** @nullable */
+  /**
+     * Paragraphs, with an empty line between them
+     * @nullable
+     */
   about: string | null;
   /** @nullable */
   address: string | null;
@@ -28,6 +32,8 @@ export interface PublicPracticeDto {
   directions: string | null;
   /** @nullable */
   email: string | null;
+  /** What the practice stands for */
+  highlights: PublicPageItemDto[];
   hourCycle: string;
   /** What the routes of a signed-in patient name it by */
   id: string;
@@ -59,6 +65,8 @@ export interface PublicPracticeDto {
   phone: string | null;
   /** @nullable */
   privacyPolicyUrl: string | null;
+  /** Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk */
+  receptionTeam: boolean;
   /** Active and bookable online */
   services: PublicServiceDto[];
   /** The current slug, also when the request used a retired one */
@@ -66,6 +74,11 @@ export interface PublicPracticeDto {
   /** The next 60 days */
   specialDays: PublicSpecialDayDto[];
   supportedLocales: string[];
+  /**
+     * One sentence below the name
+     * @nullable
+     */
+  tagline: string | null;
   /** Only members with an active public-profile consent whom practice management has not hidden */
   team: PublicTeamMemberDto[];
   theme: PublicThemeDto;
@@ -73,6 +86,8 @@ export interface PublicPracticeDto {
   timeZone: string;
   /** Today's date in the practice's time zone */
   today: string;
+  /** What to know before a visit; empty when the practice hides its directions */
+  visitNotes: PublicPageItemDto[];
   /** ISO weekday */
   weekStart: number;
   /** ISO weekdays */

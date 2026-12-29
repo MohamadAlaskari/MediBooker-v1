@@ -2,8 +2,10 @@ import 'server-only';
 import {
   configureApiClient,
   getInstallation,
+  getPublicDoctor,
   getPublicPractice,
   isApiError,
+  type PublicDoctorDto,
   type PublicInstallationDto,
   type PublicPracticeDto,
 } from '@medibooker/api-client';
@@ -90,10 +92,25 @@ export async function isPracticePublic(locale: string): Promise<boolean> {
 /** A practice slug as the API accepts it: anything else never reaches the API's path. */
 const PRACTICE_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-export type PublicPracticeResult =
-  | { readonly kind: 'found'; readonly practice: PublicPracticeDto }
+/** The same for the id of a doctor, a UUID in the form the API gives it. */
+const DOCTOR_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+type Nothing =
   | { readonly kind: 'missing' }
   | { readonly kind: 'unavailable'; readonly requestId: string | undefined };
+
+export type PublicPracticeResult =
+  { readonly kind: 'found'; readonly practice: PublicPracticeDto } | Nothing;
+
+export type PublicDoctorResult =
+  { readonly kind: 'found'; readonly doctor: PublicDoctorDto } | Nothing;
+
+/** Why a public page has nothing to show: it is not there, or the API gives no answer now. */
+function nothingFrom(error: unknown): Nothing {
+  if (isApiError(error, 'NOT_FOUND')) return { kind: 'missing' };
+  if (isApiError(error)) return { kind: 'unavailable', requestId: error.requestId };
+  throw error;
+}
 
 /**
  * One practice for one request, public endpoints only (03 §7); metadata and page share the call.
@@ -111,9 +128,26 @@ export const loadPublicPractice = cache(
       );
       return { kind: 'found', practice };
     } catch (error) {
-      if (isApiError(error, 'NOT_FOUND')) return { kind: 'missing' };
-      if (isApiError(error)) return { kind: 'unavailable', requestId: error.requestId };
-      throw error;
+      return nothingFrom(error);
+    }
+  },
+);
+
+/** The page about a doctor, under the same rules: there while the doctor agrees to it (BR-24). */
+export const loadPublicDoctor = cache(
+  async (slug: string, doctorId: string, locale: string): Promise<PublicDoctorResult> => {
+    if (!PRACTICE_SLUG.test(slug) || !DOCTOR_ID.test(doctorId)) return { kind: 'missing' };
+    environment();
+    try {
+      const doctor = await getPublicDoctor(
+        slug,
+        doctorId,
+        { 'Accept-Language': locale },
+        { cache: 'no-store' },
+      );
+      return { kind: 'found', doctor };
+    } catch (error) {
+      return nothingFrom(error);
     }
   },
 );

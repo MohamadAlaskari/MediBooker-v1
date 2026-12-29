@@ -48,6 +48,8 @@ describe('what a row happened to', () => {
     ['working_hours.replace', 'DOCTOR'],
     ['staff.profile.hide', 'DOCTOR'],
     ['staff.consent.withdraw', 'DOCTOR'],
+    ['staff.page.update', 'DOCTOR'],
+    ['staff.page.agree', 'DOCTOR'],
     ['opening_hours.replace', 'PRACTICE'],
     ['slots.generate', 'PRACTICE'],
     ['settings.update', 'PRACTICE'],

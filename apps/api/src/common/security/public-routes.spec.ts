@@ -519,7 +519,7 @@ describe('the route rules (02 §11)', () => {
 });
 
 describe('public routes (02 §4)', () => {
-  it('are exactly sign-in and sign-up, the frame of an installation, the list of practices, the practice page and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
+  it('are exactly sign-in and sign-up, the frame of an installation, the list of practices, the practice page, the page about a doctor and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
     expect(await inventoryOf([AppModule.forRoot(parseEnv(TEST_ENV))])).toMatchObject({
       publicRoutes: [
         { handler: 'AuthController.login', method: 'POST', path: '/api/v1/auth/login' },
@@ -565,6 +565,11 @@ describe('public routes (02 §4)', () => {
           handler: 'PublicPracticeController.getPublicPractice',
           method: 'GET',
           path: '/api/v1/public/practices/:slug',
+        },
+        {
+          handler: 'PublicPracticeController.getPublicDoctor',
+          method: 'GET',
+          path: '/api/v1/public/practices/:slug/team/:doctorId',
         },
         { handler: 'HealthController.live', method: 'GET', path: '/health/live' },
         { handler: 'HealthController.ready', method: 'GET', path: '/health/ready' },

@@ -110,6 +110,11 @@ test.describe('a practice whose page is not public yet, as every new one (08 M01
     await page.getByRole('link', { name: de.errorPage.signIn }).click();
     await expect(page).toHaveURL('/de/sign-in');
     await expect(page.getByText(NAME).first()).toBeVisible();
+
+    // Its privacy policy is on that page too: until then the notice is the product's own.
+    await page.goto('/de/privacy');
+    await expect(page.getByText(de.privacyPage.body)).toBeVisible();
+    await expect(page.getByRole('link', { name: de.privacyPage.practiceLink })).toHaveCount(0);
   });
 
   test('lets patients in, without a way to book online', async ({ page }, testInfo) => {

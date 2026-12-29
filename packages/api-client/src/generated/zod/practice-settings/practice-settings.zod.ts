@@ -133,18 +133,29 @@ export const GetPracticePageSettingsParams = zod.object({
 })
 
 export const GetPracticePageSettingsResponse = zod.object({
-  "about": zod.record(zod.string(), zod.string()).describe('The description at the top of the page, per language'),
+  "about": zod.record(zod.string(), zod.string()).describe('What the practice says about itself, in paragraphs, per language'),
   "defaultLocale": zod.enum(['ar', 'de', 'en']),
-  "directions": zod.record(zod.string(), zod.string()).describe('Bus, parking, lift and entrance, per language'),
+  "directions": zod.record(zod.string(), zod.string()).describe('How to find the practice, per language'),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What the practice stands for, beside about'),
   "legalNoticeUrl": zod.string().nullable(),
   "locales": zod.array(zod.enum(['ar', 'de', 'en'])).describe('The languages to write texts in'),
   "privacyPolicyUrl": zod.string().nullable(),
   "published": zod.boolean().describe('Whether visitors see the page, and patients book online'),
   "requiredLinks": zod.array(zod.enum(['privacyPolicyUrl', 'legalNoticeUrl'])).describe('The legal pages this market asks for before the page is public'),
-  "showDirections": zod.boolean(),
+  "showDirections": zod.boolean().describe('The directions and the notes for a visit'),
   "showOpeningHours": zod.boolean(),
   "showServices": zod.boolean().describe('While hidden, patients cannot book online'),
-  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)')
+  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)'),
+  "tagline": zod.record(zod.string(), zod.string()).describe('The sentence below the practice\'s name, per language'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What to know before a visit')
 })
 
 /**
@@ -154,36 +165,153 @@ export const ChangePracticePageSettingsParams = zod.object({
   "practiceId": zod.uuid()
 })
 
+export const changePracticePageSettingsBodyHighlightsMax = 4;
+
 export const changePracticePageSettingsBodyLegalNoticeUrlMax = 500;
 
 export const changePracticePageSettingsBodyPrivacyPolicyUrlMax = 500;
 
+export const changePracticePageSettingsBodyVisitNotesMax = 6;
+
 
 
 export const ChangePracticePageSettingsBody = zod.object({
-  "about": zod.record(zod.string(), zod.string()).optional().describe('At most 500 characters per language'),
+  "about": zod.record(zod.string(), zod.string()).optional().describe('At most 1200 characters per language'),
   "directions": zod.record(zod.string(), zod.string()).optional().describe('At most 500 characters per language'),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).optional().describe('At most 160 characters per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('Needed in the practice\'s default language, at most 60 characters')
+})).max(changePracticePageSettingsBodyHighlightsMax).optional().describe('Replaces the whole list, in the order the page shows it'),
   "legalNoticeUrl": zod.string().max(changePracticePageSettingsBodyLegalNoticeUrlMax).nullish(),
   "privacyPolicyUrl": zod.string().max(changePracticePageSettingsBodyPrivacyPolicyUrlMax).nullish().describe('https only; a public page keeps the ones it needs'),
   "showDirections": zod.boolean().optional(),
   "showOpeningHours": zod.boolean().optional(),
   "showServices": zod.boolean().optional(),
-  "showTeam": zod.boolean().optional()
+  "showTeam": zod.boolean().optional(),
+  "tagline": zod.record(zod.string(), zod.string()).optional().describe('One line of at most 160 characters each'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).optional().describe('At most 160 characters per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('Needed in the practice\'s default language, at most 60 characters')
+})).max(changePracticePageSettingsBodyVisitNotesMax).optional().describe('Replaces the whole list, in the order the page shows it')
 })
 
 export const ChangePracticePageSettingsResponse = zod.object({
-  "about": zod.record(zod.string(), zod.string()).describe('The description at the top of the page, per language'),
+  "about": zod.record(zod.string(), zod.string()).describe('What the practice says about itself, in paragraphs, per language'),
   "defaultLocale": zod.enum(['ar', 'de', 'en']),
-  "directions": zod.record(zod.string(), zod.string()).describe('Bus, parking, lift and entrance, per language'),
+  "directions": zod.record(zod.string(), zod.string()).describe('How to find the practice, per language'),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What the practice stands for, beside about'),
   "legalNoticeUrl": zod.string().nullable(),
   "locales": zod.array(zod.enum(['ar', 'de', 'en'])).describe('The languages to write texts in'),
   "privacyPolicyUrl": zod.string().nullable(),
   "published": zod.boolean().describe('Whether visitors see the page, and patients book online'),
   "requiredLinks": zod.array(zod.enum(['privacyPolicyUrl', 'legalNoticeUrl'])).describe('The legal pages this market asks for before the page is public'),
-  "showDirections": zod.boolean(),
+  "showDirections": zod.boolean().describe('The directions and the notes for a visit'),
   "showOpeningHours": zod.boolean(),
   "showServices": zod.boolean().describe('While hidden, patients cannot book online'),
-  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)')
+  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)'),
+  "tagline": zod.record(zod.string(), zod.string()).describe('The sentence below the practice\'s name, per language'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What to know before a visit')
+})
+
+/**
+ * @summary The public page as visitors will see it, from what is saved, also before it is public
+ */
+export const PreviewPracticePageParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const PreviewPracticePageHeader = zod.object({
+  "Accept-Language": zod.string().optional().describe('Chooses among the practice\'s locales; default: its default locale')
+})
+
+export const PreviewPracticePageResponse = zod.object({
+  "about": zod.string().nullable().describe('Paragraphs, with an empty line between them'),
+  "address": zod.string().nullable(),
+  "cancellationDeadlineHours": zod.number().describe('Until how many hours before the start a patient can change an appointment online'),
+  "defaultLocale": zod.string(),
+  "directions": zod.string().nullable().describe('Null when the practice hides its directions'),
+  "email": zod.string().nullable(),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.string().nullable(),
+  "title": zod.string()
+})).describe('What the practice stands for'),
+  "hourCycle": zod.string(),
+  "id": zod.uuid().describe('What the routes of a signed-in patient name it by'),
+  "insuranceNumberTypes": zod.array(zod.enum(['PUBLIC', 'PRIVATE', 'SELF_PAY'])).describe('The insurance types for which this practice asks for a number (BR-10)'),
+  "insuranceProviderTypes": zod.array(zod.enum(['PUBLIC', 'PRIVATE', 'SELF_PAY'])).describe('The insurance types for which this practice asks for a provider (BR-10)'),
+  "insuranceTypes": zod.array(zod.enum(['PUBLIC', 'PRIVATE', 'SELF_PAY'])).describe('The insurance types this practice takes (BR-10)'),
+  "legalNoticeUrl": zod.string().nullable(),
+  "locale": zod.string().describe('The locale of the texts in this response, also in Content-Language'),
+  "name": zod.string().nullable(),
+  "nextChangeAt": zod.iso.datetime({"offset":true}).nullable().describe('When openNow changes; null when it does not within 60 days or the hours are hidden'),
+  "numberingSystem": zod.string(),
+  "openNow": zod.boolean().nullable().describe('Null when the practice hides its opening hours'),
+  "openingHours": zod.array(zod.object({
+  "closesAt": zod.string().describe('Local wall-clock time; 24:00 is the end of the day'),
+  "opensAt": zod.string().describe('Local wall-clock time'),
+  "weekday": zod.number().describe('ISO weekday: 1 Monday to 7 Sunday')
+})),
+  "phone": zod.string().nullable(),
+  "privacyPolicyUrl": zod.string().nullable(),
+  "receptionTeam": zod.boolean().describe('Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk'),
+  "services": zod.array(zod.object({
+  "description": zod.string().nullable(),
+  "durationMinutes": zod.number(),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "id": zod.uuid(),
+  "name": zod.string().nullable(),
+  "referralRequired": zod.boolean().describe('Patients bring a referral letter (BR-26)')
+})).describe('Active and bookable online'),
+  "slug": zod.string().describe('The current slug, also when the request used a retired one'),
+  "specialDays": zod.array(zod.object({
+  "closed": zod.boolean(),
+  "closesAt": zod.string().nullable(),
+  "date": zod.string().describe('ISO date in the practice\'s time zone'),
+  "label": zod.string().nullable(),
+  "opensAt": zod.string().nullable()
+})).describe('The next 60 days'),
+  "supportedLocales": zod.array(zod.string()),
+  "tagline": zod.string().nullable().describe('One sentence below the name'),
+  "team": zod.array(zod.object({
+  "firstName": zod.string(),
+  "hasPage": zod.boolean().describe('Whether there is a page about the person to read (GET …/team/{id})'),
+  "id": zod.uuid(),
+  "isProvider": zod.boolean(),
+  "languages": zod.array(zod.string()),
+  "lastName": zod.string(),
+  "photoUrl": zod.string().nullable().describe('Null until photos are stored, which also need their own consent'),
+  "position": zod.string().nullable(),
+  "specialty": zod.string().nullable(),
+  "title": zod.string().nullable()
+})).describe('Only members with an active public-profile consent whom practice management has not hidden'),
+  "theme": zod.object({
+  "adjusted": zod.boolean(),
+  "customColor": zod.string().nullable(),
+  "initials": zod.string().nullable().describe('The practice\'s own letters, or the first ones of its name (W19)'),
+  "logoUrl": zod.string().nullable().describe('Null until logos are stored'),
+  "preset": zod.string(),
+  "scale": zod.array(zod.string()).describe('Empty, or 11 steps with a custom colour')
+}),
+  "timeZone": zod.string().describe('IANA zone: every wall-clock time here is local to it'),
+  "today": zod.string().describe('Today\'s date in the practice\'s time zone'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.string().nullable(),
+  "title": zod.string()
+})).describe('What to know before a visit; empty when the practice hides its directions'),
+  "weekStart": zod.number().describe('ISO weekday'),
+  "weekendDays": zod.array(zod.number()).describe('ISO weekdays')
 })
 
 /**
@@ -198,18 +326,29 @@ export const SetPracticePublicationBody = zod.object({
 })
 
 export const SetPracticePublicationResponse = zod.object({
-  "about": zod.record(zod.string(), zod.string()).describe('The description at the top of the page, per language'),
+  "about": zod.record(zod.string(), zod.string()).describe('What the practice says about itself, in paragraphs, per language'),
   "defaultLocale": zod.enum(['ar', 'de', 'en']),
-  "directions": zod.record(zod.string(), zod.string()).describe('Bus, parking, lift and entrance, per language'),
+  "directions": zod.record(zod.string(), zod.string()).describe('How to find the practice, per language'),
+  "highlights": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What the practice stands for, beside about'),
   "legalNoticeUrl": zod.string().nullable(),
   "locales": zod.array(zod.enum(['ar', 'de', 'en'])).describe('The languages to write texts in'),
   "privacyPolicyUrl": zod.string().nullable(),
   "published": zod.boolean().describe('Whether visitors see the page, and patients book online'),
   "requiredLinks": zod.array(zod.enum(['privacyPolicyUrl', 'legalNoticeUrl'])).describe('The legal pages this market asks for before the page is public'),
-  "showDirections": zod.boolean(),
+  "showDirections": zod.boolean().describe('The directions and the notes for a visit'),
   "showOpeningHours": zod.boolean(),
   "showServices": zod.boolean().describe('While hidden, patients cannot book online'),
-  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)')
+  "showTeam": zod.boolean().describe('Only doctors who agreed are on the page (BR-24)'),
+  "tagline": zod.record(zod.string(), zod.string()).describe('The sentence below the practice\'s name, per language'),
+  "visitNotes": zod.array(zod.object({
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
+  "text": zod.record(zod.string(), zod.string()).describe('One or two sentences per language'),
+  "title": zod.record(zod.string(), zod.string()).describe('The title per language')
+})).describe('What to know before a visit')
 })
 
 /**

@@ -12,8 +12,18 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf } from '../../common/time/convert.js';
-import { LINE_TEXT, storedTexts, textsOf } from '../practice-setup/domain/practice-setup.rules.js';
+import {
+  LINE_TEXT,
+  storedTexts,
+  textsOf,
+  withOtherLanguages,
+} from '../practice-setup/domain/practice-setup.rules.js';
 import { validationFailed } from '../practice-setup/practice-setup.errors.js';
+import {
+  type DoctorPageColumns,
+  type DoctorPageRevisions,
+  doctorPageStateOf,
+} from './domain/doctor-page.rules.js';
 import { MAX_DOCTOR_PROFILES, SPECIALTY_MAX, titleOf } from './domain/doctor-profile.rules.js';
 import type {
   DoctorProfileDto,
@@ -22,6 +32,7 @@ import type {
   DoctorProfilesDto,
 } from './doctor-profiles.dto.js';
 import { endConsentOf, type Revoked } from './consent-end.js';
+import { DOCTOR_PAGE } from './doctor-pages.service.js';
 import { requireStillManaging } from './management-lock.js';
 
 /** The audit actions of the doctors' profiles, each with the doctor as its subject. */
@@ -43,11 +54,12 @@ const PROFILE = {
   specialty: true,
   languages: true,
   hiddenAt: true,
+  ...DOCTOR_PAGE,
   membership: { select: { id: true, status: true } },
   consents: { where: { type: 'PUBLIC_PROFILE', withdrawnAt: null }, select: { id: true } },
 } as const;
 
-interface ProfileRow {
+interface ProfileRow extends DoctorPageColumns, DoctorPageRevisions {
   readonly id: string;
   readonly title: string | null;
   readonly firstName: string;
@@ -71,6 +83,7 @@ function viewOf(row: ProfileRow): DoctorProfileDto {
     consent: row.consents.length > 0,
     // A deactivated member is no longer this doctor's account: its link went with it.
     membershipId: row.membership?.status === 'ACTIVE' ? row.membership.id : null,
+    page: doctorPageStateOf(row),
   };
 }
 
@@ -93,14 +106,18 @@ export class DoctorProfiles {
     const db = this.txHost.tx;
     const settings = await db.practiceSettings.findUniqueOrThrow({
       where: { id: 1 },
-      select: { supportedLocales: true },
+      select: { supportedLocales: true, defaultLocale: true },
     });
     const rows = await db.staffMember.findMany({
       where: { isProvider: true },
       select: PROFILE,
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
     });
-    return { doctors: rows.map(viewOf), locales: settings.supportedLocales };
+    return {
+      doctors: rows.map(viewOf),
+      locales: settings.supportedLocales,
+      defaultLocale: settings.defaultLocale,
+    };
   }
 
   async create(
@@ -109,7 +126,7 @@ export class DoctorProfiles {
     ip: string | undefined,
   ): Promise<DoctorProfileDto> {
     const { practice, staff } = requirePracticeContext(this.cls);
-    const specialty = await this.specialtyOf(input.specialty ?? {});
+    const { value: specialty } = await this.specialtyOf(input.specialty ?? {});
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     const id = await this.txHost.withTransaction(async () => {
       const db = this.txHost.tx;
@@ -159,9 +176,16 @@ export class DoctorProfiles {
       if (staff !== undefined) await requireStillManaging(this.txHost, staff.membershipId);
       // NO KEY: slots and working hours that name the doctor do not wait for it (consent-end.ts).
       const rows = await db.$queryRaw<
-        { hidden: boolean; title: string | null; first_name: string; last_name: string }[]
+        {
+          hidden: boolean;
+          title: string | null;
+          first_name: string;
+          last_name: string;
+          specialty: unknown;
+        }[]
       >`
-          SELECT hidden_at IS NOT NULL AS hidden, title, first_name, last_name FROM staff_members
+          SELECT hidden_at IS NOT NULL AS hidden, title, first_name, last_name, specialty
+          FROM staff_members
           WHERE id = ${doctorId}::uuid AND is_provider FOR NO KEY UPDATE`;
       const row = rows[0];
       if (row === undefined) throw new DomainException('NOT_FOUND');
@@ -169,7 +193,9 @@ export class DoctorProfiles {
         ...(input.title === undefined ? {} : { title: titleOf(input.title) }),
         ...(input.firstName === undefined ? {} : { firstName: input.firstName.trim() }),
         ...(input.lastName === undefined ? {} : { lastName: input.lastName.trim() }),
-        ...(specialty === undefined ? {} : { specialty }),
+        ...(specialty === undefined
+          ? {}
+          : { specialty: withOtherLanguages(specialty.value, row.specialty, specialty.locales) }),
         ...(input.languages === undefined ? {} : { languages: [...input.languages] }),
       };
       const hide = input.hidden !== undefined && input.hidden !== row.hidden;
@@ -184,6 +210,8 @@ export class DoctorProfiles {
         data: {
           ...fields,
           ...(hide ? { hiddenAt: input.hidden ? dbInstantOf(now) : null } : {}),
+          // A page the doctor still has open shows the old name: its yes is none to the new one.
+          ...(renamed ? { pageRevision: { increment: 1 } } : {}),
         },
       });
       const record = (action: string): Promise<void> =>
@@ -216,10 +244,11 @@ export class DoctorProfiles {
     return this.one(doctorId);
   }
 
-  /** The specialty per language of the practice, all optional. */
-  private async specialtyOf(
-    input: Readonly<Record<string, unknown>>,
-  ): Promise<Record<string, string>> {
+  /** The specialty per language of the practice, all optional, and which languages those are. */
+  private async specialtyOf(input: Readonly<Record<string, unknown>>): Promise<{
+    readonly value: Readonly<Record<string, string>>;
+    readonly locales: readonly string[];
+  }> {
     const settings = await this.txHost.tx.practiceSettings.findUniqueOrThrow({
       where: { id: 1 },
       select: { supportedLocales: true },
@@ -230,7 +259,7 @@ export class DoctorProfiles {
       pattern: LINE_TEXT,
     });
     if (specialty.problems.length > 0) throw validationFailed(specialty.problems);
-    return specialty.value;
+    return { value: specialty.value, locales: settings.supportedLocales };
   }
 
   private async one(doctorId: string): Promise<DoctorProfileDto> {

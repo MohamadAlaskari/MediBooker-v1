@@ -16,6 +16,7 @@ import { PRACTICE_A, practiceRoute } from '../support/practice-routes.js';
 import { problemWithoutRequestId } from '../support/problem.js';
 import {
   keyPathsOf,
+  PUBLIC_DOCTOR_KEY_PATHS,
   PUBLIC_PRACTICE_KEY_PATHS,
   publicPracticeRows,
 } from '../support/public-practice-rows.js';
@@ -37,7 +38,12 @@ const client = {
   openingHours: { findMany: () => Promise.resolve(ROWS.openingHours) },
   specialDay: { findMany: () => Promise.resolve(ROWS.specialDays) },
   service: { findMany: () => Promise.resolve(ROWS.services) },
-  staffMember: { findMany: () => Promise.resolve(ROWS.team) },
+  staffMember: {
+    findMany: () => Promise.resolve(ROWS.team),
+    findFirst: ({ where }: { where: { id: string } }) =>
+      Promise.resolve(ROWS.team.find(({ id }) => id === where.id) ?? null),
+  },
+  membership: { findFirst: () => Promise.resolve(ROWS.receptionTeam ? { id: PRACTICE_A } : null) },
 };
 
 const PUBLISHED_SLUGS = ['al-noor', 'lindenhof', 'the-third'];
@@ -171,6 +177,20 @@ describe('GET /api/v1/public/practices/:slug without a database', () => {
       const response = await request(app.getHttpServer()).get(`${PATH}/al-noor`).expect(200);
       expect(keyPathsOf(response.body)).toEqual(PUBLIC_PRACTICE_KEY_PATHS);
       expect(response.body).toMatchObject({ slug: 'al-noor', openNow: true });
+    });
+
+    it('answers the page about a doctor, and 404 for anybody else (BR-24)', async () => {
+      const doctor = `${PATH}/al-noor/team/${ROWS.team[0]?.id ?? ''}`;
+      const response = await request(app.getHttpServer())
+        .get(doctor)
+        .set('Accept-Language', 'en')
+        .expect(200);
+      expect(keyPathsOf(response.body)).toEqual(PUBLIC_DOCTOR_KEY_PATHS);
+      expect(response.headers['content-language']).toBe('en');
+      expect(response.headers['cache-control']).toBe('no-store');
+      for (const other of ['00000000-0000-4000-8400-0000000000ff', 'no-id']) {
+        await request(app.getHttpServer()).get(`${PATH}/al-noor/team/${other}`).expect(404);
+      }
     });
 
     it('leases the client for the public purpose and releases it', async () => {

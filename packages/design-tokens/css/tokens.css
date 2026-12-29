@@ -43,6 +43,9 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
+  --text-display-large: 3rem;
+  --text-display-large--line-height: 3.5rem;
+  --text-display-large--font-weight: var(--font-weight-bold);
   --text-display: 2rem;
   --text-display--line-height: 2.5rem;
   --text-display--font-weight: var(--font-weight-bold);
@@ -504,6 +507,7 @@
 :root,
 :lang(en) {
   --font-sans: var(--font-inter, 'Inter'), var(--font-noto-sans-arabic, 'Noto Sans Arabic'), sans-serif;
+  --text-display-large--line-height: 3.5rem;
   --text-display--line-height: 2.5rem;
   --text-heading-h1--line-height: 2.25rem;
   --text-heading-h2--line-height: 1.75rem;
@@ -519,6 +523,7 @@
 
 :lang(ar) {
   --font-sans: var(--font-noto-sans-arabic, 'Noto Sans Arabic'), var(--font-inter, 'Inter'), sans-serif;
+  --text-display-large--line-height: 4.5rem;
   --text-display--line-height: 3rem;
   --text-heading-h1--line-height: 2.75rem;
   --text-heading-h2--line-height: 2.25rem;

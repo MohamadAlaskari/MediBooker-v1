@@ -13,7 +13,7 @@ import { handleDeskLists } from './desk-lists-stub.ts';
 import { handleDesk } from './desk-stub.ts';
 import { handleInvitations } from './invitation-stub.ts';
 import { API_STUB_PORT, GERMAN_API_STUB_PORT } from './ports.ts';
-import { PRACTICES } from './practices.ts';
+import { doctorIn, PRACTICES } from './practices.ts';
 import { handleProfiles } from './profile-stub.ts';
 import { handleSchedule } from './schedule-stub.ts';
 import { handleSettings, installationFor } from './settings-stub.ts';
@@ -21,7 +21,8 @@ import { handleSetup } from './setup-stub.ts';
 import { handleTeam } from './team-stub.ts';
 
 const INSTALLATION_PATH = '/api/v1/public/installation';
-const PATH = /^\/api\/v1\/public\/practices\/([^/]+)$/;
+/** A practice, and behind it one of its doctors. */
+const PATH = /^\/api\/v1\/public\/practices\/([^/]+)(?:\/team\/([^/]+))?$/;
 // A Map and a type check: the slug comes from the URL, and `__proto__` is no practice.
 const PRACTICE_BY_SLUG = new Map(Object.entries(PRACTICES));
 const forwardedFor = new Set<string>();
@@ -54,7 +55,7 @@ function answerPublic(
     else respond(response, 200, installationFor(installation, owner, language));
     return;
   }
-  const slug = PATH.exec(pathname)?.[1] ?? '';
+  const [, slug = '', doctorId] = PATH.exec(pathname) ?? [];
   if (slug === 'broken') {
     problem(response, 'SERVICE_UNAVAILABLE', {}, { 'Retry-After': PRACTICE_RETRY_AFTER_SECONDS });
     return;
@@ -65,7 +66,12 @@ function answerPublic(
     problem(response, 'NOT_FOUND');
     return;
   }
-  respond(response, 200, publicPracticeFor(owner, answer(language ?? 'ar')));
+  const practice = publicPracticeFor(owner, answer(language ?? 'ar'));
+  if (doctorId === undefined) respond(response, 200, practice);
+  // Only who is listed and agreed to a page has one (BR-24).
+  else if (practice.team.some(({ id, hasPage }) => id === doctorId && hasPage)) {
+    respond(response, 200, doctorIn(language ?? 'ar'));
+  } else problem(response, 'NOT_FOUND');
 }
 
 function serve(slug: string, port: number): void {

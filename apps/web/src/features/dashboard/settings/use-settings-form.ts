@@ -9,6 +9,9 @@ import { useInvalidatePractice } from '../setup-parts';
 import type { SaveBarProps } from './save-bar';
 import { isEmpty, refusalOf } from './settings-view';
 
+/** What takes the focus when something is wrong: a field, or the button that opens an entry. */
+const REFUSED = '[aria-invalid="true"], [data-refused="true"]';
+
 /** What is wrong, by the field's name as the API writes it: `name.ar`, `phone`. */
 export type FieldTexts = Readonly<Record<string, string>>;
 
@@ -32,7 +35,7 @@ export interface SettingsForm<Draft> {
   /** What the page shows: what is saved, with what was changed since. */
   readonly draft: Draft;
   readonly errors: FieldTexts;
-  /** Changes some fields, and takes back what was said about `field`. */
+  /** Changes some fields, and takes back what was said about `field`, or a list's entries. */
   readonly change: (edits: Partial<Draft>, field?: string) => void;
   /** Shows what is wrong and moves the focus to the first of it. */
   readonly refuse: (errors: FieldTexts) => void;
@@ -70,7 +73,7 @@ export function useSettingsForm<Saved, Draft extends object, Patch extends objec
   const isUnsaved = !isEmpty(changes);
 
   useEffect(() => {
-    if (refusals > 0) ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (refusals > 0) ref.current?.querySelector<HTMLElement>(REFUSED)?.focus();
   }, [refusals]);
 
   const refuse = (found: FieldTexts): void => {
@@ -112,8 +115,10 @@ export function useSettingsForm<Saved, Draft extends object, Patch extends objec
     refuse,
     change: (next, field) => {
       setEdits({ ...edits, ...next });
-      if (field !== undefined && errors[field] !== undefined) {
-        setErrors(Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field)));
+      if (field !== undefined) {
+        const isLeft = ([name]: [string, string]): boolean =>
+          name !== field && !name.startsWith(`${field}[`);
+        setErrors(Object.fromEntries(Object.entries(errors).filter(isLeft)));
       }
       // Never a save that still runs: its answer is needed.
       if (mutation.isError) mutation.reset();

@@ -1,4 +1,6 @@
 import type {
+  PageIcon,
+  PublicDoctorDto,
   PublicOpeningHoursDto,
   PublicPracticeDto,
   PublicSpecialDayDto,
@@ -6,10 +8,56 @@ import type {
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
 import type { PracticeFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 
 /** Whether patients book online here: a practice that hides its services takes no booking (M01). */
 export function takesBookings({ services }: Pick<PublicPracticeDto, 'services'>): boolean {
   return services.length > 0;
+}
+
+/** Whether there is something to read about the practice: its own words, or what it stands for. */
+export function hasAbout({
+  about,
+  highlights,
+}: Pick<PublicPracticeDto, 'about' | 'highlights'>): boolean {
+  return about !== null || highlights.length > 0;
+}
+
+/** A practice's own words, one entry per paragraph: an empty line starts a new one. */
+export function paragraphsOf(text: string): readonly string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== '');
+}
+
+/** What the pictures of the first screen show, besides the practice's own. */
+const COMMON_ICONS: readonly PageIcon[] = [
+  'stethoscope',
+  'heart-pulse',
+  'activity',
+  'shield-check',
+  'calendar-check',
+  'clock',
+  'users',
+  'heart-handshake',
+];
+
+/** Eight different pictures for the first screen: of its services, of what it stands for, and common ones. */
+export function heroIconsOf({
+  services,
+  highlights,
+}: Pick<PublicPracticeDto, 'services' | 'highlights'>): readonly PageIcon[] {
+  const own = [...services, ...highlights].map(({ icon }) => icon);
+  return [...new Set([...own, ...COMMON_ICONS])].slice(0, COMMON_ICONS.length);
+}
+
+/** Which languages people speak here: those of the page, and those of the team it shows. */
+export function spokenLanguagesOf({
+  supportedLocales,
+  team,
+}: Pick<PublicPracticeDto, 'supportedLocales' | 'team'>): readonly string[] {
+  return [...new Set([...supportedLocales, ...team.flatMap(({ languages }) => languages)])];
 }
 
 /** What the status badge says, as a message key with its arguments. */
@@ -42,10 +90,15 @@ export function isoWeekdayOf(isoDate: string): number {
   return weekday === 0 ? 7 : weekday;
 }
 
+export interface OpenRange {
+  readonly from: string;
+  readonly to: string;
+}
+
 export interface OpeningRow {
   readonly weekday: number;
   readonly name: string;
-  readonly ranges: readonly { readonly from: string; readonly to: string }[];
+  readonly ranges: readonly OpenRange[];
   readonly isToday: boolean;
 }
 
@@ -69,6 +122,21 @@ export function openingRowsOf(
       }));
     return { weekday, name: format.weekday(weekday), ranges, isToday: weekday === todayWeekday };
   });
+}
+
+/** Today's hours, none when it is closed: a special day replaces those of its weekday. */
+export function todayRangesOf(
+  practice: Parameters<typeof openingRowsOf>[0] & Pick<PublicPracticeDto, 'specialDays'>,
+  format: PracticeFormat,
+): readonly OpenRange[] {
+  const special = practice.specialDays.find(({ date }) => date === practice.today);
+  if (special === undefined) {
+    return openingRowsOf(practice, format).find(({ isToday }) => isToday)?.ranges ?? [];
+  }
+  const { closed, opensAt, closesAt } = special;
+  return closed || opensAt === null || closesAt === null
+    ? []
+    : [{ from: format.clock(opensAt), to: format.clock(closesAt) }];
 }
 
 export type SpecialDayLine =
@@ -103,15 +171,6 @@ export function specialDayLineOf(day: PublicSpecialDayDto, format: PracticeForma
     : { key: 'specialOpenLabel', date, from, to, label: isolate(label) };
 }
 
-/** First letters only, as text: photos need their own consent (BR-24). */
-export function initialsOf(member: Pick<PublicTeamMemberDto, 'firstName' | 'lastName'>): string {
-  const segments = new Intl.Segmenter();
-  return [member.firstName, member.lastName]
-    .map((name) => segments.segment(name.trim())[Symbol.iterator]().next().value?.segment ?? '')
-    .join('')
-    .toLocaleUpperCase();
-}
-
 export function fullNameOf(
   member: Pick<PublicTeamMemberDto, 'title' | 'firstName' | 'lastName'>,
 ): string {
@@ -121,7 +180,10 @@ export function fullNameOf(
 }
 
 /** Whom a person can choose in a picker of free times. */
-export function doctorsOf(team: readonly PublicTeamMemberDto[]): readonly {
+export function doctorsOf(
+  team: readonly PublicTeamMemberDto[],
+  locale: string,
+): readonly {
   readonly id: string;
   readonly name: string;
   readonly initials: string;
@@ -131,7 +193,7 @@ export function doctorsOf(team: readonly PublicTeamMemberDto[]): readonly {
     .map((member) => ({
       id: member.id,
       name: fullNameOf(member),
-      initials: initialsOf(member),
+      initials: initialsOf(member.firstName, member.lastName, locale),
     }));
 }
 
@@ -161,16 +223,40 @@ export function mapsHref(address: string): string {
   return `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`;
 }
 
+/** What a search engine shows below a title, about: it cuts what is longer. */
+const DESCRIPTION_LENGTH = 160;
+
+/** The start of a text on one line, up to a word's end. */
+function startOf(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= DESCRIPTION_LENGTH) return line;
+  const start = line.slice(0, DESCRIPTION_LENGTH);
+  return `${start.slice(0, Math.max(start.lastIndexOf(' '), 1))}…`;
+}
+
+/** The practice in one sentence: its own, or the start of what it wrote about itself. */
+export function descriptionOf({
+  tagline,
+  about,
+}: Pick<PublicPracticeDto, 'tagline' | 'about'>): string | undefined {
+  return tagline ?? (about === null ? undefined : startOf(about));
+}
+
+/** For a script in the page: `<` is escaped, so no text a practice wrote ends it. */
+function jsonLd(data: Readonly<Record<string, unknown>>): string {
+  return JSON.stringify({ '@context': 'https://schema.org', ...data }).replaceAll('<', '\\u003c');
+}
+
 const SCHEMA_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Structured data for search engines; `<` is escaped, so no text a practice wrote ends the script. */
+/** Structured data for search engines. */
 export function practiceJsonLd(practice: PublicPracticeDto, url: string): string {
-  const data = {
-    '@context': 'https://schema.org',
+  const description = descriptionOf(practice);
+  return jsonLd({
     '@type': 'MedicalClinic',
     name: practice.name,
     url,
-    ...(practice.about === null ? {} : { description: practice.about }),
+    ...(description === undefined ? {} : { description }),
     ...(practice.phone === null ? {} : { telephone: practice.phone }),
     ...(practice.email === null ? {} : { email: practice.email }),
     ...(practice.address === null
@@ -182,6 +268,23 @@ export function practiceJsonLd(practice: PublicPracticeDto, url: string): string
       opens: hours.opensAt,
       closes: hours.closesAt,
     })),
-  };
-  return JSON.stringify(data).replaceAll('<', '\\u003c');
+  });
+}
+
+/** The same for the page about a doctor: a person who works at the practice. */
+export function doctorJsonLd(
+  doctor: PublicDoctorDto,
+  practice: Pick<PublicPracticeDto, 'name'>,
+  urls: { readonly doctor: string; readonly practice: string },
+): string {
+  const job = doctor.specialty ?? doctor.position;
+  return jsonLd({
+    '@type': 'Person',
+    name: fullNameOf(doctor),
+    url: urls.doctor,
+    ...(job === null ? {} : { jobTitle: job }),
+    ...(doctor.about === null ? {} : { description: startOf(doctor.about) }),
+    knowsLanguage: doctor.languages,
+    worksFor: { '@type': 'MedicalClinic', name: practice.name, url: urls.practice },
+  });
 }

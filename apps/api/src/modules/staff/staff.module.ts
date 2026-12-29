@@ -5,6 +5,7 @@ import { TenancyModule } from '../../common/tenancy/tenancy.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { DoctorProfilesController, PublicProfileController } from './doctor-profiles.controller.js';
+import { DoctorPages } from './doctor-pages.service.js';
 import { DoctorProfiles } from './doctor-profiles.service.js';
 import { PublicProfiles } from './public-profiles.service.js';
 import { MembershipController } from './staff.controller.js';
@@ -17,7 +18,8 @@ import { Team } from './team.service.js';
 /**
  * The staff of a practice (A04): the own membership, the operator's role command, the team page of
  * practice management (M03 part 1, D17), its invitations (M03 part 2a, E09), and the doctors'
- * profiles with each person's own consent to the listing on the practice's page (part 2b, BR-24).
+ * profiles with each person's own consent to the listing on the practice's page (part 2b, BR-24)
+ * and to the page about them (M01 part 2).
  */
 @Module({
   imports: [AuthModule, PlatformDatabaseModule, SecurityModule, TenancyModule, NotificationsModule],
@@ -28,7 +30,7 @@ import { Team } from './team.service.js';
     TeamController,
     StaffInvitationsController,
   ],
-  providers: [StaffRoles, Team, StaffInvitations, DoctorProfiles, PublicProfiles],
+  providers: [StaffRoles, Team, StaffInvitations, DoctorProfiles, DoctorPages, PublicProfiles],
   exports: [StaffRoles],
 })
 export class StaffModule {}

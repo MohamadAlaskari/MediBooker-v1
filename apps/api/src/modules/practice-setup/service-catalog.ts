@@ -15,6 +15,7 @@ import {
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
 import { displayNameOf } from '../appointments/desk-rows.js';
+import { DEFAULT_SERVICE_ICON, pageIconOf } from './domain/page-icons.js';
 import {
   type FieldProblem,
   LINE_TEXT,
@@ -22,6 +23,7 @@ import {
   SERVICE_DESCRIPTION_MAX,
   SERVICE_NAME_MAX,
   textsOf,
+  withOtherLanguages,
 } from './domain/practice-setup.rules.js';
 import { validationFailed } from './practice-setup.errors.js';
 import type {
@@ -45,6 +47,7 @@ const SERVICE_FIELDS = {
   id: true,
   name: true,
   description: true,
+  icon: true,
   durationMinutes: true,
   bufferMinutes: true,
   referralRequired: true,
@@ -146,6 +149,7 @@ export class ServiceCatalog {
         data: {
           name: name.value,
           description: description.value,
+          icon: input.icon ?? DEFAULT_SERVICE_ICON,
           durationMinutes: input.durationMinutes,
           bufferMinutes: input.bufferMinutes ?? 0,
           referralRequired: input.referralRequired ?? false,
@@ -207,11 +211,23 @@ export class ServiceCatalog {
     if (problems.length > 0) throw validationFailed(problems);
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.txHost.withTransaction(async () => {
-      const { count } = await this.txHost.tx.service.updateMany({
+      const tx = this.txHost.tx;
+      // Locked, so that the texts it keeps are those of the change before this one.
+      const [stored] = await tx.$queryRaw<{ name: unknown; description: unknown }[]>`
+        SELECT name, description FROM services WHERE id = ${serviceId}::uuid FOR NO KEY UPDATE`;
+      if (stored === undefined) throw new DomainException('NOT_FOUND');
+      await tx.service.update({
         where: { id: serviceId },
         data: {
-          ...(name === undefined ? {} : { name: name.value }),
-          ...(description === undefined ? {} : { description: description.value }),
+          ...(name === undefined
+            ? {}
+            : { name: withOtherLanguages(name.value, stored.name, locales) }),
+          ...(description === undefined
+            ? {}
+            : {
+                description: withOtherLanguages(description.value, stored.description, locales),
+              }),
+          ...(input.icon === undefined ? {} : { icon: input.icon }),
           ...(input.durationMinutes === undefined
             ? {}
             : { durationMinutes: input.durationMinutes }),
@@ -225,8 +241,8 @@ export class ServiceCatalog {
           ...(insurance === undefined ? {} : { allowedInsuranceTypes: insurance.value }),
           ...(input.active === undefined ? {} : { active: input.active }),
         },
+        select: { id: true },
       });
-      if (count === 0) throw new DomainException('NOT_FOUND');
       await this.audit.record({
         userId,
         action: SERVICE_AUDIT.update,
@@ -381,6 +397,7 @@ export class ServiceCatalog {
       readonly id: string;
       readonly name: unknown;
       readonly description: unknown;
+      readonly icon: string;
       readonly durationMinutes: number;
       readonly bufferMinutes: number;
       readonly referralRequired: boolean;
@@ -394,6 +411,7 @@ export class ServiceCatalog {
       id: service.id,
       name: service.name as Readonly<Record<string, string>>,
       description: service.description as Readonly<Record<string, string>>,
+      icon: pageIconOf(service.icon, DEFAULT_SERVICE_ICON),
       durationMinutes: service.durationMinutes,
       bufferMinutes: service.bufferMinutes,
       referralRequired: service.referralRequired,

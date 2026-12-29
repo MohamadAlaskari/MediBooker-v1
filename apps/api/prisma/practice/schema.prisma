@@ -119,10 +119,16 @@ model PracticeSettings {
 model PracticePage {
   /// class: public (always 1; CHECK in the migration)
   id               Int      @id @default(1) @db.SmallInt
+  /// class: public (per locale: one sentence below the name)
+  tagline          Json     @default("{}")
   /// class: public (per locale)
   about            Json     @default("{}")
+  /// class: public (what the practice stands for: at most 4 of { icon, title and text per locale })
+  highlights       Json     @default("[]")
   /// class: public (per locale)
   directions       Json     @default("{}")
+  /// class: public (what to know before a visit: at most 6, as highlights)
+  visitNotes       Json     @default("[]") @map("visit_notes")
   /// class: public
   showServices     Boolean  @default(true) @map("show_services")
   /// class: public
@@ -203,6 +209,8 @@ model Service {
   name                  Json
   /// class: public (per locale)
   description           Json     @default("{}")
+  /// class: public (one of the icons of page-icons.ts; its form: CHECK in the migration)
+  icon                  String   @default("stethoscope")
   /// class: public (5 to 480; CHECK in the migration)
   durationMinutes       Int      @map("duration_minutes") @db.SmallInt
   /// class: public (BR-27: minutes its doctor stays free after it, 0 to 120; CHECK in the migration)
@@ -232,27 +240,37 @@ model Service {
 /// consent and without hiddenAt (BR-24). The link to an account arrives with the memberships (A01).
 model StaffMember {
   /// class: personal
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// class: personal (for example Dr.)
-  title      String?
+  title              String?
   /// class: personal
-  firstName  String    @map("first_name")
+  firstName          String    @map("first_name")
   /// class: personal
-  lastName   String    @map("last_name")
+  lastName           String    @map("last_name")
   /// class: personal (per locale)
-  position   Json      @default("{}")
+  position           Json      @default("{}")
   /// class: personal
-  isProvider Boolean   @default(false) @map("is_provider")
+  isProvider         Boolean   @default(false) @map("is_provider")
   /// class: personal (per locale)
-  specialty  Json      @default("{}")
+  specialty          Json      @default("{}")
   /// class: personal
-  languages  String[]  @default([])
+  languages          String[]  @default([])
+  /// class: personal (the page about the doctor, per locale; public once the doctor agreed, BR-24)
+  about              Json      @default("{}")
+  /// class: personal (per locale, at most 8)
+  focusAreas         Json      @default("[]") @map("focus_areas")
+  /// class: personal (a period and a title per locale, at most 10)
+  career             Json      @default("[]")
+  /// class: personal (counts the changes of the three above, and of the name)
+  pageRevision       Int       @default(0) @map("page_revision")
+  /// class: personal (the revision the doctor agreed to; public only while it is the current one)
+  pageAgreedRevision Int?      @map("page_agreed_revision")
   /// class: personal (practice management hid the profile; nobody can consent for someone else)
-  hiddenAt   DateTime? @map("hidden_at") @db.Timestamptz(3)
+  hiddenAt           DateTime? @map("hidden_at") @db.Timestamptz(3)
   /// class: personal
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// class: personal
-  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   consents               StaffConsent[]
   availabilityRules      AvailabilityRule[]
@@ -503,37 +521,37 @@ enum AppointmentStatus {
 /// person booked can reveal a condition, so all of this is health data.
 model Appointment {
   /// class: health
-  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// class: health
-  patientId             String            @map("patient_id") @db.Uuid
+  patientId                    String            @map("patient_id") @db.Uuid
   /// class: health (the first slot of its time)
-  slotId                String            @map("slot_id") @db.Uuid
+  slotId                       String            @map("slot_id") @db.Uuid
   /// class: health (the end of the visit: its start and the service's duration at booking, BR-27)
-  endsAt                DateTime          @map("ends_at") @db.Timestamptz(3)
+  endsAt                       DateTime          @map("ends_at") @db.Timestamptz(3)
   /// class: health
-  serviceId             String            @map("service_id") @db.Uuid
+  serviceId                    String            @map("service_id") @db.Uuid
   /// class: health
-  status                AppointmentStatus @default(BOOKED)
+  status                       AppointmentStatus @default(BOOKED)
   /// class: health (encrypted with this practice's data key, bound to this row)
-  patientNoteEncrypted  String?           @map("patient_note_encrypted")
+  patientNoteEncrypted         String?           @map("patient_note_encrypted")
   /// class: personal (the account that booked: from FA01 not always the patient's own)
-  bookedById            String            @map("booked_by_id") @db.Uuid
+  bookedById                   String            @map("booked_by_id") @db.Uuid
   /// class: health
-  bookedAt              DateTime          @map("booked_at") @db.Timestamptz(3)
+  bookedAt                     DateTime          @map("booked_at") @db.Timestamptz(3)
   /// class: health (set exactly when the status is CANCELLED; CHECK in the migration)
-  cancelledAt           DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  cancelledAt                  DateTime?         @map("cancelled_at") @db.Timestamptz(3)
   /// class: personal (the account that cancelled)
-  cancelledById         String?           @map("cancelled_by_id") @db.Uuid
+  cancelledById                String?           @map("cancelled_by_id") @db.Uuid
   /// class: health (only a cancel by the practice has one, BR-04; sealed like the note; CHECK in the migration)
-  cancelReasonEncrypted String?           @map("cancel_reason_encrypted")
+  cancelReasonEncrypted        String?           @map("cancel_reason_encrypted")
   /// class: health (why the team booked past the practice's limit, BR-02; sealed like the note)
-  limitOverrideReasonEncrypted String?    @map("limit_override_reason_encrypted")
+  limitOverrideReasonEncrypted String?           @map("limit_override_reason_encrypted")
   /// class: health (when the team checked the patient in, BR-11; set exactly for CHECKED_IN and COMPLETED)
-  checkedInAt           DateTime?         @map("checked_in_at") @db.Timestamptz(3)
+  checkedInAt                  DateTime?         @map("checked_in_at") @db.Timestamptz(3)
   /// class: health (when the team completed the visit, BR-11; set exactly for COMPLETED)
-  completedAt           DateTime?         @map("completed_at") @db.Timestamptz(3)
+  completedAt                  DateTime?         @map("completed_at") @db.Timestamptz(3)
   /// class: health (the appointment this one replaced, BR-05)
-  rescheduledFromId     String?           @unique(map: "appointments_rescheduled_from_id_key") @map("rescheduled_from_id") @db.Uuid
+  rescheduledFromId            String?           @unique(map: "appointments_rescheduled_from_id_key") @map("rescheduled_from_id") @db.Uuid
 
   patient         Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
   slot            Slot         @relation("AppointmentStart", fields: [slotId], references: [id], onDelete: Restrict)
@@ -588,21 +606,21 @@ enum MembershipStatus {
 /// table through the integration outbox; this table decides.
 model Membership {
   /// class: personal
-  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// class: personal (the account in the platform database)
-  userId        String           @unique @map("user_id") @db.Uuid
+  userId          String           @unique @map("user_id") @db.Uuid
   /// class: personal (the doctor this account is: a doctor changes only its own hours, M04)
-  staffMemberId String?          @unique @map("staff_member_id") @db.Uuid
+  staffMemberId   String?          @unique @map("staff_member_id") @db.Uuid
   /// class: personal
   role            StaffRole
   /// class: personal (D17: services, team, settings, the audit log and exports)
   managesPractice Boolean          @default(false) @map("manages_practice")
   /// class: personal
-  status        MembershipStatus @default(ACTIVE)
+  status          MembershipStatus @default(ACTIVE)
   /// class: personal
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   /// class: personal
-  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   staffMember StaffMember?      @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
   invitations StaffInvitation[]

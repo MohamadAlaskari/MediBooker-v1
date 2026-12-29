@@ -21,6 +21,13 @@
     scroll-padding-bottom: calc(var(--spacing-16) * 2);
   }
 
+  /* The same above the bar that keeps booking within reach of a phone (PW14). */
+  @media (width < theme(--breakpoint-tablet)) {
+    html:has([data-slot='booking-bar']) {
+      scroll-padding-bottom: calc(var(--spacing-16) + var(--spacing-6));
+    }
+  }
+
   /* Times line up in columns; Arabic text must not be tracked (design-system skill). */
   .tabular-times {
     font-variant-numeric: tabular-nums;

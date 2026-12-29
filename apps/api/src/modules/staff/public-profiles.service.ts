@@ -13,13 +13,21 @@ import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import { storedTexts } from '../practice-setup/domain/practice-setup.rules.js';
+import {
+  type DoctorPageColumns,
+  type DoctorPageRevisions,
+  doctorPageStateOf,
+} from './domain/doctor-page.rules.js';
 import { consentStepOf } from './domain/doctor-profile.rules.js';
+import { DOCTOR_PAGE, doctorPageDtoOf } from './doctor-pages.service.js';
 import type { MyPublicProfileDto, PublicProfileDecisionDto } from './doctor-profiles.dto.js';
 
 /** The audit actions of a person's own decision, with their doctor as the subject (BR-24). */
 export const CONSENT_AUDIT = {
   give: 'staff.consent.give',
   withdraw: 'staff.consent.withdraw',
+  /** Agreeing to the page about oneself as it is now (M01 part 2). */
+  page: 'staff.page.agree',
 } as const;
 
 interface Decided {
@@ -30,7 +38,9 @@ interface Decided {
 /**
  * One's own profile on the practice's page (M03 part 2b, BR-24): what the page would show, and the
  * consent to it, given and withdrawn only by the person whose account is that doctor, effective at
- * once (the page is never cached, D2). A withdrawal is a revocation (ADR 0005 §8).
+ * once (the page is never cached, D2). A withdrawal is a revocation (ADR 0005 §8). With the consent
+ * the person agrees to the page about them as they read it: practice management may write it, but
+ * nothing of it is public before (M01 part 2, `DoctorPages`).
  */
 @Injectable()
 export class PublicProfiles {
@@ -69,12 +79,31 @@ export class PublicProfiles {
       if (doctorId !== input.doctorId) throw new DomainException('CONFLICT');
       // One decision at a time per profile: at most one consent in force (a partial unique index).
       // NO KEY: slots and working hours that name the doctor do not wait for it (consent-end.ts).
-      await db.$queryRaw`SELECT id FROM staff_members WHERE id = ${doctorId}::uuid FOR NO KEY UPDATE`;
+      const pages = await db.$queryRaw<(DoctorPageColumns & DoctorPageRevisions)[]>`
+        SELECT about, focus_areas AS "focusAreas", career, page_revision AS "pageRevision",
+          page_agreed_revision AS "pageAgreedRevision"
+        FROM staff_members WHERE id = ${doctorId}::uuid FOR NO KEY UPDATE`;
+      const page = pages[0];
+      if (page === undefined) throw new DomainException('NOT_FOUND');
+      // The profile the person read: words written since then are none they agreed to, and a new
+      // name counts the revision up too (`DoctorProfiles.update`).
+      if (input.consent && page.pageRevision !== input.pageRevision) {
+        throw new DomainException('CONFLICT');
+      }
       const active = await db.staffConsent.findFirst({
         where: { staffMemberId: doctorId, type: 'PUBLIC_PROFILE', withdrawnAt: null },
         select: { id: true, textVersion: true },
       });
       const step = consentStepOf(active, input.consent, PUBLIC_PROFILE_CONSENT_VERSION);
+      const record = (action: string): Promise<void> =>
+        this.audit.record({ userId, action, subjectId: doctorId, ipHash });
+      if (input.consent && doctorPageStateOf(page) === 'WAITING') {
+        await db.staffMember.update({
+          where: { id: doctorId },
+          data: { pageAgreedRevision: page.pageRevision },
+        });
+        await record(CONSENT_AUDIT.page);
+      }
       if (step.kind === 'KEEP') return { doctorId };
       const now = this.clock.now();
       if (step.kind !== 'GIVE') {
@@ -83,7 +112,13 @@ export class PublicProfiles {
           data: { withdrawnAt: dbInstantOf(now) },
         });
       }
-      if (step.kind !== 'WITHDRAW') {
+      if (step.kind === 'WITHDRAW') {
+        // With the consent goes the yes to the page: the next consent is one to words read then.
+        await db.staffMember.update({
+          where: { id: doctorId },
+          data: { pageAgreedRevision: null },
+        });
+      } else {
         await db.staffConsent.create({
           data: {
             staffMemberId: doctorId,
@@ -95,12 +130,7 @@ export class PublicProfiles {
           },
         });
       }
-      await this.audit.record({
-        userId,
-        action: step.kind === 'WITHDRAW' ? CONSENT_AUDIT.withdraw : CONSENT_AUDIT.give,
-        subjectId: doctorId,
-        ipHash,
-      });
+      await record(step.kind === 'WITHDRAW' ? CONSENT_AUDIT.withdraw : CONSENT_AUDIT.give);
       if (step.kind !== 'WITHDRAW') return { doctorId };
       // The doctor, not the row: a restore from before closes every consent of the doctor given
       // before now, also one an older text was renewed from (ADR 0005 §8).
@@ -128,6 +158,7 @@ export class PublicProfiles {
         specialty: true,
         languages: true,
         hiddenAt: true,
+        ...DOCTOR_PAGE,
         consents: {
           where: { type: 'PUBLIC_PROFILE', withdrawnAt: null },
           select: { textVersion: true, givenAt: true },
@@ -136,6 +167,10 @@ export class PublicProfiles {
     });
     if (doctor === null) throw new DomainException('NOT_FOUND');
     const page = await db.practicePage.findUnique({ where: { id: 1 }, select: { showTeam: true } });
+    const { supportedLocales, defaultLocale } = await db.practiceSettings.findUniqueOrThrow({
+      where: { id: 1 },
+      select: { supportedLocales: true, defaultLocale: true },
+    });
     const consent = doctor.consents[0];
     return {
       doctorId,
@@ -150,6 +185,9 @@ export class PublicProfiles {
           : { textVersion: consent.textVersion, givenAt: instantOf(consent.givenAt).toString() },
       hidden: doctor.hiddenAt !== null,
       teamShown: page?.showTeam ?? false,
+      page: doctorPageDtoOf(doctor),
+      locales: supportedLocales,
+      defaultLocale,
       textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
     };
   }

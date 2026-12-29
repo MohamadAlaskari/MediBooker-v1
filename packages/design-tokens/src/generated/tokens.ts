@@ -330,6 +330,13 @@ export const typography = {
   "en": {
     "fontStack": "\"Inter\", \"Noto Sans Arabic\", sans-serif",
     "styles": {
+      "displayLarge": {
+        "fontFamily": "Inter",
+        "fontSize": 48,
+        "lineHeight": 56,
+        "fontWeight": 700,
+        "letterSpacing": 0
+      },
       "display": {
         "fontFamily": "Inter",
         "fontSize": 32,
@@ -412,6 +419,13 @@ export const typography = {
   "ar": {
     "fontStack": "\"Noto Sans Arabic\", \"Inter\", sans-serif",
     "styles": {
+      "displayLarge": {
+        "fontFamily": "Noto Sans Arabic",
+        "fontSize": 48,
+        "lineHeight": 72,
+        "fontWeight": 700,
+        "letterSpacing": 0
+      },
       "display": {
         "fontFamily": "Noto Sans Arabic",
         "fontSize": 32,

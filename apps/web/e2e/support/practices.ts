@@ -2,7 +2,7 @@
  * The practices of the API stub: synthetic, one for each case a page must handle, each with an id of
  * its own. Typed by the generated client, so a change of the contract fails the type check here.
  */
-import type { PublicPracticeDto } from '@medibooker/api-client';
+import type { PublicDoctorDto, PublicPracticeDto } from '@medibooker/api-client';
 
 function idOf(number: number): string {
   return `40000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -15,6 +15,8 @@ const LINDENHOF_ID = idOf(6);
 
 export const SERVICE_ID = '10000000-0000-4000-8000-000000000001';
 export const DOCTOR_ID = '20000000-0000-4000-8000-000000000001';
+/** Listed, without a page of their own. */
+export const NURSE_ID = '20000000-0000-4000-8000-000000000002';
 
 const WEEKDAY_HOURS = [7, 1, 2, 3, 4].map((weekday) => ({
   weekday,
@@ -43,8 +45,23 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
     phone: '+966 11 000 0000',
     email: 'info@al-noor.example',
     address: '12 Al Noor Street, Building 4',
-    about: 'Family medicine and vaccinations for adults and children.',
-    directions: 'Bus 12, stop Al Noor Street. Parking behind the building.',
+    tagline: 'Medical care and vaccinations for the whole family.',
+    about:
+      'Al Noor Medical Centre looks after the families of the neighbourhood.\n\nWe take the time to explain every step.',
+    highlights: [
+      {
+        icon: 'users',
+        title: 'For the whole family',
+        text: 'Adults and children, from check-up to vaccination.',
+      },
+      { icon: 'activity', title: 'Diagnostics on site', text: 'Blood tests in one place.' },
+      { icon: 'clock', title: 'Time for your questions', text: null },
+    ],
+    directions: 'Bus 12, stop Al Noor Street.',
+    visitNotes: [
+      { icon: 'car', title: 'Parking behind the building', text: 'Free for patients.' },
+      { icon: 'accessibility', title: 'Step-free entrance and lift', text: null },
+    ],
     legalNoticeUrl: 'https://al-noor.example/legal',
     privacyPolicyUrl: 'https://al-noor.example/privacy',
     theme: {
@@ -64,6 +81,7 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
     services: [
       {
         id: SERVICE_ID,
+        icon: 'stethoscope',
         name: 'Check-up',
         description: 'Preventive care',
         durationMinutes: 30,
@@ -71,6 +89,7 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
       },
       {
         id: '10000000-0000-4000-8000-000000000002',
+        icon: 'syringe',
         name: 'Vaccination',
         description: null,
         durationMinutes: 15,
@@ -85,11 +104,25 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
         lastName: 'Mansour',
         specialty: 'General practitioner',
         position: null,
-        languages: ['ar', 'en'],
+        languages: ['ar', 'en', 'fr'],
         isProvider: true,
         photoUrl: null,
+        hasPage: true,
+      },
+      {
+        id: NURSE_ID,
+        title: null,
+        firstName: 'Omar',
+        lastName: 'Haddad',
+        specialty: null,
+        position: 'Nurse',
+        languages: ['ar'],
+        isProvider: false,
+        photoUrl: null,
+        hasPage: false,
       },
     ],
+    receptionTeam: true,
     ...overrides,
   };
 }
@@ -97,9 +130,19 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
 const ARABIC_TEXT: Partial<PublicPracticeDto> = {
   locale: 'ar',
   name: 'مركز النور الطبي',
-  about: 'طب الأسرة والتطعيمات للكبار والأطفال.',
+  tagline: 'رعاية طبية وتطعيمات للعائلة كلها.',
+  about: 'يعتني مركز النور الطبي بعائلات الحي.\n\nنأخذ الوقت الكافي لشرح كل خطوة.',
+  highlights: [
+    { icon: 'users', title: 'للعائلة كلها', text: 'للكبار والأطفال، من الفحص حتى التطعيم.' },
+    { icon: 'activity', title: 'فحوص في العيادة', text: 'تحاليل الدم في مكان واحد.' },
+    { icon: 'clock', title: 'وقت لأسئلتك', text: null },
+  ],
   address: 'شارع النور ١٢، المبنى ٤',
-  directions: 'الحافلة ١٢، محطة شارع النور. موقف خلف المبنى.',
+  directions: 'الحافلة ١٢، محطة شارع النور.',
+  visitNotes: [
+    { icon: 'car', title: 'مواقف خلف المبنى', text: 'مجانية للمرضى.' },
+    { icon: 'accessibility', title: 'مدخل بلا درجات ومصعد', text: null },
+  ],
 };
 
 function textOf(language: string): Partial<PublicPracticeDto> {
@@ -134,11 +177,22 @@ const IN_GERMANY: Partial<PublicPracticeDto> = {
 
 const GERMAN_TEXT: Partial<PublicPracticeDto> = {
   locale: 'de',
+  tagline: 'Ihre Hausarztpraxis an der Weser, für Vorsorge und Impfungen.',
   about: 'Hausärztliche Versorgung und Impfungen für Erwachsene und Kinder.',
-  directions: 'Straßenbahn 4, Haltestelle Beispielweg. Parkplätze hinter dem Haus.',
+  highlights: [
+    {
+      icon: 'heart-handshake',
+      title: 'Zeit für Ihre Fragen',
+      text: 'Wir erklären jeden Schritt, bevor wir beginnen.',
+    },
+    { icon: 'shield-check', title: 'Vorsorge und Impfungen', text: null },
+  ],
+  directions: 'Straßenbahn 4, Haltestelle Beispielweg.',
+  visitNotes: [{ icon: 'car', title: 'Parkplätze hinter dem Haus', text: null }],
   services: [
     {
       id: SERVICE_ID,
+      icon: 'stethoscope',
       name: 'Vorsorgeuntersuchung',
       description: 'Einmal im Jahr',
       durationMinutes: 30,
@@ -246,6 +300,7 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
       id: idOf(13),
       slug: 'hostile',
       name: '</script><script>window.pwned = true</script>',
+      tagline: null,
       about: '<img src=x onerror="window.pwned = true">',
       legalNoticeUrl: 'javascript:window.pwned = true',
       theme: { ...THEME, scale: Array.from({ length: 11 }, () => '#000;}</style><script>') },
@@ -256,12 +311,16 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
       slug: 'long-arabic',
       locale: 'ar',
       name: LONG_ARABIC.slice(0, 80),
+      tagline: LONG_ARABIC.slice(0, 160),
       about: LONG_ARABIC,
+      highlights: [{ icon: 'users', title: LONG_ARABIC.slice(0, 60), text: LONG_ARABIC }],
       address: LONG_ARABIC,
       directions: LONG_ARABIC,
+      visitNotes: [{ icon: 'bus', title: LONG_ARABIC.slice(0, 60), text: LONG_ARABIC }],
       services: [
         {
           id: '10000000-0000-4000-8000-000000000003',
+          icon: 'pill',
           name: LONG_ARABIC.slice(0, 120),
           description: LONG_ARABIC,
           durationMinutes: 45,
@@ -282,11 +341,17 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
     practice({
       id: idOf(17),
       slug: 'hidden',
+      tagline: null,
+      about: null,
+      highlights: [],
+      directions: null,
+      visitNotes: [],
       openNow: null,
       nextChangeAt: null,
       openingHours: [],
       specialDays: [],
       team: [],
+      receptionTeam: false,
       services: [],
     }),
   'an-der-weser': (language) =>
@@ -296,6 +361,39 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
       theme: { ...THEME, preset: 'OCEAN', initials: 'PW' },
     }),
 };
+
+const DOCTOR: PublicDoctorDto = {
+  id: DOCTOR_ID,
+  title: 'Dr.',
+  firstName: 'Lina',
+  lastName: 'Mansour',
+  specialty: 'General practitioner',
+  position: null,
+  languages: ['ar', 'en', 'fr'],
+  about: 'I listen first, and then explain each step.\n\nPrevention matters most to me.',
+  focusAreas: ['Diabetes care', 'Vaccinations'],
+  career: [
+    { period: '2019 –', title: 'Family doctor at Al Noor' },
+    { period: null, title: 'Medical degree' },
+  ],
+  locale: 'en',
+};
+
+/** The page about a doctor, in the language of the request. */
+export function doctorIn(language: string): PublicDoctorDto {
+  if (language !== 'ar') return DOCTOR;
+  return {
+    ...DOCTOR,
+    specialty: 'طب الأسرة',
+    about: 'أستمع أولًا، ثم أشرح كل خطوة.\n\nالوقاية أهم ما أعتني به.',
+    focusAreas: ['متابعة السكري', 'التطعيمات'],
+    career: [
+      { period: '2019 –', title: 'طبيبة أسرة في مركز النور' },
+      { period: null, title: 'دراسة الطب' },
+    ],
+    locale: 'ar',
+  };
+}
 
 /** The name of a service in each language: what an appointment carries. */
 export const SERVICE_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {

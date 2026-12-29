@@ -14,7 +14,11 @@ function setUp({
 }: { count?: number; publishedAt?: Date | null; name?: object } = {}) {
   const updateMany = vi.fn().mockResolvedValue({ count });
   const platform = {
-    practice: { findUniqueOrThrow: vi.fn().mockResolvedValue({ name, publishedAt }) },
+    practice: {
+      findUniqueOrThrow: vi
+        .fn()
+        .mockResolvedValue({ name, publishedAt, slugs: [{ slug: 'al-noor' }] }),
+    },
   } as unknown as PlatformPrismaService;
   const platformTx = {
     tx: { practice: { updateMany } },
@@ -35,9 +39,13 @@ const audited = (action: string) => [
 ];
 
 describe('PracticeListingSettings (M01)', () => {
-  it('reads the name, only its texts, and whether the page is public', async () => {
+  it('reads the name, only its texts, whether the page is public, and its address', async () => {
     const { listing } = setUp({ name: { en: 'Al Noor', ar: 7 }, publishedAt: new Date(0) });
-    expect(await listing.read('practice-a')).toEqual({ name: { en: 'Al Noor' }, published: true });
+    expect(await listing.read('practice-a')).toEqual({
+      name: { en: 'Al Noor' },
+      published: true,
+      slug: 'al-noor',
+    });
     expect((await setUp().listing.read('practice-a')).published).toBe(false);
   });
 

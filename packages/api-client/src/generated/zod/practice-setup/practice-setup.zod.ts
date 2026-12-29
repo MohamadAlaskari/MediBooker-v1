@@ -106,6 +106,7 @@ export const ListServicesResponse = zod.object({
   "bufferMinutes": zod.number().min(listServicesResponseServicesItemBufferMinutesMin).max(listServicesResponseServicesItemBufferMinutesMax).describe('Minutes its doctor stays free after it (BR-27)'),
   "description": zod.record(zod.string(), zod.string()).describe('The note patients read before and after booking, per locale'),
   "durationMinutes": zod.number().min(listServicesResponseServicesItemDurationMinutesMin).max(listServicesResponseServicesItemDurationMinutesMax),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
   "id": zod.uuid(),
   "isBookableOnline": zod.boolean().describe('Patients can book it in the app and the portal (BR-08)'),
   "name": zod.record(zod.string(), zod.string()).describe('The name per locale'),
@@ -132,6 +133,7 @@ export const createServiceBodyBufferMinutesMax = 120;
 export const createServiceBodyDurationMinutesMin = 5;
 export const createServiceBodyDurationMinutesMax = 480;
 
+export const createServiceBodyIconDefault = `stethoscope`;
 export const createServiceBodyIsBookableOnlineDefault = true;
 export const createServiceBodyReferralRequiredDefault = false;
 
@@ -140,6 +142,7 @@ export const CreateServiceBody = zod.object({
   "bufferMinutes": zod.number().min(createServiceBodyBufferMinutesMin).max(createServiceBodyBufferMinutesMax).default(createServiceBodyBufferMinutesDefault),
   "description": zod.record(zod.string(), zod.string()).optional().describe('At most 500 characters per language'),
   "durationMinutes": zod.number().min(createServiceBodyDurationMinutesMin).max(createServiceBodyDurationMinutesMax),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']).default(createServiceBodyIconDefault).describe('What patients see beside its name'),
   "isBookableOnline": zod.boolean().default(createServiceBodyIsBookableOnlineDefault),
   "name": zod.record(zod.string(), zod.string()).describe('In every language of the practice, at most 80 characters'),
   "referralRequired": zod.boolean().default(createServiceBodyReferralRequiredDefault)
@@ -159,6 +162,7 @@ export const CreateServiceResponse = zod.object({
   "bufferMinutes": zod.number().min(createServiceResponseBufferMinutesMin).max(createServiceResponseBufferMinutesMax).describe('Minutes its doctor stays free after it (BR-27)'),
   "description": zod.record(zod.string(), zod.string()).describe('The note patients read before and after booking, per locale'),
   "durationMinutes": zod.number().min(createServiceResponseDurationMinutesMin).max(createServiceResponseDurationMinutesMax),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
   "id": zod.uuid(),
   "isBookableOnline": zod.boolean().describe('Patients can book it in the app and the portal (BR-08)'),
   "name": zod.record(zod.string(), zod.string()).describe('The name per locale'),
@@ -191,6 +195,7 @@ export const UpdateServiceBody = zod.object({
   "bufferMinutes": zod.number().min(updateServiceBodyBufferMinutesMin).max(updateServiceBodyBufferMinutesMax).optional(),
   "description": zod.record(zod.string(), zod.string()).optional().describe('Replaces the note in every language'),
   "durationMinutes": zod.number().min(updateServiceBodyDurationMinutesMin).max(updateServiceBodyDurationMinutesMax).optional(),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']).optional(),
   "isBookableOnline": zod.boolean().optional(),
   "name": zod.record(zod.string(), zod.string()).optional().describe('In every language of the practice'),
   "referralRequired": zod.boolean().optional()
@@ -210,6 +215,7 @@ export const UpdateServiceResponse = zod.object({
   "bufferMinutes": zod.number().min(updateServiceResponseBufferMinutesMin).max(updateServiceResponseBufferMinutesMax).describe('Minutes its doctor stays free after it (BR-27)'),
   "description": zod.record(zod.string(), zod.string()).describe('The note patients read before and after booking, per locale'),
   "durationMinutes": zod.number().min(updateServiceResponseDurationMinutesMin).max(updateServiceResponseDurationMinutesMax),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
   "id": zod.uuid(),
   "isBookableOnline": zod.boolean().describe('Patients can book it in the app and the portal (BR-08)'),
   "name": zod.record(zod.string(), zod.string()).describe('The name per locale'),
@@ -250,6 +256,7 @@ export const SetServiceProvidersResponse = zod.object({
   "bufferMinutes": zod.number().min(setServiceProvidersResponseBufferMinutesMin).max(setServiceProvidersResponseBufferMinutesMax).describe('Minutes its doctor stays free after it (BR-27)'),
   "description": zod.record(zod.string(), zod.string()).describe('The note patients read before and after booking, per locale'),
   "durationMinutes": zod.number().min(setServiceProvidersResponseDurationMinutesMin).max(setServiceProvidersResponseDurationMinutesMax),
+  "icon": zod.enum(['stethoscope', 'heart-pulse', 'syringe', 'droplet', 'test-tube', 'pill', 'activity', 'audio-waveform', 'bone', 'brain', 'eye', 'ear', 'baby', 'flower-2', 'bandage', 'apple', 'clipboard-list', 'file-text', 'shield-check', 'heart-handshake', 'users', 'clock', 'calendar-check', 'globe', 'credit-card', 'bus', 'car', 'accessibility', 'phone', 'info']),
   "id": zod.uuid(),
   "isBookableOnline": zod.boolean().describe('Patients can book it in the app and the portal (BR-08)'),
   "name": zod.record(zod.string(), zod.string()).describe('The name per locale'),

@@ -81,6 +81,58 @@ describe('the practice model (08 P01)', () => {
     ).toBe(CHECK_VIOLATION);
   });
 
+  it.each([
+    ['tagline = \'"Care"\''],
+    ["highlights = '{}'"],
+    ["highlights = 'null'"],
+    ["highlights = '[1, 2, 3, 4, 5]'"],
+    ["visit_notes = '[1, 2, 3, 4, 5, 6, 7]'"],
+  ])('rejects the page value %s', async (assignment) => {
+    expect(codeOf(await statementOutcome(owner, `UPDATE practice_pages SET ${assignment}`))).toBe(
+      CHECK_VIOLATION,
+    );
+  });
+
+  it.each([
+    ['about = \'"Hello"\''],
+    ["focus_areas = '{}'"],
+    ["focus_areas = '[1, 2, 3, 4, 5, 6, 7, 8, 9]'"],
+    ["career = 'null'"],
+    ["career = '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]'"],
+    ['page_revision = -1'],
+    // Nobody agrees to a revision that was never written, nor to the one before the first word.
+    ['page_revision = 1, page_agreed_revision = 2'],
+    ['page_agreed_revision = 0'],
+    // Nor to a page without a word: the two revisions alone say whether there is one to show.
+    ['page_revision = 1, page_agreed_revision = 1'],
+  ])('rejects the page about a doctor with %s', async (assignment) => {
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO staff_members (first_name, last_name) VALUES ('Synthetic', 'Page') RETURNING id`,
+    );
+    expect(
+      codeOf(
+        await statementOutcome(owner, `UPDATE staff_members SET ${assignment} WHERE id = $1`, [
+          rows[0]?.id,
+        ]),
+      ),
+    ).toBe(CHECK_VIOLATION);
+  });
+
+  it.each(['', 'Heart', '-heart', 'heart pulse', 'x'.repeat(41)])(
+    'rejects the icon name "%s"',
+    async (icon) => {
+      expect(
+        codeOf(
+          await statementOutcome(
+            owner,
+            `INSERT INTO services (name, duration_minutes, icon) VALUES ('{"en":"Check-up"}', 30, $1)`,
+            [icon],
+          ),
+        ),
+      ).toBe(CHECK_VIOLATION);
+    },
+  );
+
   it.each([4, 481])('rejects a service of %i minutes', async (durationMinutes) => {
     expect(
       codeOf(

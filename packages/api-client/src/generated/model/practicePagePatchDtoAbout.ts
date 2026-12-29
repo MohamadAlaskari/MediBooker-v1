@@ -6,6 +6,6 @@
  */
 
 /**
- * At most 500 characters per language
+ * At most 1200 characters per language
  */
 export type PracticePagePatchDtoAbout = {[key: string]: string};

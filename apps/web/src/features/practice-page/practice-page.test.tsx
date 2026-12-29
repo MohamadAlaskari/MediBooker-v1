@@ -3,6 +3,7 @@ import { formats, messages, type Locale } from '@medibooker/i18n';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { initialsOf } from '@/lib/initials';
 import { PracticePage } from './practice-page';
 
 // No router renders here: the language switch keeps the path of the page it is on.
@@ -28,8 +29,11 @@ const PRACTICE: PublicPracticeDto = {
   phone: '+966 11 000 0000',
   email: 'info@al-noor.example',
   address: 'شارع النور ١٢',
+  tagline: 'رعاية للعائلة كلها',
   about: 'طب الأسرة',
+  highlights: [{ icon: 'users', title: 'للعائلة كلها', text: 'للكبار والأطفال' }],
   directions: 'الحافلة ١٢',
+  visitNotes: [{ icon: 'car', title: 'مواقف خلف المبنى', text: null }],
   legalNoticeUrl: 'https://al-noor.example/legal',
   privacyPolicyUrl: 'javascript:alert(1)',
   theme: {
@@ -49,6 +53,7 @@ const PRACTICE: PublicPracticeDto = {
   services: [
     {
       id: '10000000-0000-4000-8000-000000000001',
+      icon: 'stethoscope',
       name: 'فحص',
       description: null,
       referralRequired: false,
@@ -63,11 +68,13 @@ const PRACTICE: PublicPracticeDto = {
       lastName: 'منصور',
       specialty: 'طب عام',
       position: null,
-      languages: ['ar'],
+      languages: ['ar', 'fr'],
       isProvider: true,
       photoUrl: null,
+      hasPage: true,
     },
   ],
+  receptionTeam: true,
 };
 
 function render(practice: PublicPracticeDto, locale: Locale = 'ar'): string {
@@ -78,7 +85,7 @@ function render(practice: PublicPracticeDto, locale: Locale = 'ar'): string {
       formats={formats}
       timeZone="UTC"
     >
-      <PracticePage practice={practice} locale={locale} />
+      <PracticePage practice={practice} locale={locale} base={`/${locale}`} />
     </NextIntlClientProvider>,
   );
 }
@@ -125,8 +132,52 @@ describe('PracticePage', () => {
 
   it('shows a member by initials as text, without a photo', () => {
     const html = render(PRACTICE);
-    expect(html).toContain('لم');
+    expect(html).toContain(`>${initialsOf('لينا', 'منصور', 'ar')}<`);
     expect(html).not.toContain('<img');
+  });
+
+  it('leads to the page about a doctor only where there is one (BR-24)', () => {
+    const page = 'href="/ar/team/20000000-0000-4000-8000-000000000001"';
+    expect(render(PRACTICE)).toContain(page);
+    const team = PRACTICE.team.map((member) => ({ ...member, hasPage: false }));
+    expect(render({ ...PRACTICE, team })).not.toContain('/team/');
+  });
+
+  it('says what the practice stands for and what to know before a visit (W20)', () => {
+    const html = render(PRACTICE);
+    for (const written of [
+      'رعاية للعائلة كلها',
+      'طب الأسرة',
+      'للكبار والأطفال',
+      'الحافلة ١٢',
+      'مواقف خلف المبنى',
+    ]) {
+      expect(html).toContain(written);
+    }
+    expect(html).toContain('id="about"');
+    expect(html).toContain('href="#about"');
+  });
+
+  it('has no section about the practice before it wrote one, and nothing leads there', () => {
+    const html = render({ ...PRACTICE, about: null, highlights: [] });
+    expect(html).not.toContain('id="about"');
+    expect(html).not.toContain('href="#about"');
+    // What it stands for is enough for the section, also without a description.
+    expect(render({ ...PRACTICE, about: null })).toContain('id="about"');
+  });
+
+  it('writes a paragraph per part of the description', () => {
+    const html = render({ ...PRACTICE, about: 'الأول\n\nالثاني' });
+    expect(html).toMatch(/<p[^>]*>الأول<\/p>/);
+    expect(html).toMatch(/<p[^>]*>الثاني<\/p>/);
+  });
+
+  it('promises a choice of doctors only where the page names one', () => {
+    const { timeBody, timeBodyAnyDoctor } = messages.en.practicePage.steps;
+    expect(render(PRACTICE, 'en')).toContain(timeBody);
+    const html = render({ ...PRACTICE, team: [] }, 'en');
+    expect(html).toContain(timeBodyAnyDoctor);
+    expect(html).not.toContain(timeBody);
   });
 
   it('leaves out the hours when the practice hides them', () => {
@@ -144,13 +195,7 @@ describe('PracticePage', () => {
 
   it('offers no booking without services: the phone and signing in stay (W20)', () => {
     const html = render({ ...PRACTICE, services: [] });
-    for (const gone of [
-      'id="services"',
-      'href="#services"',
-      'id="book-online"',
-      '/book/',
-      'next=',
-    ]) {
+    for (const gone of ['id="services"', 'href="#services"', 'id="steps"', '/book/', 'next=']) {
       expect(html).not.toContain(gone);
     }
     expect(html).toContain('href="/ar/sign-in"');

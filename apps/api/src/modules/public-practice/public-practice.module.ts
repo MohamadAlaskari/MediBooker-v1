@@ -12,5 +12,7 @@ import { PublicPracticeService } from './public-practice.service.js';
   imports: [TenancyModule],
   controllers: [PublicPracticeController, PublicInstallationController],
   providers: [PublicPracticeService],
+  // The settings show the team the same view before the page is public (M01 part 2).
+  exports: [PublicPracticeService],
 })
 export class PublicPracticeModule {}

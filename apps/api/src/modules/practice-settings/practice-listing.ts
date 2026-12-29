@@ -17,6 +17,8 @@ export const LISTING_AUDIT = {
 export interface ListingState {
   readonly name: Readonly<Record<string, string>>;
   readonly published: boolean;
+  /** The current one. */
+  readonly slug: string;
 }
 
 /**
@@ -36,9 +38,17 @@ export class PracticeListingSettings {
   async read(practiceId: string): Promise<ListingState> {
     const row = await this.platform.practice.findUniqueOrThrow({
       where: { id: practiceId },
-      select: { name: true, publishedAt: true },
+      select: {
+        name: true,
+        publishedAt: true,
+        slugs: { where: { retiredAt: null }, select: { slug: true }, take: 1 },
+      },
     });
-    return { name: storedTexts(row.name), published: row.publishedAt !== null };
+    return {
+      name: storedTexts(row.name),
+      published: row.publishedAt !== null,
+      slug: row.slugs[0]?.slug ?? '',
+    };
   }
 
   async rename(

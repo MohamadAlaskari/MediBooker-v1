@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Ip, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
@@ -12,6 +12,8 @@ import { Throttle } from '@nestjs/throttler';
 import type { Actor } from '../../common/security/actor.js';
 import { CurrentUser } from '../../common/security/current-user.decorator.js';
 import { PracticeScoped } from '../../common/tenancy/practice-scoped.decorator.js';
+import { DoctorPageDto, DoctorPageInputDto } from './doctor-page.dto.js';
+import { DoctorPages } from './doctor-pages.service.js';
 import {
   DoctorProfileDto,
   DoctorProfileInputDto,
@@ -39,7 +41,10 @@ const DECISION_LIMIT = { default: { ttl: 60_000, limit: 10 } };
 @ApiParam({ name: 'practiceId', type: String, format: 'uuid' })
 @Controller('practices/:practiceId/staff/doctors')
 export class DoctorProfilesController {
-  constructor(private readonly profiles: DoctorProfiles) {}
+  constructor(
+    private readonly profiles: DoctorProfiles,
+    private readonly pages: DoctorPages,
+  ) {}
 
   @PracticeScoped('id', { staff: 'management' })
   @ApiOperation({ summary: "The practice's doctors with their profiles; practice management only" })
@@ -81,6 +86,33 @@ export class DoctorProfilesController {
   ): Promise<DoctorProfileDto> {
     return this.profiles.update(actor, doctorId, input, ip);
   }
+
+  @PracticeScoped('id', { staff: 'management' })
+  @ApiOperation({ summary: 'The page about a doctor: text, focus areas and career (BR-24)' })
+  @ApiParam({ name: 'doctorId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: DoctorPageDto })
+  @Get(':doctorId/page')
+  async getDoctorPage(@Param('doctorId') doctorId: string): Promise<DoctorPageDto> {
+    return this.pages.read(doctorId);
+  }
+
+  @Throttle(CHANGE_LIMIT)
+  @PracticeScoped('id', { staff: 'management' })
+  @ApiOperation({
+    summary:
+      'Replaces the page about a doctor; it is public only after the doctor agrees to it, and CONFLICT when it changed since it was read',
+  })
+  @ApiParam({ name: 'doctorId', type: String, format: 'uuid' })
+  @ApiOkResponse({ type: DoctorPageDto })
+  @Put(':doctorId/page')
+  async replaceDoctorPage(
+    @CurrentUser() actor: Actor,
+    @Param('doctorId') doctorId: string,
+    @Body() input: DoctorPageInputDto,
+    @Ip() ip: string,
+  ): Promise<DoctorPageDto> {
+    return this.pages.write(actor, doctorId, input, ip);
+  }
 }
 
 /**
@@ -93,7 +125,10 @@ export class DoctorProfilesController {
 @ApiParam({ name: 'practiceId', type: String, format: 'uuid' })
 @Controller('practices/:practiceId/me/public-profile')
 export class PublicProfileController {
-  constructor(private readonly profiles: PublicProfiles) {}
+  constructor(
+    private readonly profiles: PublicProfiles,
+    private readonly pages: DoctorPages,
+  ) {}
 
   @PracticeScoped('id', { staff: 'team' })
   @ApiOperation({
@@ -119,5 +154,21 @@ export class PublicProfileController {
     @Ip() ip: string,
   ): Promise<MyPublicProfileDto> {
     return this.profiles.decide(actor, input, ip);
+  }
+
+  @Throttle(CHANGE_LIMIT)
+  @PracticeScoped('id', { staff: 'team' })
+  @ApiOperation({
+    summary:
+      "Replaces the page about oneself: public at once when one's consent is in force and no words of somebody else on it still wait; 404 for an account that is no doctor",
+  })
+  @ApiOkResponse({ type: DoctorPageDto })
+  @Put('page')
+  async replaceMyPage(
+    @CurrentUser() actor: Actor,
+    @Body() input: DoctorPageInputDto,
+    @Ip() ip: string,
+  ): Promise<DoctorPageDto> {
+    return this.pages.writeOwn(actor, input, ip);
   }
 }

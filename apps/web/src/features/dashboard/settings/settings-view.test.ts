@@ -3,7 +3,11 @@ import type {
   PracticeSettingsDto,
   PracticeThemeDto,
 } from '@medibooker/api-client';
-import { ChangePracticeSettingsBody, ChangePracticeThemeBody } from '@medibooker/api-client/zod';
+import {
+  ChangePracticePageSettingsBody,
+  ChangePracticeSettingsBody,
+  ChangePracticeThemeBody,
+} from '@medibooker/api-client/zod';
 import { BRAND_PRESETS, generateBrandScale } from '@medibooker/design-tokens';
 import { LOCALES } from '@medibooker/i18n';
 import { describe, expect, it } from 'vitest';
@@ -52,7 +56,10 @@ const GENERAL: PracticeSettingsDto = {
 const PAGE: PracticePageSettingsDto = {
   published: false,
   requiredLinks: ['privacyPolicyUrl'],
+  tagline: { en: 'For the whole family' },
   about: { en: 'Family medicine' },
+  highlights: [{ icon: 'users', title: { ar: 'للعائلة', en: 'For families' }, text: {} }],
+  visitNotes: [],
   directions: {},
   showServices: true,
   showOpeningHours: true,
@@ -226,6 +233,43 @@ describe('the practice page', () => {
       showTeam: false,
       privacyPolicyUrl: 'https://alnoor.example/privacy',
     });
+  });
+
+  it('sends a list whole when one entry differs, without what nobody wrote', () => {
+    const [family] = draft.highlights;
+    const lab = { icon: 'test-tube', title: { ar: ' مختبر ', de: ' ' }, text: { ar: '' } } as const;
+    expect(pageChangesOf(PAGE, { ...draft, highlights: [...draft.highlights, lab] })).toEqual({
+      highlights: [family, { icon: 'test-tube', title: { ar: 'مختبر' }, text: {} }],
+    });
+    expect(pageChangesOf(PAGE, { ...draft, highlights: [] })).toEqual({ highlights: [] });
+    expect(pageChangesOf(PAGE, { ...draft, visitNotes: [lab] })).toEqual({
+      visitNotes: [{ icon: 'test-tube', title: { ar: 'مختبر' }, text: {} }],
+    });
+  });
+
+  it('sends another icon and another order, and nothing for a space at the end', () => {
+    const [family] = PAGE.highlights;
+    if (family === undefined) throw new Error('the page has one');
+    const two = { ...PAGE, highlights: [family, { ...family, icon: 'clock' as const }] };
+    expect(
+      pageChangesOf(two, { ...pageDraftOf(two), highlights: two.highlights.toReversed() }),
+    ).toEqual({ highlights: two.highlights.toReversed() });
+    const spaces = { ...family, title: { ...family.title, en: ' For families ' } };
+    expect(pageChangesOf(PAGE, { ...draft, highlights: [spaces] })).toEqual({});
+  });
+
+  it('names what is refused in an entry by its place, as the API writes it', () => {
+    const broken = { title: { ar: 'مختبر' }, text: {} };
+    const issues =
+      ChangePracticePageSettingsBody.safeParse(
+        { highlights: [PAGE.highlights[0], broken] },
+        { reportInput: true },
+      ).error?.issues ?? [];
+    expect(refusalOf(issues).fieldErrors).toEqual([
+      expect.objectContaining({ field: 'highlights[1].icon' }),
+    ]);
+    // The API names a text by its language as well, whose tab then opens.
+    expect(wrongLanguageOf(['highlights[1].title.ar'], 'en', ['ar', 'en'])).toBe('ar');
   });
 
   it('names the legal pages that are missing where the practice is', () => {

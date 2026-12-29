@@ -23,6 +23,12 @@
     },
     "line-height": {
       "$type": "dimension",
+      "display-large": {
+        "$value": {
+          "value": 72,
+          "unit": "px"
+        }
+      },
       "display": {
         "$value": {
           "value": 48,

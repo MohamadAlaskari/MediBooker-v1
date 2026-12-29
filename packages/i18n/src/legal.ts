@@ -6,4 +6,4 @@ export const PRIVACY_NOTICE_VERSION = '2026-11';
  * (BR-24, `dashboard.publicProfile.consent*`); a new text gets a new one, and the API takes only
  * the current one.
  */
-export const PUBLIC_PROFILE_CONSENT_VERSION = '2026-11';
+export const PUBLIC_PROFILE_CONSENT_VERSION = '2026-12';

@@ -111,6 +111,21 @@ export function storedTexts(value: unknown): Readonly<Record<string, string>> {
   );
 }
 
+/**
+ * New texts in the languages the practice offers, with those it keeps in another one: a language it
+ * stopped offering comes back with its texts (M01).
+ */
+export function withOtherLanguages(
+  given: Readonly<Record<string, string>>,
+  stored: unknown,
+  offered: readonly string[],
+): Readonly<Record<string, string>> {
+  const others = Object.entries(storedTexts(stored)).filter(
+    ([locale]) => !offered.includes(locale),
+  );
+  return { ...Object.fromEntries(others), ...given };
+}
+
 /** One interval of the week as the team enters it. */
 export interface IntervalInput {
   readonly weekday: number;

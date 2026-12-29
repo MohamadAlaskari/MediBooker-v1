@@ -2,10 +2,12 @@ import { InjectTransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import type { RequestContext } from '../../common/context/request-context.js';
+import { isUuid } from '../../common/context/request-id.js';
+import { DomainException } from '../../common/errors/domain.exception.js';
 import { cursorPageOf, type CursorQueryDto, decodeCursor } from '../../common/http/cursor-page.js';
 import { requirePracticeContext } from '../../common/tenancy/practice-context.js';
 import { PracticeContextMissingError } from '../../common/tenancy/practice-errors.js';
-import { isPracticeSlug } from '../../common/tenancy/practice-route.js';
+import { isPracticeSlug, type PracticeListing } from '../../common/tenancy/practice-route.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { PublishedPractices } from '../../common/tenancy/published-practices.js';
 import { Clock } from '../../common/time/clock.js';
@@ -14,11 +16,17 @@ import { PUBLIC_PROVIDER } from '../scheduling/domain/public-profile.js';
 import { OPEN_NOW_HORIZON_DAYS } from './domain/open-now.js';
 import { negotiateLocale, textFor } from './domain/locale.js';
 import type {
+  PublicDoctorDto,
   PublicInstallationDto,
   PublicPracticeDto,
   PublicPracticeListDto,
 } from './public-practice.dto.js';
-import { toPublicPractice, toPublicTheme } from './public-practice.mapper.js';
+import {
+  TEAM_CARD,
+  toPublicDoctor,
+  toPublicPractice,
+  toPublicTheme,
+} from './public-practice.mapper.js';
 
 /**
  * Reads the public view of the practice of the current `@PracticeScoped('slug')` request: the name
@@ -69,13 +77,46 @@ export class PublicPracticeService {
   }
 
   async read(acceptLanguage: string | undefined): Promise<PublicPracticeDto> {
-    const { practice, listing } = requirePracticeContext(this.cls);
+    const { listing } = requirePracticeContext(this.cls);
     if (listing === undefined) throw new PracticeContextMissingError();
+    return this.view(listing, acceptLanguage);
+  }
+
+  /**
+   * The page about one doctor (M01 part 2, BR-24). 404 for anyone the practice's page does not list,
+   * for all of them while it hides its team, and for a page the doctor has not agreed to as it is.
+   */
+  async doctor(doctorId: string, acceptLanguage: string | undefined): Promise<PublicDoctorDto> {
+    if (!isUuid(doctorId)) throw new DomainException('NOT_FOUND');
+    const db = this.txHost.tx;
+    const [settings, page, member] = await Promise.all([
+      db.practiceSettings.findUniqueOrThrow({
+        where: { id: 1 },
+        select: { defaultLocale: true, supportedLocales: true },
+      }),
+      db.practicePage.findUniqueOrThrow({ where: { id: 1 }, select: { showTeam: true } }),
+      db.staffMember.findFirst({ where: { id: doctorId, ...PUBLIC_PROVIDER } }),
+    ]);
+    const doctor =
+      page.showTeam && member !== null ? toPublicDoctor(member, settings, acceptLanguage) : null;
+    if (doctor === null) throw new DomainException('NOT_FOUND');
+    return doctor;
+  }
+
+  /**
+   * The public view of the practice in context under a name and a slug: a public request takes them
+   * from its route, the team's preview from the registry (M01 part 2).
+   */
+  async view(
+    listing: Pick<PracticeListing, 'slug' | 'name'>,
+    acceptLanguage: string | undefined,
+  ): Promise<PublicPracticeDto> {
+    const { practice } = requirePracticeContext(this.cls);
     const now = this.clock.now();
     const db = this.txHost.tx;
     const settings = await db.practiceSettings.findUniqueOrThrow({ where: { id: 1 } });
     const today = now.toZonedDateTimeISO(settings.timeZone).toPlainDate();
-    const [page, theme, openingHours, specialDays, services, team] = await Promise.all([
+    const [page, theme, openingHours, specialDays, services, team, reception] = await Promise.all([
       db.practicePage.findUniqueOrThrow({ where: { id: 1 } }),
       db.practiceTheme.findUniqueOrThrow({ where: { id: 1 } }),
       db.openingHours.findMany(),
@@ -93,7 +134,11 @@ export class PublicPracticeService {
         orderBy: { sortOrder: 'asc' },
       }),
       // Doctors only while D14 stays A: the reception is a card without names (P03 review).
-      db.staffMember.findMany({ where: PUBLIC_PROVIDER }),
+      db.staffMember.findMany({ where: PUBLIC_PROVIDER, select: TEAM_CARD }),
+      db.membership.findFirst({
+        where: { role: 'STAFF', status: 'ACTIVE' },
+        select: { id: true },
+      }),
     ]);
     return toPublicPractice(
       {
@@ -107,6 +152,7 @@ export class PublicPracticeService {
         specialDays,
         services,
         team,
+        receptionTeam: reception !== null,
       },
       now,
       acceptLanguage,

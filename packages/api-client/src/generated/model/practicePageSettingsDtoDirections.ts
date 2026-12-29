@@ -6,6 +6,6 @@
  */
 
 /**
- * Bus, parking, lift and entrance, per language
+ * How to find the practice, per language
  */
 export type PracticePageSettingsDtoDirections = {[key: string]: string};

@@ -13,9 +13,35 @@ import {
   INSURANCE_TYPES,
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
+import { DEFAULT_SERVICE_ICON, pageIconOf } from '../practice-setup/domain/page-icons.js';
+import { storedPageItems } from '../practice-setup/domain/page-items.js';
+import {
+  doctorPageStateOf,
+  isPageAgreed,
+  storedDoctorPage,
+} from '../staff/domain/doctor-page.rules.js';
 import { negotiateLocale, textFor } from './domain/locale.js';
 import { computeOpenNow } from './domain/open-now.js';
-import type { PublicPracticeDto, PublicThemeDto } from './public-practice.dto.js';
+import type {
+  PublicDoctorDto,
+  PublicPageItemDto,
+  PublicPracticeDto,
+  PublicThemeDto,
+} from './public-practice.dto.js';
+
+/** What the card of a doctor needs: not the texts of the page, which only that page shows. */
+export const TEAM_CARD = {
+  id: true,
+  title: true,
+  firstName: true,
+  lastName: true,
+  position: true,
+  specialty: true,
+  languages: true,
+  isProvider: true,
+  pageRevision: true,
+  pageAgreedRevision: true,
+} as const;
 
 /** What the database and the registry say about a practice, as the service read it. */
 export interface PublicPracticeRows {
@@ -29,7 +55,9 @@ export interface PublicPracticeRows {
   readonly specialDays: readonly SpecialDay[];
   readonly services: readonly Service[];
   /** Filtered by the query: an active public-profile consent, not hidden (BR-24). */
-  readonly team: readonly StaffMember[];
+  readonly team: readonly Pick<StaffMember, keyof typeof TEAM_CARD>[];
+  /** Whether the practice has an active member of its reception (D14). */
+  readonly receptionTeam: boolean;
 }
 
 /** Minutes after local midnight as a wall-clock time; 1440 is 24:00. */
@@ -60,6 +88,49 @@ export function toPublicTheme(theme: PracticeTheme, name: string | null): Public
     adjusted: theme.adjusted,
     logoUrl: null,
     initials: theme.initials ?? (ofName === '' ? null : ofName),
+  };
+}
+
+/**
+ * The items of a list in one language each: that of the response when the title is written in it,
+ * otherwise the default one with its own text. An item without a title in either stays away.
+ */
+function pageItemsIn(stored: unknown, locale: string, defaultLocale: string): PublicPageItemDto[] {
+  return storedPageItems(stored).flatMap(({ icon, title, text }) => {
+    const language = title[locale] === undefined ? defaultLocale : locale;
+    const written = title[language];
+    return written === undefined ? [] : [{ icon, title: written, text: text[language] ?? null }];
+  });
+}
+
+/**
+ * The page about a doctor for one request, or null: nothing was written, or not agreed to as it is
+ * now (BR-24). The query already left out everyone the practice's page does not list.
+ */
+export function toPublicDoctor(
+  member: StaffMember,
+  { defaultLocale, supportedLocales }: Pick<PracticeSettings, 'defaultLocale' | 'supportedLocales'>,
+  acceptLanguage: string | undefined,
+): PublicDoctorDto | null {
+  if (doctorPageStateOf(member) !== 'AGREED') return null;
+  const locale = negotiateLocale(acceptLanguage, supportedLocales, defaultLocale);
+  const text = (value: unknown): string | null => textFor(value, locale, defaultLocale);
+  const { about, focusAreas, career } = storedDoctorPage(member);
+  return {
+    id: member.id,
+    title: member.title,
+    firstName: member.firstName,
+    lastName: member.lastName,
+    position: text(member.position),
+    specialty: text(member.specialty),
+    languages: member.languages,
+    about: text(about),
+    focusAreas: focusAreas.flatMap((area) => text(area) ?? []),
+    career: career.flatMap(({ period, title }) => {
+      const what = text(title);
+      return what === null ? [] : [{ period, title: what }];
+    }),
+    locale,
   };
 }
 
@@ -114,8 +185,11 @@ export function toPublicPractice(
     phone: settings.phone,
     email: settings.email,
     address: text(settings.address),
+    tagline: text(page.tagline),
     about: text(page.about),
+    highlights: pageItemsIn(page.highlights, locale, defaultLocale),
     directions: page.showDirections ? text(page.directions) : null,
+    visitNotes: page.showDirections ? pageItemsIn(page.visitNotes, locale, defaultLocale) : [],
     legalNoticeUrl: page.legalNoticeUrl,
     privacyPolicyUrl: page.privacyPolicyUrl,
     theme: toPublicTheme(theme, name),
@@ -144,6 +218,7 @@ export function toPublicPractice(
           id: service.id,
           name: text(service.name),
           description: text(service.description),
+          icon: pageIconOf(service.icon, DEFAULT_SERVICE_ICON),
           durationMinutes: service.durationMinutes,
           referralRequired: service.referralRequired,
         }))
@@ -161,7 +236,9 @@ export function toPublicPractice(
             languages: member.languages,
             isProvider: member.isProvider,
             photoUrl: null,
+            hasPage: isPageAgreed(member),
           }))
       : [],
+    receptionTeam: page.showTeam && rows.receptionTeam,
   };
 }

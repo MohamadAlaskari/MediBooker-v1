@@ -12,10 +12,24 @@ import { PublishedPractices } from '../../src/common/tenancy/published-practices
 import { FixedClock } from '../../src/common/time/fixed-clock.js';
 import { ENV } from '../../src/config/env.module.js';
 import type { Env } from '../../src/config/env.schema.js';
+import {
+  HIGHLIGHTS_MAX,
+  pageItemsOf,
+  VISIT_NOTES_MAX,
+} from '../../src/modules/practice-setup/domain/page-items.js';
+import {
+  CAREER_MAX,
+  doctorPageOf,
+  FOCUS_AREAS_MAX,
+} from '../../src/modules/staff/domain/doctor-page.rules.js';
 import { createTestApp } from '../support/create-test-app.js';
 import { usePracticeDatabases } from '../support/practices.js';
 import { problemWithoutRequestId } from '../support/problem.js';
-import { keyPathsOf, PUBLIC_PRACTICE_KEY_PATHS } from '../support/public-practice-rows.js';
+import {
+  keyPathsOf,
+  PUBLIC_DOCTOR_KEY_PATHS,
+  PUBLIC_PRACTICE_KEY_PATHS,
+} from '../support/public-practice-rows.js';
 import { withClient } from './support/sql.js';
 
 const PATH = '/api/v1/public/practices';
@@ -97,6 +111,67 @@ describe('GET /api/v1/public/practices/:slug on real databases (08 P02)', () => 
       openNow: true,
       nextChangeAt: '2026-11-15T10:00:00Z',
     });
+  });
+
+  it('introduces the practice in the language asked for, with an icon for each service (M01)', async () => {
+    const { page, services } = AL_NOOR.data;
+    const inEnglish = (items: typeof page.highlights) =>
+      items.map(({ icon, title, text }) => ({ icon, title: title.en, text: text.en ?? null }));
+    expect((await get(AL_NOOR.slug).expect(200)).body).toMatchObject({
+      tagline: page.tagline.en,
+      about: page.about.en,
+      highlights: inEnglish(page.highlights),
+      visitNotes: inEnglish(page.visitNotes),
+      services: services
+        .filter((service) => service.isBookableOnline !== false)
+        .map(({ icon }) => ({ icon })),
+      // Nobody works at its desk yet: no card for the reception (D14).
+      receptionTeam: false,
+    });
+  });
+
+  it('seeds lists that practice management could have written', () => {
+    for (const { defaultLocale, data } of SEED_PRACTICES) {
+      const { highlights, visitNotes } = data.page;
+      expect(pageItemsOf('highlights', highlights, defaultLocale).problems).toEqual([]);
+      expect(pageItemsOf('visitNotes', visitNotes, defaultLocale).problems).toEqual([]);
+      expect(highlights.length).toBeLessThanOrEqual(HIGHLIGHTS_MAX);
+      expect(visitNotes.length).toBeLessThanOrEqual(VISIT_NOTES_MAX);
+      for (const { page } of data.staff) {
+        if (page === undefined) continue;
+        expect(doctorPageOf(page, defaultLocale).problems).toEqual([]);
+        expect(page.focusAreas.length).toBeLessThanOrEqual(FOCUS_AREAS_MAX);
+        expect(page.career.length).toBeLessThanOrEqual(CAREER_MAX);
+      }
+    }
+  });
+
+  it('answers the page about a doctor who agreed to it, and 404 for the others (BR-24)', async () => {
+    const [sara, omar, lina] = AL_NOOR.data.staff;
+    const doctor = (slug: string, id: string | undefined): request.Test =>
+      request(app.getHttpServer())
+        .get(`${PATH}/${slug}/team/${id ?? ''}`)
+        .set('X-Forwarded-For', '203.0.113.77')
+        .set('Accept-Language', 'en');
+    const listed = (await get(AL_NOOR.slug).expect(200)).body as {
+      team: { id: string; hasPage: boolean }[];
+    };
+    expect(listed.team).toEqual([expect.objectContaining({ id: sara?.id, hasPage: true })]);
+    const response = await doctor(AL_NOOR.slug, sara?.id).expect(200);
+    expect(keyPathsOf(response.body)).toEqual(PUBLIC_DOCTOR_KEY_PATHS);
+    expect(response.headers['content-language']).toBe('en');
+    expect(response.body).toMatchObject({
+      about: sara?.page?.about.en,
+      focusAreas: sara?.page?.focusAreas.map((area) => area.en),
+      career: sara?.page?.career.map(({ period, title }) => ({ period, title: title.en })),
+    });
+    // One without a consent in force, one who is no doctor, and one of another practice.
+    for (const other of [omar?.id, lina?.id, LINDENHOF.data.staff[0]?.id]) {
+      await doctor(AL_NOOR.slug, other).expect(404);
+    }
+    // Hidden by practice management, whatever the person agreed to.
+    await doctor(LINDENHOF.slug, LINDENHOF.data.staff[1]?.id).expect(404);
+    await doctor(LINDENHOF.slug, LINDENHOF.data.staff[0]?.id).expect(200);
   });
 
   it('answers in Arabic when asked', async () => {

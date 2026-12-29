@@ -1,3 +1,4 @@
+import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   doctorNameOf,
@@ -21,6 +22,7 @@ const LINA = {
   hidden: false,
   consent: true,
   membershipId: null,
+  page: 'NONE' as const,
 };
 
 describe('the doctors’ profiles (M03 part 2b)', () => {
@@ -80,9 +82,16 @@ describe('the doctors’ profiles (M03 part 2b)', () => {
   });
 
   it('says where one’s own profile stands', () => {
-    const base = { textVersion: '2026-11' as const, hidden: false, teamShown: true };
+    const base = {
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+      hidden: false,
+      teamShown: true,
+    } as const;
     expect(myListingOf({ ...base, consent: null })).toEqual({ state: 'NOT_AGREED', renew: false });
-    const agreed = { textVersion: '2026-11', givenAt: '2026-11-29T10:00:00Z' };
+    const agreed = {
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+      givenAt: '2026-11-29T10:00:00Z',
+    };
     expect(myListingOf({ ...base, consent: agreed })).toEqual({ state: 'LISTED', renew: false });
     expect(myListingOf({ ...base, teamShown: false, consent: agreed }).state).toBe(
       'TEAM_NOT_SHOWN',

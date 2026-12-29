@@ -3,6 +3,7 @@ import { createCn } from 'cn/config';
 /** The type styles of the design tokens, as their `text-…` utilities are named. */
 export const TYPE_STYLES = [
   'display',
+  'display-large',
   'heading-h1',
   'heading-h2',
   'heading-h3',

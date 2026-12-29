@@ -4,6 +4,7 @@ import {
   INSURANCE_TYPES,
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
+import { PAGE_ICONS, type PageIconName } from '../practice-setup/domain/page-icons.js';
 
 /**
  * What leaves the API about a practice without sign-in: exactly these fields (BR-22, BR-24).
@@ -123,11 +124,26 @@ export class PublicServiceDto {
   @ApiProperty({ type: String, nullable: true })
   readonly description!: string | null;
 
+  @ApiProperty({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  readonly icon!: PageIconName;
+
   @ApiProperty({ example: 20 })
   readonly durationMinutes!: number;
 
   @ApiProperty({ description: 'Patients bring a referral letter (BR-26)' })
   readonly referralRequired!: boolean;
+}
+
+/** A highlight or a note for a visit, in one language: its text never mixes two. */
+export class PublicPageItemDto {
+  @ApiProperty({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  readonly icon!: PageIconName;
+
+  @ApiProperty({ example: 'For the whole family' })
+  readonly title!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  readonly text!: string | null;
 }
 
 export class PublicTeamMemberDto {
@@ -161,6 +177,62 @@ export class PublicTeamMemberDto {
     description: 'Null until photos are stored, which also need their own consent',
   })
   readonly photoUrl!: null;
+
+  @ApiProperty({
+    description: 'Whether there is a page about the person to read (GET …/team/{id})',
+  })
+  readonly hasPage!: boolean;
+}
+
+export class PublicCareerStepDto {
+  @ApiProperty({ type: String, nullable: true, example: '2012 – 2018' })
+  readonly period!: string | null;
+
+  @ApiProperty()
+  readonly title!: string;
+}
+
+/**
+ * The page about a doctor (BR-24): only of someone the practice's page lists, and only what the
+ * person agreed to. Each text is in the language of the response, or in the practice's default one.
+ */
+export class PublicDoctorDto {
+  @ApiProperty({ format: 'uuid' })
+  readonly id!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Dr.' })
+  readonly title!: string | null;
+
+  @ApiProperty()
+  readonly firstName!: string;
+
+  @ApiProperty()
+  readonly lastName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  readonly position!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  readonly specialty!: string | null;
+
+  @ApiProperty({ type: [String], example: ['ar', 'en'] })
+  readonly languages!: readonly string[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Paragraphs, with an empty line between them',
+  })
+  readonly about!: string | null;
+
+  @ApiProperty({ type: [String] })
+  readonly focusAreas!: readonly string[];
+
+  @ApiProperty({ type: [PublicCareerStepDto], description: 'Training and career' })
+  readonly career!: readonly PublicCareerStepDto[];
+
+  @ApiProperty({ description: 'The language of the texts, also in Content-Language' })
+  readonly locale!: string;
 }
 
 export class PublicPracticeDto {
@@ -241,8 +313,23 @@ export class PublicPracticeDto {
   @ApiProperty({ type: String, nullable: true })
   readonly address!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'One sentence below the name',
+    example: 'Family medicine and vaccinations for adults and children.',
+  })
+  readonly tagline!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Paragraphs, with an empty line between them',
+  })
   readonly about!: string | null;
+
+  @ApiProperty({ type: [PublicPageItemDto], description: 'What the practice stands for' })
+  readonly highlights!: readonly PublicPageItemDto[];
 
   @ApiProperty({
     type: String,
@@ -250,6 +337,12 @@ export class PublicPracticeDto {
     description: 'Null when the practice hides its directions',
   })
   readonly directions!: string | null;
+
+  @ApiProperty({
+    type: [PublicPageItemDto],
+    description: 'What to know before a visit; empty when the practice hides its directions',
+  })
+  readonly visitNotes!: readonly PublicPageItemDto[];
 
   @ApiProperty({ type: String, nullable: true })
   readonly legalNoticeUrl!: string | null;
@@ -297,4 +390,10 @@ export class PublicPracticeDto {
       'Only members with an active public-profile consent whom practice management has not hidden',
   })
   readonly team!: readonly PublicTeamMemberDto[];
+
+  @ApiProperty({
+    description:
+      'Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk',
+  })
+  readonly receptionTeam!: boolean;
 }

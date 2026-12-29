@@ -68,7 +68,7 @@ export function SaveBar({ isUnsaved, isPending, error, onDiscard }: SaveBarProps
   return (
     <div
       data-slot="save-bar"
-      className="-mx-4 mt-auto flex flex-wrap items-center gap-3 border-t border-border-default bg-bg-surface px-4 py-3 tablet:-mx-8 tablet:px-8 [@media(min-height:30rem)]:sticky [@media(min-height:30rem)]:bottom-0 [@media(min-height:30rem)]:z-10"
+      className="-mx-4 mt-auto flex flex-wrap items-center gap-3 border-t border-border-default bg-bg-surface px-4 py-3 tablet:-mx-8 tablet:px-8 tall:sticky tall:bottom-0 tall:z-10"
     >
       <p role="status" className="me-auto flex min-w-0 items-center gap-3 text-body-default">
         {isRefused ? (

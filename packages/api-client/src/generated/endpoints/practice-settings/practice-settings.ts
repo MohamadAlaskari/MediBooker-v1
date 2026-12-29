@@ -30,7 +30,9 @@ import type {
   PracticeSettingsPatchDto,
   PracticeThemeDto,
   PracticeThemePatchDto,
+  PreviewPracticePageHeaders,
   ProblemDetailsDto,
+  PublicPracticeDto,
   PublicationDto
 } from '../../model';
 
@@ -433,7 +435,127 @@ export const useChangePracticePageSettings = <TError = ErrorType<ProblemDetailsD
       > => {
       return useMutation(getChangePracticePageSettingsMutationOptions(options), queryClient);
     }
-    export const getSetPracticePublicationUrl = (practiceId: string,) => {
+    export const getPreviewPracticePageUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/settings/practice-page/preview`
+}
+
+/**
+ * @summary The public page as visitors will see it, from what is saved, also before it is public
+ */
+export const previewPracticePage = async (practiceId: string,
+    headers?: PreviewPracticePageHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<PublicPracticeDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<PublicPracticeDto>(getPreviewPracticePageUrl(practiceId),
+  {
+    ...options,
+    method: 'GET',
+    headers: { ...headers, ...getHeaders(options?.headers) }
+
+  }
+);}
+
+
+
+
+
+export const getPreviewPracticePageQueryKey = (practiceId: string,) => {
+    return [
+    `/api/v1/practices/${practiceId}/settings/practice-page/preview`
+    ] as const;
+    }
+
+
+export const getPreviewPracticePageQueryOptions = <TData = Awaited<ReturnType<typeof previewPracticePage>>, TError = ErrorType<ProblemDetailsDto>>(practiceId: string,
+    headers?: PreviewPracticePageHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewPracticePageQueryKey(practiceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewPracticePage>>> = ({ signal }) => previewPracticePage(practiceId,headers, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: practiceId !== null && practiceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewPracticePageQueryResult = NonNullable<Awaited<ReturnType<typeof previewPracticePage>>>
+export type PreviewPracticePageQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function usePreviewPracticePage<TData = Awaited<ReturnType<typeof previewPracticePage>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string,
+    headers: undefined |  PreviewPracticePageHeaders, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewPracticePage>>,
+          TError,
+          Awaited<ReturnType<typeof previewPracticePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewPracticePage<TData = Awaited<ReturnType<typeof previewPracticePage>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string,
+    headers?: PreviewPracticePageHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewPracticePage>>,
+          TError,
+          Awaited<ReturnType<typeof previewPracticePage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function usePreviewPracticePage<TData = Awaited<ReturnType<typeof previewPracticePage>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string,
+    headers?: PreviewPracticePageHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The public page as visitors will see it, from what is saved, also before it is public
+ */
+
+export function usePreviewPracticePage<TData = Awaited<ReturnType<typeof previewPracticePage>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string,
+    headers?: PreviewPracticePageHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof previewPracticePage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPreviewPracticePageQueryOptions(practiceId,headers,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getSetPracticePublicationUrl = (practiceId: string,) => {
 
 
 

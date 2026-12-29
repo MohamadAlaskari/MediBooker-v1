@@ -129,8 +129,12 @@ describe('doctor profiles and the public-profile consent on real databases (M03 
   /** A decision on the profile the person saw: the doctor it names. */
   const decide = (who: Person, doctorId: string, body: object): request.Test =>
     as(request(server()).patch(mine()), who.token).send({ ...body, doctorId });
-  const agree = (who: Person, doctorId: string): request.Test =>
-    decide(who, doctorId, { consent: true, textVersion: PUBLIC_PROFILE_CONSENT_VERSION });
+  const agree = (who: Person, doctorId: string, pageRevision = 0): request.Test =>
+    decide(who, doctorId, {
+      consent: true,
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+      pageRevision,
+    });
   const membershipOf = async (who: Person): Promise<string> => {
     const [row] = await inPractice<{ id: string }>(
       'SELECT id FROM memberships WHERE user_id = $1',
@@ -236,8 +240,17 @@ describe('doctor profiles and the public-profile consent on real databases (M03 
     });
 
     // Only the current text: an outdated one, or none, is refused.
-    await decide(doctor, lina.id, { consent: true, textVersion: '2020-01' }).expect(400);
-    await decide(doctor, lina.id, { consent: true }).expect(400);
+    await decide(doctor, lina.id, {
+      consent: true,
+      textVersion: '2020-01',
+      pageRevision: 0,
+    }).expect(400);
+    await decide(doctor, lina.id, { consent: true, pageRevision: 0 }).expect(400);
+    // Nor without the revision of the page about oneself that one read.
+    await decide(doctor, lina.id, {
+      consent: true,
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+    }).expect(400);
     // A decision on a profile the person did not see: never about this one.
     const other = await addDoctor(management, 'Unseen');
     const unseen = await agree(doctor, other.id).expect(409);
@@ -276,6 +289,112 @@ describe('doctor profiles and the public-profile consent on real databases (M03 
     expect(await journal(lina.id)).toEqual([
       { kind: 'CONSENT_WITHDRAWN', occurredAt: new Date(NOW.epochMilliseconds) },
     ]);
+  });
+
+  it('BR-24 publishes the page about a doctor only as the doctor agreed to it', async () => {
+    const management = await member('STAFF', { manages: true });
+    const lina = await addDoctor(management, 'Page');
+    const doctor = await member('DOCTOR', { doctorId: lina.id });
+    const colleague = await member('STAFF');
+    const pageOf = doctors(`/${lina.id}/page`);
+    const write = (who: Person, path: string, body: object): request.Test =>
+      as(request(server()).put(path), who.token).send(body);
+    const publicPage = (): request.Test =>
+      request(server())
+        .get(`${API}/public/practices/${SLUG}/team/${lina.id}`)
+        .set('X-Forwarded-For', client)
+        .set('Accept-Language', 'en');
+    const text = (revision: number, about: string): object => ({
+      revision,
+      about: { en: about },
+      focusAreas: [{ ar: 'متابعة السكري', en: 'Diabetes care' }],
+      career: [{ period: '2019 –', title: { ar: 'طبيبة أسرة', en: 'Family doctor' } }],
+    });
+
+    expect((await as(request(server()).get(pageOf), management.token).expect(200)).body).toEqual({
+      about: {},
+      focusAreas: [],
+      career: [],
+      revision: 0,
+      state: 'NONE',
+    });
+    // Only practice management writes about others, and only a doctor has a page of one's own.
+    await as(request(server()).get(pageOf), doctor.token).expect(403);
+    await write(doctor, pageOf, text(0, 'Not mine to write here')).expect(403);
+    await write(colleague, `${mine()}/page`, text(0, 'I am no doctor')).expect(404);
+
+    // Management writes it: nothing is public, also not with a consent to an older revision.
+    await agree(doctor, lina.id).expect(200);
+    const written = await write(management, pageOf, text(0, 'Written by management')).expect(200);
+    expect(written.body).toMatchObject({ revision: 1, state: 'WAITING' });
+    await publicPage().expect(404);
+    // Two people at once: the second one sees the first one's words before writing over them.
+    expect(codeOf((await write(management, pageOf, text(0, 'Unseen')).expect(409)).body)).toBe(
+      'CONFLICT',
+    );
+    expect(codeOf((await agree(doctor, lina.id, 0).expect(409)).body)).toBe('CONFLICT');
+
+    await agree(doctor, lina.id, 1).expect(200);
+    expect(await auditCount('staff.page.agree', lina.id)).toBe(1);
+    expect((await publicPage().expect(200)).body).toMatchObject({
+      about: 'Written by management',
+      focusAreas: ['Diabetes care'],
+      career: [{ period: '2019 –', title: 'Family doctor' }],
+    });
+
+    // Changed again without the doctor: gone until the doctor agrees; the listing stays.
+    await write(management, pageOf, text(1, 'Changed by management')).expect(200);
+    await publicPage().expect(404);
+    expect(await onThePage()).toContain(lina.id);
+
+    // A correction by the doctor is no yes to the rest of it, which somebody else wrote.
+    const corrected = await write(doctor, `${mine()}/page`, text(2, 'Corrected')).expect(200);
+    expect(corrected.body).toMatchObject({ revision: 3, state: 'WAITING' });
+    await publicPage().expect(404);
+    await agree(doctor, lina.id, 3).expect(200);
+    expect((await publicPage().expect(200)).body).toMatchObject({ about: 'Corrected' });
+
+    // From then on the doctor's own words are public at once.
+    const own = await write(doctor, `${mine()}/page`, text(3, 'My own words')).expect(200);
+    expect(own.body).toMatchObject({ revision: 4, state: 'AGREED' });
+    expect((await publicPage().expect(200)).body).toMatchObject({ about: 'My own words' });
+    expect(await auditCount('staff.page.update', lina.id)).toBe(4);
+
+    // The yes to the page goes with the consent, and comes back only with a new one.
+    const withdrawn = await decide(doctor, lina.id, { consent: false }).expect(200);
+    expect(withdrawn.body).toMatchObject({ consent: null, page: { state: 'WAITING' } });
+    await publicPage().expect(404);
+    await agree(doctor, lina.id, 4).expect(200);
+    await publicPage().expect(200);
+    expect(await auditCount('staff.page.agree', lina.id)).toBe(3);
+
+    // Without a word there is no page, and nothing to agree to.
+    const emptied = await write(doctor, `${mine()}/page`, {
+      revision: 4,
+      about: {},
+      focusAreas: [],
+      career: [],
+    }).expect(200);
+    expect(emptied.body).toMatchObject({ revision: 5, state: 'NONE' });
+    await publicPage().expect(404);
+    expect(await onThePage()).toContain(lina.id);
+  });
+
+  it('BR-24 takes no yes from a page still open under the name before', async () => {
+    const management = await member('STAFF', { manages: true });
+    const lina = await addDoctor(management, 'Before');
+    const doctor = await member('DOCTOR', { doctorId: lina.id });
+    const profile = (body: object): request.Test =>
+      as(request(server()).patch(doctors(`/${lina.id}`)), management.token).send(body);
+    await profile({ lastName: 'After' }).expect(200);
+    expect(codeOf((await agree(doctor, lina.id, 0).expect(409)).body)).toBe('CONFLICT');
+    expect(await onThePage()).not.toContain(lina.id);
+    await agree(doctor, lina.id, 1).expect(200);
+    expect(await onThePage()).toContain(lina.id);
+    // Specialty and languages are practice management's to keep, which the consent says: the
+    // listing stays.
+    await profile({ specialty: { en: 'Family medicine' }, languages: ['en'] }).expect(200);
+    expect(await onThePage()).toContain(lina.id);
   });
 
   it('lets nobody consent for someone else', async () => {

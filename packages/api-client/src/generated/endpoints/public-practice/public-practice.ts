@@ -21,9 +21,11 @@ import type {
 
 import type {
   GetInstallationHeaders,
+  GetPublicDoctorHeaders,
   GetPublicPracticeHeaders,
   ListPublicPracticesParams,
   ProblemDetailsDto,
+  PublicDoctorDto,
   PublicInstallationDto,
   PublicPracticeDto,
   PublicPracticeListDto
@@ -382,6 +384,134 @@ export function useGetPublicPractice<TData = Awaited<ReturnType<typeof getPublic
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicPracticeQueryOptions(slug,headers,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicDoctorUrl = (slug: string,
+    doctorId: string,) => {
+
+
+
+
+  return `/api/v1/public/practices/${slug}/team/${doctorId}`
+}
+
+/**
+ * @summary The page about a doctor of a published practice
+ */
+export const getPublicDoctor = async (slug: string,
+    doctorId: string,
+    headers?: GetPublicDoctorHeaders, options?: Parameters<typeof apiFetch>[1]): Promise<PublicDoctorDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<PublicDoctorDto>(getGetPublicDoctorUrl(slug,doctorId),
+  {
+    ...options,
+    method: 'GET',
+    headers: { ...headers, ...getHeaders(options?.headers) }
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicDoctorQueryKey = (slug: string,
+    doctorId: string,) => {
+    return [
+    `/api/v1/public/practices/${slug}/team/${doctorId}`
+    ] as const;
+    }
+
+
+export const getGetPublicDoctorQueryOptions = <TData = Awaited<ReturnType<typeof getPublicDoctor>>, TError = ErrorType<ProblemDetailsDto>>(slug: string,
+    doctorId: string,
+    headers?: GetPublicDoctorHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicDoctorQueryKey(slug,doctorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicDoctor>>> = ({ signal }) => getPublicDoctor(slug,doctorId,headers, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined && doctorId !== null && doctorId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicDoctorQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicDoctor>>>
+export type GetPublicDoctorQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useGetPublicDoctor<TData = Awaited<ReturnType<typeof getPublicDoctor>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    doctorId: string,
+    headers: undefined |  GetPublicDoctorHeaders, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicDoctor>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicDoctor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicDoctor<TData = Awaited<ReturnType<typeof getPublicDoctor>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    doctorId: string,
+    headers?: GetPublicDoctorHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicDoctor>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicDoctor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicDoctor<TData = Awaited<ReturnType<typeof getPublicDoctor>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    doctorId: string,
+    headers?: GetPublicDoctorHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The page about a doctor of a published practice
+ */
+
+export function useGetPublicDoctor<TData = Awaited<ReturnType<typeof getPublicDoctor>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    doctorId: string,
+    headers?: GetPublicDoctorHeaders, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicDoctor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicDoctorQueryOptions(slug,doctorId,headers,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

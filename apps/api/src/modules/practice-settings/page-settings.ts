@@ -9,17 +9,27 @@ import { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import { requirePracticeContext } from '../../common/tenancy/practice-context.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import {
+  type PageItem,
+  pageItemsOf,
+  storedPageItems,
+} from '../practice-setup/domain/page-items.js';
+import {
   type FieldProblem,
+  LINE_TEXT,
   LINES_TEXT,
   storedTexts,
   textsOf,
 } from '../practice-setup/domain/practice-setup.rules.js';
 import { validationFailed } from '../practice-setup/practice-setup.errors.js';
+import type { PublicPracticeDto } from '../public-practice/public-practice.dto.js';
+import { PublicPracticeService } from '../public-practice/public-practice.service.js';
 import {
+  ABOUT_MAX,
+  DIRECTIONS_MAX,
   linkOf,
   missingLinksOf,
-  PAGE_TEXT_MAX,
   requiredLinksOf,
+  TAGLINE_MAX,
 } from './domain/practice-settings.rules.js';
 import { PracticeListingSettings } from './practice-listing.js';
 import type { PracticePagePatchDto, PracticePageSettingsDto } from './practice-settings.dto.js';
@@ -32,8 +42,11 @@ export const PAGE_AUDIT = {
 } as const;
 
 const PAGE_FIELDS = {
+  tagline: true,
   about: true,
+  highlights: true,
   directions: true,
+  visitNotes: true,
   showServices: true,
   showOpeningHours: true,
   showTeam: true,
@@ -41,6 +54,11 @@ const PAGE_FIELDS = {
   privacyPolicyUrl: true,
   legalNoticeUrl: true,
 } as const;
+
+/** The items as the column keeps them: plain objects, which is what Prisma writes as JSON. */
+function itemsForColumn(items: readonly PageItem[]) {
+  return items.map(({ icon, title, text }) => ({ icon, title, text }));
+}
 
 /**
  * The public page of the practice (W20, BR-22): its texts, its sections, its legal pages, and
@@ -54,7 +72,18 @@ export class PageSettings {
     private readonly cls: ClsService<RequestContext>,
     private readonly listing: PracticeListingSettings,
     private readonly audit: PracticeAudit,
+    private readonly publicPractice: PublicPracticeService,
   ) {}
+
+  /**
+   * The page as visitors will see it, from what is saved, also before it is public: the team looks
+   * at it in every language first (W20). The same view the public route answers, field by field.
+   */
+  async preview(acceptLanguage: string | undefined): Promise<PublicPracticeDto> {
+    const { practice } = requirePracticeContext(this.cls);
+    const listing = await this.listing.read(practice.id);
+    return this.publicPractice.view(listing, acceptLanguage);
+  }
 
   async read(): Promise<PracticePageSettingsDto> {
     const { practice } = requirePracticeContext(this.cls);
@@ -71,8 +100,11 @@ export class PageSettings {
     return {
       published,
       requiredLinks: requiredLinksOf(practice.market),
+      tagline: storedTexts(page.tagline),
       about: storedTexts(page.about),
+      highlights: storedPageItems(page.highlights),
       directions: storedTexts(page.directions),
+      visitNotes: storedPageItems(page.visitNotes),
       showServices: page.showServices,
       showOpeningHours: page.showOpeningHours,
       showTeam: page.showTeam,
@@ -90,12 +122,32 @@ export class PageSettings {
     ip: string | undefined,
   ): Promise<PracticePageSettingsDto> {
     const { practice } = requirePracticeContext(this.cls);
-    const text = { required: false, max: PAGE_TEXT_MAX, pattern: LINES_TEXT };
-    const about = textsOf('about', input.about ?? {}, LOCALES, text);
-    const directions = textsOf('directions', input.directions ?? {}, LOCALES, text);
+    const { defaultLocale } = await this.txHost.tx.practiceSettings.findUniqueOrThrow({
+      where: { id: 1 },
+      select: { defaultLocale: true },
+    });
+    const tagline = textsOf('tagline', input.tagline ?? {}, LOCALES, {
+      required: false,
+      max: TAGLINE_MAX,
+      pattern: LINE_TEXT,
+    });
+    const about = textsOf('about', input.about ?? {}, LOCALES, {
+      required: false,
+      max: ABOUT_MAX,
+      pattern: LINES_TEXT,
+    });
+    const highlights = pageItemsOf('highlights', input.highlights ?? [], defaultLocale);
+    const directions = textsOf('directions', input.directions ?? {}, LOCALES, {
+      required: false,
+      max: DIRECTIONS_MAX,
+      pattern: LINES_TEXT,
+    });
+    const visitNotes = pageItemsOf('visitNotes', input.visitNotes ?? [], defaultLocale);
     const privacy = linkOf('privacyPolicyUrl', input.privacyPolicyUrl ?? null);
     const notice = linkOf('legalNoticeUrl', input.legalNoticeUrl ?? null);
-    const problems = [about, directions, privacy, notice].flatMap((checked) => checked.problems);
+    const problems = [tagline, about, highlights, directions, visitNotes, privacy, notice].flatMap(
+      (checked) => checked.problems,
+    );
     if (problems.length > 0) throw validationFailed(problems);
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.txHost.withTransaction(async () => {
@@ -110,8 +162,15 @@ export class PageSettings {
         where: { id: 1 },
         data: {
           ...links,
+          ...(input.tagline === undefined ? {} : { tagline: tagline.value }),
           ...(input.about === undefined ? {} : { about: about.value }),
+          ...(input.highlights === undefined
+            ? {}
+            : { highlights: itemsForColumn(highlights.value) }),
           ...(input.directions === undefined ? {} : { directions: directions.value }),
+          ...(input.visitNotes === undefined
+            ? {}
+            : { visitNotes: itemsForColumn(visitNotes.value) }),
           ...(input.showServices === undefined ? {} : { showServices: input.showServices }),
           ...(input.showOpeningHours === undefined
             ? {}

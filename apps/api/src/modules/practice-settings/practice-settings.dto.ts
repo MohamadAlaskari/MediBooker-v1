@@ -1,5 +1,6 @@
 import { LOCALES } from '@medibooker/i18n';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -15,16 +16,26 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { PAGE_ICONS, type PageIconName } from '../practice-setup/domain/page-icons.js';
 import {
+  HIGHLIGHTS_MAX,
+  ITEM_TEXT_MAX,
+  ITEM_TITLE_MAX,
+  VISIT_NOTES_MAX,
+} from '../practice-setup/domain/page-items.js';
+import {
+  ABOUT_MAX,
   ADDRESS_MAX,
+  DIRECTIONS_MAX,
   HEX_COLOR,
   LEGAL_LINKS,
   LINK_MAX,
-  PAGE_TEXT_MAX,
   PHONE,
   PRACTICE_EMAIL,
   PRACTICE_NAME_MAX,
+  TAGLINE_MAX,
   THEME_PRESETS,
   type LegalLink,
   type ThemePresetName,
@@ -227,6 +238,37 @@ export class PracticeSettingsPatchDto {
   readonly maxFutureAppointmentsPerPatient?: number;
 }
 
+/** A highlight or a note for a visit: an icon, a title and a sentence, per language (M01 part 2). */
+export class PageItemDto {
+  @ApiProperty({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  readonly icon!: PageIconName;
+
+  @ApiProperty({ ...perLocale('The title per language'), example: { en: 'For the whole family' } })
+  readonly title!: Readonly<Record<string, string>>;
+
+  @ApiProperty(perLocale('One or two sentences per language'))
+  readonly text!: Readonly<Record<string, string>>;
+}
+
+export class PageItemInputDto {
+  @ApiProperty({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  @IsIn(PAGE_ICONS)
+  readonly icon!: PageIconName;
+
+  @ApiProperty(
+    perLocale(
+      `Needed in the practice's default language, at most ${String(ITEM_TITLE_MAX)} characters`,
+    ),
+  )
+  @IsObject()
+  readonly title!: Readonly<Record<string, unknown>>;
+
+  @ApiPropertyOptional(perLocale(`At most ${String(ITEM_TEXT_MAX)} characters per language`))
+  @IfGiven()
+  @IsObject()
+  readonly text?: Readonly<Record<string, unknown>>;
+}
+
 /** The public page as practice management sets it (W20, BR-22), and what it still needs. */
 export class PracticePageSettingsDto {
   @ApiProperty({ description: 'Whether visitors see the page, and patients book online' })
@@ -239,11 +281,20 @@ export class PracticePageSettingsDto {
   })
   readonly requiredLinks!: readonly LegalLink[];
 
-  @ApiProperty(perLocale('The description at the top of the page, per language'))
+  @ApiProperty(perLocale("The sentence below the practice's name, per language"))
+  readonly tagline!: Readonly<Record<string, string>>;
+
+  @ApiProperty(perLocale('What the practice says about itself, in paragraphs, per language'))
   readonly about!: Readonly<Record<string, string>>;
 
-  @ApiProperty(perLocale('Bus, parking, lift and entrance, per language'))
+  @ApiProperty({ type: [PageItemDto], description: 'What the practice stands for, beside about' })
+  readonly highlights!: readonly PageItemDto[];
+
+  @ApiProperty(perLocale('How to find the practice, per language'))
   readonly directions!: Readonly<Record<string, string>>;
+
+  @ApiProperty({ type: [PageItemDto], description: 'What to know before a visit' })
+  readonly visitNotes!: readonly PageItemDto[];
 
   @ApiProperty({ description: 'While hidden, patients cannot book online' })
   readonly showServices!: boolean;
@@ -254,7 +305,7 @@ export class PracticePageSettingsDto {
   @ApiProperty({ description: 'Only doctors who agreed are on the page (BR-24)' })
   readonly showTeam!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'The directions and the notes for a visit' })
   readonly showDirections!: boolean;
 
   @ApiProperty({ type: String, nullable: true, example: 'https://al-noor.example/privacy' })
@@ -272,15 +323,44 @@ export class PracticePageSettingsDto {
 
 /** A change of the page: what is left out stays. Publishing is an operation of its own. */
 export class PracticePagePatchDto {
-  @ApiPropertyOptional(perLocale(`At most ${String(PAGE_TEXT_MAX)} characters per language`))
+  @ApiPropertyOptional(perLocale(`One line of at most ${String(TAGLINE_MAX)} characters each`))
+  @IfGiven()
+  @IsObject()
+  readonly tagline?: Readonly<Record<string, unknown>>;
+
+  @ApiPropertyOptional(perLocale(`At most ${String(ABOUT_MAX)} characters per language`))
   @IfGiven()
   @IsObject()
   readonly about?: Readonly<Record<string, unknown>>;
 
-  @ApiPropertyOptional(perLocale(`At most ${String(PAGE_TEXT_MAX)} characters per language`))
+  @ApiPropertyOptional({
+    type: [PageItemInputDto],
+    maxItems: HIGHLIGHTS_MAX,
+    description: 'Replaces the whole list, in the order the page shows it',
+  })
+  @IfGiven()
+  @IsArray()
+  @ArrayMaxSize(HIGHLIGHTS_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => PageItemInputDto)
+  readonly highlights?: readonly PageItemInputDto[];
+
+  @ApiPropertyOptional(perLocale(`At most ${String(DIRECTIONS_MAX)} characters per language`))
   @IfGiven()
   @IsObject()
   readonly directions?: Readonly<Record<string, unknown>>;
+
+  @ApiPropertyOptional({
+    type: [PageItemInputDto],
+    maxItems: VISIT_NOTES_MAX,
+    description: 'Replaces the whole list, in the order the page shows it',
+  })
+  @IfGiven()
+  @IsArray()
+  @ArrayMaxSize(VISIT_NOTES_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => PageItemInputDto)
+  readonly visitNotes?: readonly PageItemInputDto[];
 
   @ApiPropertyOptional()
   @IfGiven()

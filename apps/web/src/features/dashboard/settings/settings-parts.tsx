@@ -1,7 +1,7 @@
 'use client';
 
 import { getDirection, type Direction, type Locale } from '@medibooker/i18n';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Eye } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
@@ -164,6 +164,23 @@ export function OpenPracticePage(): ReactNode {
     <LinkButton variant="outline" href={`/${locale}`} target="_blank" rel="noopener">
       <ExternalLink aria-hidden data-icon="inline-start" />
       {t('openPage')}
+    </LinkButton>
+  );
+}
+
+/** To the page with everything that is saved, also before it is public; only the team sees it. */
+export function PreviewPracticePage(): ReactNode {
+  const t = useTranslations('dashboard.page');
+  const locale = useLocale();
+  return (
+    <LinkButton
+      variant="outline"
+      href={`/${locale}/dashboard/settings/page/preview`}
+      target="_blank"
+      rel="noopener"
+    >
+      <Eye aria-hidden data-icon="inline-start" />
+      {t('preview')}
     </LinkButton>
   );
 }

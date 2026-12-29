@@ -1106,7 +1106,12 @@ test.describe('booking on the web (08 B04)', () => {
     const email = newAddress(testInfo);
     await signedIn(page, locale, email);
     await chooseTime(page, locale);
-    await joinPractice(page, locale);
+    await enterPerson(page, locale);
+    await chooseSelfPay(page, locale);
+    // Joining asks for the list once more: the limit is for the next page and not for this question.
+    const askedAgain = page.waitForResponse((answer) => answer.url().endsWith('/me/practices'));
+    await sendDetails(page, locale);
+    await askedAgain;
     await hook('practices-limited', { email, times: '1' });
     // A new page: its list of practices fails, which the times do not need, but the next step does.
     await chooseTime(page, locale);

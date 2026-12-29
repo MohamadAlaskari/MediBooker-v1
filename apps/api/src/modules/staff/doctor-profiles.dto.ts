@@ -6,15 +6,19 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import { LINE_TEXT } from '../practice-setup/domain/practice-setup.rules.js';
+import { DoctorPageDto } from './doctor-page.dto.js';
+import { DOCTOR_PAGE_STATES, type DoctorPageState } from './domain/doctor-page.rules.js';
 import {
   DOCTOR_NAME_MAX,
   DOCTOR_TITLE_MAX,
@@ -74,6 +78,14 @@ export class DoctorProfileDto {
     description: 'The membership whose account is this doctor; null when none is',
   })
   readonly membershipId!: string | null;
+
+  @ApiProperty({
+    enum: DOCTOR_PAGE_STATES,
+    enumName: 'DoctorPageState',
+    description:
+      'The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is',
+  })
+  readonly page!: DoctorPageState;
 }
 
 export class DoctorProfilesDto {
@@ -82,6 +94,11 @@ export class DoctorProfilesDto {
 
   @ApiProperty({ type: [String], description: 'The languages the practice writes texts in' })
   readonly locales!: readonly string[];
+
+  @ApiProperty({
+    description: 'The language people of another one read until a text is translated',
+  })
+  readonly defaultLocale!: string;
 }
 
 /** A new doctor's profile; nobody but the person consents to its listing (BR-24). */
@@ -214,6 +231,17 @@ export class MyPublicProfileDto {
   @ApiProperty({ description: "The practice's page shows its team at all" })
   readonly teamShown!: boolean;
 
+  @ApiProperty({ type: DoctorPageDto })
+  readonly page!: DoctorPageDto;
+
+  @ApiProperty({ type: [String], description: 'The languages the practice writes texts in' })
+  readonly locales!: readonly string[];
+
+  @ApiProperty({
+    description: 'The language people of another one read until a text is translated',
+  })
+  readonly defaultLocale!: string;
+
   @ApiProperty({
     enum: [PUBLIC_PROFILE_CONSENT_VERSION],
     description: 'The version of the text the page shows now: a consent is given to it',
@@ -242,4 +270,15 @@ export class PublicProfileDecisionDto {
   @ValidateIf(({ consent }: PublicProfileDecisionDto) => consent)
   @IsIn([PUBLIC_PROFILE_CONSENT_VERSION])
   readonly textVersion?: string;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'With consent true: the revision of the page about oneself the person read (DoctorPageDto.revision); CONFLICT when somebody changed it, or the name, since',
+  })
+  @ValidateIf(({ consent }: PublicProfileDecisionDto) => consent)
+  @IsInt()
+  @Min(0)
+  readonly pageRevision?: number;
 }

@@ -375,7 +375,7 @@ export function BookPage({ slug }: { readonly slug: string }): ReactNode {
             today={today}
             weekStart={weekStart}
             services={offers}
-            doctors={doctorsOf(team)}
+            doctors={doctorsOf(team, locale)}
             phone={phone}
             // This page has no section heading above the chooser.
             dayHeadingLevel="h2"

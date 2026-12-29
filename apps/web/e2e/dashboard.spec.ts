@@ -1,5 +1,5 @@
 import { messages } from '@medibooker/i18n';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { STUB_CODE, STUB_RECOVERY_CODE } from './support/auth-stub';
 import { selected } from './support/journey';
 import { API_STUB_PORT } from './support/ports';
@@ -690,6 +690,10 @@ test.describe('what the team sets up (08 M02, W12, W13, W20)', () => {
       .getByRole('option', { name: d.services.minutes.replace('{minutes}', '10'), exact: true })
       .click();
     await form.getByText(d.serviceForm.referral, { exact: true }).click();
+    // Its picture on the practice page (M01): the first one until another is chosen.
+    const icon = (dialog: Locator, name: string) => dialog.getByRole('radio', { name });
+    await expect(icon(form, d.pageIcons.stethoscope)).toBeChecked();
+    await icon(form, d.pageIcons.activity).check({ force: true });
     await expectAccessibleAtBothWidths(page, 'the service form');
     await form.getByRole('button', { name: d.serviceForm.create }).click();
     await expect(form).toBeHidden();
@@ -702,6 +706,7 @@ test.describe('what the team sets up (08 M02, W12, W13, W20)', () => {
     await expect(
       saved.getByRole('button', { name: new RegExp(d.serviceForm.buffer) }),
     ).toContainText(d.services.minutes.replace('{minutes}', '10'));
+    await expect(icon(saved, d.pageIcons.activity)).toBeChecked();
     await saved.getByRole('button', { name: d.serviceForm.cancel }).click();
     await row.getByText(d.services.onlineOn, { exact: true }).click();
     await expect(row).toContainText(d.services.onlineOff);

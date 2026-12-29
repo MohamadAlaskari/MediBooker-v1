@@ -4,18 +4,22 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageItemDto } from './pageItemDto';
 import type { PracticePageSettingsDtoAbout } from './practicePageSettingsDtoAbout';
 import type { PracticePageSettingsDtoDefaultLocale } from './practicePageSettingsDtoDefaultLocale';
 import type { PracticePageSettingsDtoDirections } from './practicePageSettingsDtoDirections';
 import type { PracticePageSettingsDtoLocalesItem } from './practicePageSettingsDtoLocalesItem';
 import type { PracticePageSettingsDtoRequiredLinksItem } from './practicePageSettingsDtoRequiredLinksItem';
+import type { PracticePageSettingsDtoTagline } from './practicePageSettingsDtoTagline';
 
 export interface PracticePageSettingsDto {
-  /** The description at the top of the page, per language */
+  /** What the practice says about itself, in paragraphs, per language */
   about: PracticePageSettingsDtoAbout;
   defaultLocale: PracticePageSettingsDtoDefaultLocale;
-  /** Bus, parking, lift and entrance, per language */
+  /** How to find the practice, per language */
   directions: PracticePageSettingsDtoDirections;
+  /** What the practice stands for, beside about */
+  highlights: PageItemDto[];
   /** @nullable */
   legalNoticeUrl: string | null;
   /** The languages to write texts in */
@@ -26,10 +30,15 @@ export interface PracticePageSettingsDto {
   published: boolean;
   /** The legal pages this market asks for before the page is public */
   requiredLinks: PracticePageSettingsDtoRequiredLinksItem[];
+  /** The directions and the notes for a visit */
   showDirections: boolean;
   showOpeningHours: boolean;
   /** While hidden, patients cannot book online */
   showServices: boolean;
   /** Only doctors who agreed are on the page (BR-24) */
   showTeam: boolean;
+  /** The sentence below the practice's name, per language */
+  tagline: PracticePageSettingsDtoTagline;
+  /** What to know before a visit */
+  visitNotes: PageItemDto[];
 }

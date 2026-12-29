@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageIcon } from './pageIcon';
 import type { ServicePatchDtoAllowedInsuranceTypesItem } from './servicePatchDtoAllowedInsuranceTypesItem';
 import type { ServicePatchDtoDescription } from './servicePatchDtoDescription';
 import type { ServicePatchDtoName } from './servicePatchDtoName';
@@ -24,6 +25,7 @@ export interface ServicePatchDto {
      * @maximum 480
      */
   durationMinutes?: number;
+  icon?: PageIcon;
   isBookableOnline?: boolean;
   /** In every language of the practice */
   name?: ServicePatchDtoName;

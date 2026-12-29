@@ -1,20 +1,27 @@
-import type { PublicPracticeDto } from '@medibooker/api-client';
+import type { PageIcon, PublicDoctorDto, PublicPracticeDto } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
 import { describe, expect, it } from 'vitest';
 import { practiceFormat } from '@/lib/format';
+import { initialsOf } from '@/lib/initials';
 import {
+  descriptionOf,
+  doctorJsonLd,
   doctorsOf,
   fullNameOf,
-  initialsOf,
+  hasAbout,
+  heroIconsOf,
   isoWeekdayOf,
   mailtoHref,
   mapsHref,
   openingRowsOf,
   openStatusOf,
+  paragraphsOf,
   practiceJsonLd,
   safeHttpsUrl,
   specialDayLineOf,
+  spokenLanguagesOf,
   telHref,
+  todayRangesOf,
 } from './practice-view';
 
 const format = practiceFormat('en', {
@@ -32,15 +39,91 @@ describe('doctorsOf', () => {
     position: null,
     languages: [],
     photoUrl: null,
+    hasPage: false,
   };
 
   it('offers who sees patients, by name and initials', () => {
     expect(
-      doctorsOf([
-        { ...member, id: 'a', isProvider: true },
-        { ...member, id: 'b', isProvider: false, title: null, firstName: 'Sara' },
-      ]),
-    ).toEqual([{ id: 'a', name: 'Dr. Lina Mansour', initials: 'LM' }]);
+      doctorsOf(
+        [
+          { ...member, id: 'a', isProvider: true },
+          { ...member, id: 'b', isProvider: false, title: null, firstName: 'Sara' },
+        ],
+        'en',
+      ),
+    ).toEqual([
+      { id: 'a', name: 'Dr. Lina Mansour', initials: initialsOf('Lina', 'Mansour', 'en') },
+    ]);
+  });
+});
+
+describe('what the practice says about itself', () => {
+  it('has an empty line between two paragraphs', () => {
+    expect(paragraphsOf(' One.\nStill one.\n \n\nTwo. \n')).toEqual(['One.\nStill one.', 'Two.']);
+    expect(paragraphsOf(' \n\n ')).toEqual([]);
+  });
+
+  it('is a section of its own only when something was written', () => {
+    const highlight = { icon: 'users', title: 'For families', text: null } as const;
+    expect(hasAbout({ about: null, highlights: [] })).toBe(false);
+    expect(hasAbout({ about: 'About', highlights: [] })).toBe(true);
+    expect(hasAbout({ about: null, highlights: [highlight] })).toBe(true);
+  });
+
+  it('describes it to search engines: its own sentence, or the start of its text', () => {
+    expect(descriptionOf({ tagline: 'For families.', about: 'About' })).toBe('For families.');
+    expect(descriptionOf({ tagline: null, about: ' One.\n\nTwo. ' })).toBe('One. Two.');
+    expect(descriptionOf({ tagline: null, about: null })).toBeUndefined();
+    const long = descriptionOf({ tagline: null, about: 'word '.repeat(60) }) ?? '';
+    // Up to a word's end, and the mark that it goes on.
+    expect(long.endsWith('word…')).toBe(true);
+    expect(long.length).toBeLessThanOrEqual(161);
+  });
+
+  it('names the languages of its page and of the team it shows, each once', () => {
+    const speaks = (languages: string[]): PublicPracticeDto['team'][number] => ({
+      id: 'a',
+      title: null,
+      firstName: 'Lina',
+      lastName: 'Mansour',
+      specialty: null,
+      position: null,
+      languages,
+      isProvider: true,
+      photoUrl: null,
+      hasPage: false,
+    });
+    expect(
+      spokenLanguagesOf({
+        supportedLocales: ['ar', 'en'],
+        team: [speaks(['en', 'fr']), speaks(['fr', 'tr'])],
+      }),
+    ).toEqual(['ar', 'en', 'fr', 'tr']);
+  });
+});
+
+describe('the pictures of the first screen', () => {
+  const service = (icon: PageIcon): PublicPracticeDto['services'][number] => ({
+    id: icon,
+    icon,
+    name: icon,
+    description: null,
+    referralRequired: false,
+    durationMinutes: 15,
+  });
+
+  it('are eight different ones, those of the practice first', () => {
+    const icons = heroIconsOf({
+      services: [service('syringe'), service('stethoscope'), service('syringe')],
+      highlights: [{ icon: 'users', title: 'For families', text: null }],
+    });
+    expect(icons).toHaveLength(8);
+    expect(new Set(icons).size).toBe(8);
+    expect(icons.slice(0, 3)).toEqual(['syringe', 'stethoscope', 'users']);
+  });
+
+  it('are there before the practice wrote anything', () => {
+    expect(heroIconsOf({ services: [], highlights: [] })).toHaveLength(8);
   });
 });
 
@@ -124,6 +207,35 @@ describe('openingRowsOf', () => {
   });
 });
 
+describe('todayRangesOf', () => {
+  const practice = {
+    weekStart: 7,
+    today: '2026-11-19',
+    openingHours: [{ weekday: 4, opensAt: '08:00', closesAt: '16:00' }],
+    specialDays: [],
+  };
+  const special = {
+    date: '2026-11-19',
+    closed: false,
+    opensAt: '10:00',
+    closesAt: '12:00',
+    label: null,
+  };
+
+  it('are those of the weekday, and none on a day without hours', () => {
+    expect(todayRangesOf(practice, format)).toEqual([{ from: '08:00', to: '16:00' }]);
+    expect(todayRangesOf({ ...practice, today: '2026-11-20' }, format)).toEqual([]);
+  });
+
+  it('are those of a special day instead, on that day only', () => {
+    const on = (day: object) =>
+      todayRangesOf({ ...practice, specialDays: [{ ...special, ...day }] }, format);
+    expect(on({})).toEqual([{ from: '10:00', to: '12:00' }]);
+    expect(on({ closed: true, opensAt: null, closesAt: null })).toEqual([]);
+    expect(on({ date: '2026-11-26', closed: true })).toEqual([{ from: '08:00', to: '16:00' }]);
+  });
+});
+
 describe('specialDayLineOf', () => {
   const base = { date: '2026-11-19', closed: true, opensAt: null, closesAt: null, label: null };
   const date = 'Thu, Nov 19';
@@ -157,12 +269,6 @@ describe('specialDayLineOf', () => {
 });
 
 describe('team member names', () => {
-  it('takes the first letter of each name, also in Arabic', () => {
-    expect(initialsOf({ firstName: 'lina', lastName: 'Mansour' })).toBe('LM');
-    expect(initialsOf({ firstName: 'لينا', lastName: ' منصور' })).toBe('لم');
-    expect(initialsOf({ firstName: '', lastName: '' })).toBe('');
-  });
-
   it('writes the title only when there is one', () => {
     expect(fullNameOf({ title: 'Dr.', firstName: 'Lina', lastName: 'Mansour' })).toBe(
       'Dr. Lina Mansour',
@@ -200,6 +306,7 @@ describe('link targets', () => {
 describe('practiceJsonLd', () => {
   const practice = {
     name: '</script><script>alert(1)</script>',
+    tagline: null,
     about: null,
     phone: null,
     email: null,
@@ -243,6 +350,44 @@ describe('practiceJsonLd', () => {
       telephone: '+1',
       email: 'a@example.test',
       address: { '@type': 'PostalAddress', streetAddress: 'Street 1' },
+    });
+  });
+});
+
+describe('doctorJsonLd', () => {
+  const urls = { doctor: 'https://example.test/en/team/a', practice: 'https://example.test/en' };
+  const doctor: PublicDoctorDto = {
+    id: 'a',
+    title: 'Dr.',
+    firstName: 'Lina',
+    lastName: '</script>Mansour',
+    position: null,
+    specialty: null,
+    languages: ['ar', 'en'],
+    about: null,
+    focusAreas: [],
+    career: [],
+    locale: 'en',
+  };
+
+  it('is a person who works at the practice, and leaves out what is unknown', () => {
+    const text = doctorJsonLd(doctor, { name: 'Al Noor' }, urls);
+    expect(text).not.toContain('<');
+    expect(JSON.parse(text)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Person',
+      name: 'Dr. Lina </script>Mansour',
+      url: urls.doctor,
+      knowsLanguage: ['ar', 'en'],
+      worksFor: { '@type': 'MedicalClinic', name: 'Al Noor', url: urls.practice },
+    });
+  });
+
+  it('includes the specialty before the position, and the start of the introduction', () => {
+    const full = { ...doctor, specialty: 'General practice', position: 'Head', about: 'Hello.' };
+    expect(JSON.parse(doctorJsonLd(full, { name: 'Al Noor' }, urls))).toMatchObject({
+      jobTitle: 'General practice',
+      description: 'Hello.',
     });
   });
 });

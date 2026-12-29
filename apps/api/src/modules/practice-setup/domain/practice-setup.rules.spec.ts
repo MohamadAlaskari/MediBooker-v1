@@ -7,6 +7,7 @@ import {
   specialDayOf,
   storedTexts,
   textsOf,
+  withOtherLanguages,
 } from './practice-setup.rules.js';
 
 const LOCALES = ['ar', 'en'];
@@ -153,5 +154,16 @@ describe('storedTexts', () => {
     expect(storedTexts(null)).toEqual({});
     expect(storedTexts('text')).toEqual({});
     expect(storedTexts(['a'])).toEqual({});
+  });
+});
+
+describe('withOtherLanguages (M01)', () => {
+  it('keeps the texts of languages the practice does not offer, and only those', () => {
+    const stored = { ar: 'فحص', en: 'Check-up', de: 'Kontrolle', fr: 7 };
+    expect(withOtherLanguages({ ar: 'فحص عام' }, stored, ['ar', 'en'])).toEqual({
+      ar: 'فحص عام',
+      de: 'Kontrolle',
+    });
+    expect(withOtherLanguages({ en: 'Check-up' }, null, ['en'])).toEqual({ en: 'Check-up' });
   });
 });

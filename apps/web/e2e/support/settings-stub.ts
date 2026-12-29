@@ -7,6 +7,8 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  PageItemDto,
+  PageItemInputDto,
   PracticePagePatchDto,
   PracticePageSettingsDto,
   PracticeSettingsDto,
@@ -24,7 +26,8 @@ import type { DeskAccess } from './desk-stub.ts';
 import { PRACTICES } from './practices.ts';
 import { textsOf } from './setup-stub.ts';
 
-const PATH = /^\/api\/v1\/practices\/[^/]+\/settings(?:\/(practice-page|publication|theme))?$/;
+const PATH =
+  /^\/api\/v1\/practices\/[^/]+\/settings(?:\/(practice-page|practice-page\/preview|publication|theme))?$/;
 const INITIALS = /^[\p{L}\p{N}]{1,2}$/u;
 const COLOUR = /^#[\da-f]{6}$/u;
 /** The practice whose team signs in, in the tests of the dashboard. */
@@ -54,10 +57,21 @@ function settingsOf(email: string): Settings {
   if (known !== undefined) return known;
   const practice = practiceIn(SLUG, 'en');
   const inArabic = practiceIn(SLUG, 'ar');
-  const texts = (field: 'name' | 'address' | 'about' | 'directions'): Record<string, string> => ({
+  const texts = (
+    field: 'name' | 'address' | 'tagline' | 'about' | 'directions',
+  ): Record<string, string> => ({
     ar: inArabic[field] ?? '',
     en: practice[field] ?? '',
   });
+  const items = (field: 'highlights' | 'visitNotes'): PageItemDto[] =>
+    practice[field].map(({ icon, title, text }, index) => {
+      const arabic = inArabic[field][index];
+      return {
+        icon,
+        title: { ar: arabic?.title ?? '', en: title },
+        text: textsOf({ ar: arabic?.text, en: text }),
+      };
+    });
   const { phone, timeZone, weekStart, weekendDays, privacyPolicyUrl, legalNoticeUrl } = practice;
   const settings: Settings = {
     general: {
@@ -80,7 +94,10 @@ function settingsOf(email: string): Settings {
     page: {
       published: true,
       requiredLinks: ['privacyPolicyUrl'],
+      tagline: texts('tagline'),
       about: texts('about'),
+      highlights: items('highlights'),
+      visitNotes: items('visitNotes'),
       directions: texts('directions'),
       showServices: true,
       showOpeningHours: true,
@@ -174,6 +191,21 @@ function missingLinksOf(page: Page): readonly string[] {
   return page.requiredLinks.filter((link) => page[link] === null);
 }
 
+/** The items of a page as the API keeps them, or the first text it needs and does not get. */
+function itemsOf(
+  field: 'highlights' | 'visitNotes',
+  items: readonly PageItemInputDto[],
+  problems: FieldProblem[],
+): PageItemDto[] {
+  return items.map(({ icon, title, text }, index) => {
+    const titles = textsOf(title);
+    if (titles.ar === undefined) {
+      problems.push({ field: `${field}[${String(index)}].title.ar`, code: 'REQUIRED' });
+    }
+    return { icon, title: titles, text: textsOf(text) };
+  });
+}
+
 function pageAfter(page: Page, change: PracticePagePatchDto): Checked<Page> {
   const links = { privacyPolicyUrl: page.privacyPolicyUrl, legalNoticeUrl: page.legalNoticeUrl };
   const problems: FieldProblem[] = [];
@@ -188,7 +220,16 @@ function pageAfter(page: Page, change: PracticePagePatchDto): Checked<Page> {
     ...page,
     ...change,
     ...links,
+    tagline: change.tagline === undefined ? page.tagline : textsOf(change.tagline),
     about: change.about === undefined ? page.about : textsOf(change.about),
+    highlights:
+      change.highlights === undefined
+        ? page.highlights
+        : itemsOf('highlights', change.highlights, problems),
+    visitNotes:
+      change.visitNotes === undefined
+        ? page.visitNotes
+        : itemsOf('visitNotes', change.visitNotes, problems),
     directions: change.directions === undefined ? page.directions : textsOf(change.directions),
   };
   // A public page keeps the legal pages it needs.
@@ -221,6 +262,28 @@ function themeAfter(
   }
   const { scale, adjusted } = generateBrandScale(customColor);
   return { value: { preset, customColor, scale: Object.values(scale), adjusted, initials } };
+}
+
+/** What a visitor would read, of what this person saved: public or not. */
+function previewOf({ page }: Settings, language: string): PublicPracticeDto {
+  const items = (saved: readonly PageItemDto[]): PublicPracticeDto['highlights'] =>
+    saved.map(({ icon, title, text }) => ({
+      icon,
+      title: title[language] ?? title.ar ?? '',
+      text: text[language] ?? text.ar ?? null,
+    }));
+  const practice = practiceIn(SLUG, language);
+  return {
+    ...practice,
+    tagline: page.tagline[language] ?? null,
+    about: page.about[language] ?? null,
+    highlights: items(page.highlights),
+    visitNotes: page.showDirections ? items(page.visitNotes) : [],
+    directions: page.showDirections ? (page.directions[language] ?? null) : null,
+    services: page.showServices ? practice.services : [],
+    team: page.showTeam ? practice.team : [],
+    receptionTeam: page.showTeam,
+  };
 }
 
 function pageOf({ general, page }: Settings): PracticePageSettingsDto {
@@ -277,12 +340,16 @@ async function change(
 function read(
   settings: Settings,
   part: string | undefined,
-): PracticeSettingsDto | PracticePageSettingsDto | PracticeThemeDto | undefined {
+  language: string,
+):
+  PracticeSettingsDto | PracticePageSettingsDto | PracticeThemeDto | PublicPracticeDto | undefined {
   switch (part) {
     case undefined:
       return settings.general;
     case 'practice-page':
       return pageOf(settings);
+    case 'practice-page/preview':
+      return previewOf(settings, language);
     case 'theme':
       return settings.theme;
     default:
@@ -307,7 +374,7 @@ export function handleSettings(
   }
   const settings = settingsOf(who.email);
   if (request.method === 'GET') {
-    const answer = read(settings, part);
+    const answer = read(settings, part, request.headers['accept-language'] ?? 'ar');
     if (answer === undefined) problem(response, 'NOT_FOUND');
     else respond(response, 200, answer);
     return true;

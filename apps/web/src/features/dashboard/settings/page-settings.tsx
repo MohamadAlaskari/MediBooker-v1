@@ -28,11 +28,14 @@ import { textIn } from '../../portal/appointment-view';
 import { useDesk, usePracticeFrame } from '../desk-context';
 import { doctorNameOf, listingOf } from '../doctor-profile-view';
 import { useInvalidatePractice } from '../setup-parts';
+import { oneLine } from '../written-texts';
+import { PageItems } from './page-items';
 import { SaveBar } from './save-bar';
 import {
   LanguageTabs,
   ManagementOnly,
   OpenPracticePage,
+  PreviewPracticePage,
   SettingsCard,
   SettingsColumns,
   SettingsFrame,
@@ -49,8 +52,13 @@ import {
 import { useSettingsForm } from './use-settings-form';
 
 /** As long as the API takes them. */
-const TEXT_MAX = 500;
+const TAGLINE_MAX = 160;
+const ABOUT_MAX = 1200;
+const DIRECTIONS_MAX = 500;
 const LINK_MAX = 500;
+
+/** The texts with a tab per language, by their fields. */
+const TEXTS = /^(?:tagline|about|directions)\./u;
 
 /** How long the button says that the address was copied. */
 const COPIED_MS = 2000;
@@ -249,9 +257,9 @@ function TeamOnPage({ isTeamShown }: { readonly isTeamShown: boolean }): ReactNo
               <li key={doctor.id} className="flex items-center gap-3">
                 <Avatar initials={initialsOf(doctor.firstName, doctor.lastName, locale)} />
                 <span className="me-auto flex min-w-0 flex-col">
-                  <bdi className="text-label-default wrap-anywhere text-text-primary">
-                    {doctorNameOf(doctor)}
-                  </bdi>
+                  <span className="text-label-default wrap-anywhere text-text-primary">
+                    <bdi>{doctorNameOf(doctor)}</bdi>
+                  </span>
                   <span className="text-body-small text-text-secondary">
                     {specialty === ''
                       ? t('doctor')
@@ -279,11 +287,13 @@ function PageForm({
 }): ReactNode {
   const t = useTranslations('dashboard.page');
   const general = useTranslations('dashboard.general');
+  const items = useTranslations('dashboard.pageItems');
   const locale = useLocale();
   const { practiceId } = useDesk();
   const [tab, setTab] = useState<Locale>(locale);
 
   const messageOf = ({ field, code, params }: ApiFieldError): string | undefined => {
+    if (/^(?:highlights|visitNotes)\[/u.test(field)) return items('wrong');
     if (code === 'TOO_LONG') return general('tooLong', { max: String(params?.max) });
     if (field === 'privacyPolicyUrl') {
       return code === 'REQUIRED' ? t('privacyPolicyHint') : t('linkInvalid');
@@ -291,9 +301,7 @@ function PageForm({
     if (field === 'legalNoticeUrl') {
       return code === 'REQUIRED' ? t('legalNoticeRequired') : t('linkInvalid');
     }
-    return field.startsWith('about.') || field.startsWith('directions.')
-      ? general('textInvalid')
-      : undefined;
+    return TEXTS.test(field) ? general('textInvalid') : undefined;
   };
   const { ref, draft, errors, change, refuse, submit, bar } = useSettingsForm({
     saved,
@@ -304,12 +312,13 @@ function PageForm({
     send: (patch) => changePracticePageSettings(practiceId, patch),
     messageOf,
     onRefused: (found) => {
-      const wrong = wrongLanguageOf(Object.keys(found), tab, saved.locales);
+      const texts = Object.keys(found).filter((field) => TEXTS.test(field));
+      const wrong = wrongLanguageOf(texts, tab, saved.locales);
       if (wrong !== undefined) setTab(wrong);
     },
   });
-  const counterOf = (text: string): string =>
-    t('counter', { count: String(text.length), max: String(TEXT_MAX) });
+  const counterOf = (text: string | undefined, max: number): string =>
+    t('counter', { count: String(text?.length ?? 0), max: String(max) });
 
   return (
     <form
@@ -388,6 +397,7 @@ function PageForm({
                 error={errors.legalNoticeUrl}
               />
             </SettingsCard>
+            <TeamOnPage isTeamShown={draft.showTeam} />
           </>
         }
         end={
@@ -403,9 +413,26 @@ function PageForm({
                   <>
                     <TextAreaField
                       {...text}
+                      rows={2}
+                      label={t('tagline')}
+                      hint={t('taglineHint')}
+                      counter={counterOf(draft.tagline[language], TAGLINE_MAX)}
+                      value={draft.tagline[language] ?? ''}
+                      onChange={(tagline) => {
+                        change(
+                          { tagline: { ...draft.tagline, [language]: oneLine(tagline) } },
+                          `tagline.${language}`,
+                        );
+                      }}
+                      maxLength={TAGLINE_MAX}
+                      error={errors[`tagline.${language}`]}
+                    />
+                    <TextAreaField
+                      {...text}
+                      rows={6}
                       label={t('description')}
                       hint={t('descriptionHint')}
-                      counter={counterOf(draft.about[language] ?? '')}
+                      counter={counterOf(draft.about[language], ABOUT_MAX)}
                       value={draft.about[language] ?? ''}
                       onChange={(about) => {
                         change(
@@ -413,29 +440,60 @@ function PageForm({
                           `about.${language}`,
                         );
                       }}
-                      maxLength={TEXT_MAX}
+                      maxLength={ABOUT_MAX}
                       error={errors[`about.${language}`]}
-                    />
-                    <TextAreaField
-                      {...text}
-                      label={t('directions')}
-                      hint={t('directionsHint')}
-                      counter={counterOf(draft.directions[language] ?? '')}
-                      value={draft.directions[language] ?? ''}
-                      onChange={(directions) => {
-                        change(
-                          { directions: { ...draft.directions, [language]: directions } },
-                          `directions.${language}`,
-                        );
-                      }}
-                      maxLength={TEXT_MAX}
-                      error={errors[`directions.${language}`]}
                     />
                   </>
                 )}
               </LanguageTabs>
+              <PageItems
+                name="highlights"
+                items={draft.highlights}
+                locales={saved.locales}
+                defaultLocale={saved.defaultLocale}
+                errors={errors}
+                onChange={(highlights) => {
+                  change({ highlights }, 'highlights');
+                }}
+              />
             </SettingsCard>
-            <TeamOnPage isTeamShown={draft.showTeam} />
+            <SettingsCard title={t('visitTitle')} description={t('visitBody')}>
+              <LanguageTabs
+                label={t('languages')}
+                locales={saved.locales}
+                selected={tab}
+                onSelect={setTab}
+              >
+                {(language, text) => (
+                  <TextAreaField
+                    {...text}
+                    rows={3}
+                    label={t('gettingHere')}
+                    hint={t('directionsHint')}
+                    counter={counterOf(draft.directions[language], DIRECTIONS_MAX)}
+                    value={draft.directions[language] ?? ''}
+                    onChange={(directions) => {
+                      change(
+                        { directions: { ...draft.directions, [language]: directions } },
+                        `directions.${language}`,
+                      );
+                    }}
+                    maxLength={DIRECTIONS_MAX}
+                    error={errors[`directions.${language}`]}
+                  />
+                )}
+              </LanguageTabs>
+              <PageItems
+                name="visitNotes"
+                items={draft.visitNotes}
+                locales={saved.locales}
+                defaultLocale={saved.defaultLocale}
+                errors={errors}
+                onChange={(visitNotes) => {
+                  change({ visitNotes }, 'visitNotes');
+                }}
+              />
+            </SettingsCard>
           </>
         }
       />
@@ -462,7 +520,12 @@ export function PageSettings({
     <ManagementOnly>
       <SettingsFrame
         current="page"
-        action={page.data?.published === true ? <OpenPracticePage /> : null}
+        action={
+          <div className="flex flex-wrap gap-3">
+            <PreviewPracticePage />
+            {page.data?.published === true ? <OpenPracticePage /> : null}
+          </div>
+        }
       >
         {page.data === undefined ? (
           <SettingsWaiting error={page.error} />

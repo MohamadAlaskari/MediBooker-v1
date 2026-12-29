@@ -4,12 +4,15 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { DoctorPageDto } from './doctorPageDto';
 import type { MyPublicProfileDtoSpecialty } from './myPublicProfileDtoSpecialty';
 import type { MyPublicProfileDtoTextVersion } from './myPublicProfileDtoTextVersion';
 import type { PublicProfileConsentDto } from './publicProfileConsentDto';
 
 export interface MyPublicProfileDto {
   consent: PublicProfileConsentDto | null;
+  /** The language people of another one read until a text is translated */
+  defaultLocale: string;
   /** The doctor this account is: a decision names it */
   doctorId: string;
   firstName: string;
@@ -21,6 +24,9 @@ export interface MyPublicProfileDto {
      */
   languages: string[];
   lastName: string;
+  /** The languages the practice writes texts in */
+  locales: string[];
+  page: DoctorPageDto;
   /** Per language of the practice */
   specialty: MyPublicProfileDtoSpecialty;
   /** The practice's page shows its team at all */

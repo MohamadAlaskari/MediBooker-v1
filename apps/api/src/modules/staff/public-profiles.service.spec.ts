@@ -29,12 +29,25 @@ function setUp({
   member = { doctor: LINA, active: true },
   hidden = false,
   showTeam = true,
+  page = { revision: 0, agreed: null },
+  words = (page?.revision ?? 0) > 0,
 }: {
   readonly consent?: string;
   readonly member?: { readonly doctor: string | null; readonly active: boolean } | null;
   readonly hidden?: boolean;
   readonly showTeam?: boolean | null;
+  /** The page about the doctor: its revision, and the one the doctor agreed to. */
+  readonly page?: { readonly revision: number; agreed: number | null } | null;
+  /** Whether anything is written on it: a new name counts its revision up as well. */
+  readonly words?: boolean;
 } = {}) {
+  const pageColumns = () => ({
+    about: words ? { en: 'About me' } : {},
+    focusAreas: [],
+    career: [],
+    pageRevision: page?.revision ?? 0,
+    pageAgreedRevision: page?.agreed ?? null,
+  });
   const consents: Consent[] =
     consent === undefined
       ? []
@@ -57,8 +70,13 @@ function setUp({
         return Promise.resolve(member === null ? [] : [member]);
       }
       locks.push('doctor');
-      return Promise.resolve([{ id: LINA }]);
+      return Promise.resolve(page === null ? [] : [pageColumns()]);
     }),
+    practiceSettings: {
+      findUniqueOrThrow: vi
+        .fn()
+        .mockResolvedValue({ supportedLocales: ['ar', 'en'], defaultLocale: 'ar' }),
+    },
     staffConsent: {
       findFirst: vi.fn(() => {
         const found = active()[0];
@@ -88,10 +106,15 @@ function setUp({
                 specialty: { en: 'General practice' },
                 languages: ['ar', 'en'],
                 hiddenAt: hidden ? new Date('2026-11-21T00:00:00Z') : null,
+                ...pageColumns(),
                 consents: active().map(({ textVersion, givenAt }) => ({ textVersion, givenAt })),
               },
         ),
       ),
+      update: vi.fn(({ data }: { data: { pageAgreedRevision: number | null } }) => {
+        if (page !== null) page.agreed = data.pageAgreedRevision;
+        return Promise.resolve({});
+      }),
     },
     practicePage: {
       findUnique: vi.fn(() => Promise.resolve(showTeam === null ? null : { showTeam })),
@@ -145,6 +168,9 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
       consent: null,
       hidden: false,
       teamShown: true,
+      page: { about: {}, focusAreas: [], career: [], revision: 0, state: 'NONE' },
+      locales: ['ar', 'en'],
+      defaultLocale: 'ar',
       textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
     });
   });
@@ -173,7 +199,12 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
     const decided = await inPractice(() =>
       profiles.decide(
         ACTOR,
-        { consent: true, textVersion: PUBLIC_PROFILE_CONSENT_VERSION, doctorId: LINA },
+        {
+          consent: true,
+          textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+          pageRevision: 0,
+          doctorId: LINA,
+        },
         '203.0.113.9',
       ),
     );
@@ -205,7 +236,12 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
     await inPractice(() =>
       profiles.decide(
         ACTOR,
-        { consent: true, textVersion: PUBLIC_PROFILE_CONSENT_VERSION, doctorId: LINA },
+        {
+          consent: true,
+          textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+          pageRevision: 0,
+          doctorId: LINA,
+        },
         undefined,
       ),
     );
@@ -219,7 +255,12 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
     await inPractice(() =>
       profiles.decide(
         ACTOR,
-        { consent: true, textVersion: PUBLIC_PROFILE_CONSENT_VERSION, doctorId: LINA },
+        {
+          consent: true,
+          textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+          pageRevision: 0,
+          doctorId: LINA,
+        },
         undefined,
       ),
     );
@@ -229,6 +270,110 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
     ]);
     expect(actions()).toEqual([CONSENT_AUDIT.give]);
     expect(relay.recordRevocation).not.toHaveBeenCalled();
+  });
+
+  it('BR-24 agrees to the page about oneself as it was read, with the consent or after it', async () => {
+    const agreed = {
+      consent: true,
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+      pageRevision: 3,
+      doctorId: LINA,
+    };
+    const first = setUp({ page: { revision: 3, agreed: null } });
+    await expect(
+      first.inPractice(() => first.profiles.decide(ACTOR, agreed, undefined)),
+    ).resolves.toMatchObject({ page: { revision: 3, state: 'AGREED' } });
+    expect(first.actions()).toEqual([CONSENT_AUDIT.page, CONSENT_AUDIT.give]);
+
+    // Practice management changed it since: the consent stands, and the page needs a yes again.
+    const again = setUp({
+      consent: PUBLIC_PROFILE_CONSENT_VERSION,
+      page: { revision: 3, agreed: 2 },
+    });
+    await expect(again.inPractice(() => again.profiles.mine())).resolves.toMatchObject({
+      page: { state: 'WAITING' },
+    });
+    await expect(
+      again.inPractice(() => again.profiles.decide(ACTOR, agreed, undefined)),
+    ).resolves.toMatchObject({ page: { state: 'AGREED' } });
+    expect(again.actions()).toEqual([CONSENT_AUDIT.page]);
+    expect(again.practiceDb.staffConsent.create).not.toHaveBeenCalled();
+  });
+
+  it('BR-24 agrees to no words written since the page was read', async () => {
+    const { profiles, practiceDb, inPractice, actions } = setUp({
+      page: { revision: 4, agreed: 2 },
+    });
+    await expect(
+      inPractice(() =>
+        profiles.decide(
+          ACTOR,
+          {
+            consent: true,
+            textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+            pageRevision: 3,
+            doctorId: LINA,
+          },
+          undefined,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(practiceDb.staffMember.update).not.toHaveBeenCalled();
+    expect(actions()).toEqual([]);
+  });
+
+  it('agrees to no page without a word, whatever its revision', async () => {
+    const { profiles, practiceDb, inPractice, actions } = setUp({
+      page: { revision: 3, agreed: null },
+      words: false,
+    });
+    await expect(
+      inPractice(() =>
+        profiles.decide(
+          ACTOR,
+          {
+            consent: true,
+            textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+            pageRevision: 3,
+            doctorId: LINA,
+          },
+          undefined,
+        ),
+      ),
+    ).resolves.toMatchObject({ page: { revision: 3, state: 'NONE' } });
+    expect(practiceDb.staffMember.update).not.toHaveBeenCalled();
+    expect(actions()).toEqual([CONSENT_AUDIT.give]);
+  });
+
+  it('withdraws whatever the page says by now, and the yes to it with the consent', async () => {
+    const page = { revision: 4, agreed: 4 };
+    const { profiles, inPractice, actions } = setUp({
+      consent: PUBLIC_PROFILE_CONSENT_VERSION,
+      page,
+    });
+    const withdrawn = await inPractice(() =>
+      profiles.decide(ACTOR, { consent: false, doctorId: LINA }, undefined),
+    );
+    expect(withdrawn).toMatchObject({ consent: null, page: { state: 'WAITING' } });
+    expect(page.agreed).toBeNull();
+    expect(actions()).toEqual([CONSENT_AUDIT.withdraw]);
+
+    // Agreeing once more is a new yes to the page as well, and the log says so.
+    const agreed = {
+      consent: true,
+      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+      pageRevision: 4,
+      doctorId: LINA,
+    };
+    await inPractice(() => profiles.decide(ACTOR, agreed, undefined));
+    expect(actions()).toEqual([CONSENT_AUDIT.withdraw, CONSENT_AUDIT.page, CONSENT_AUDIT.give]);
+  });
+
+  it('decides nothing about a doctor who is gone', async () => {
+    const { profiles, inPractice } = setUp({ page: null });
+    await expect(
+      inPractice(() => profiles.decide(ACTOR, { consent: false, doctorId: LINA }, undefined)),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('withdraws at once, audited, and journals it for a restore (ADR 0005 §8)', async () => {

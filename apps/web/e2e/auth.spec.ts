@@ -1,7 +1,8 @@
-import { messages } from '@medibooker/i18n';
+import { isolate, messages } from '@medibooker/i18n';
 import type { Page, TestInfo } from '@playwright/test';
+import { nameOf } from './support/journey';
 import { API_STUB_PORT } from './support/ports';
-import { chooseLanguage, expect, test } from './support/test';
+import { chooseLanguage, expect, expectAccessibleAtBothWidths, test } from './support/test';
 
 const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
 const PASSWORD = 'a synthetic passphrase';
@@ -527,6 +528,20 @@ test.describe('the way back from a practice page (08 A05)', () => {
     await page.goto(`/${locale}/sign-in#next=${encodeURIComponent('//evil.example/en/x')}`);
     await signIn(page, locale, await existingAccount(testInfo));
     await expect(page).toHaveURL(`/${locale}/home`);
+  });
+
+  test('leads from the privacy notice to the practice’s own policy', async ({ page }, testInfo) => {
+    const locale = localeOf(testInfo);
+    const { privacyPage } = messages[locale];
+    await page.goto(`/${locale}/privacy`);
+    await expect(page.getByRole('heading', { level: 1, name: privacyPage.title })).toBeVisible();
+    await expect(page.getByText(isolate(nameOf('al-noor', locale)))).toBeVisible();
+    await expect(page.getByRole('link', { name: privacyPage.practiceLink })).toHaveAttribute(
+      'href',
+      'https://al-noor.example/privacy',
+    );
+    await expect(page.getByText(privacyPage.body)).toHaveCount(0);
+    await expectAccessibleAtBothWidths(page, 'the privacy notice');
   });
 
   test('is not for search engines', async ({ page }, testInfo) => {

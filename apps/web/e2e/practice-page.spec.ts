@@ -1,21 +1,33 @@
+import type { Page } from '@playwright/test';
 import { API_STUB_PORT } from './support/ports';
+import { DOCTOR_ID } from './support/practices';
 import {
   chooseLanguage,
   expect,
+  expectAccessible,
   expectAccessibleAtBothWidths,
   languageSwitch,
   test,
 } from './support/test';
 
-const SECTIONS = ['opening-hours', 'book-online', 'services', 'team', 'find-us'];
+const SECTIONS = ['about', 'steps', 'services', 'team', 'contact', 'opening-hours'];
 const BACK_TO_BOOKING = `#next=${encodeURIComponent('/en/book/al-noor')}`;
 
-test.describe('the public practice page (08 P03)', () => {
+/** The headings of its sections, in the order a person reads them. */
+function sectionsOf(page: Page): Promise<(string | null)[]> {
+  return page
+    .getByRole('main')
+    .getByRole('heading', { level: 2 })
+    .evaluateAll((headings) => headings.map(({ textContent }) => textContent));
+}
+
+test.describe('the public practice page (08 P03, M01)', () => {
   test('renders from the API in the language and direction of the path', async ({ page }) => {
     await page.goto('/ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('مركز النور الطبي');
     await expect(page.getByRole('heading', { name: 'الخدمات' })).toBeVisible();
+    await expect(page.getByText('رعاية طبية وتطعيمات للعائلة كلها.')).toBeVisible();
 
     await page.goto('/en');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -28,6 +40,13 @@ test.describe('the public practice page (08 P03)', () => {
   test('has every section, and the language switch goes to the same practice', async ({ page }) => {
     await page.goto('/en');
     for (const id of SECTIONS) await expect(page.locator(`#${id}`)).toBeAttached();
+    expect(await sectionsOf(page)).toEqual([
+      'About us',
+      'Your appointment in three steps',
+      'Services',
+      'Our team',
+      'Contact',
+    ]);
     // The practice's own languages, not every one of the product: no German here.
     await languageSwitch(page).click();
     await expect(page.getByRole('menuitemradio')).toHaveText([/AR$/, /EN$/]);
@@ -43,28 +62,22 @@ test.describe('the public practice page (08 P03)', () => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
     await page.goto('/en');
-    await expect(page.getByRole('heading', { name: 'Book online' })).toBeVisible();
-    const section = page.locator('#book-online');
-    await expect(section.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      `/en/sign-in${BACK_TO_BOOKING}`,
-    );
-    await expect(section.getByRole('link', { name: 'Create account' })).toHaveAttribute(
-      'href',
-      `/en/sign-up${BACK_TO_BOOKING}`,
-    );
-    const header = page.getByRole('banner');
-    await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await expect(header.getByRole('link', { name: 'Create account' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Book appointment' })).toHaveAttribute(
-      'href',
-      '/en/book/al-noor',
-    );
+    const steps = page.locator('#steps');
+    for (const place of [page.getByRole('banner'), steps]) {
+      await expect(place.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+        'href',
+        `/en/sign-in${BACK_TO_BOOKING}`,
+      );
+      await expect(place.getByRole('link', { name: 'Book appointment' })).toHaveAttribute(
+        'href',
+        '/en/book/al-noor',
+      );
+    }
     // Nothing on this page asks for times, nor shows any.
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
     expect(requests.filter((url) => /availability|free-times|slots/u.test(url))).toEqual([]);
 
-    await section.getByRole('link', { name: 'Sign in' }).click();
+    await steps.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(`/en/sign-in${BACK_TO_BOOKING}`);
   });
 
@@ -72,27 +85,49 @@ test.describe('the public practice page (08 P03)', () => {
     page,
   }) => {
     await page.goto('/en');
-    await page.getByRole('link', { name: 'Book appointment' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Book appointment' }).first().click();
     await expect(page).toHaveURL(`/en/sign-in${BACK_TO_BOOKING}`);
   });
 
   test('keeps the type of the design next to a colour', async ({ page }) => {
     await page.goto('/en');
-    await expect(page.getByRole('link', { name: 'Book appointment' })).toHaveCSS(
+    await expect(page.getByRole('link', { name: 'Book appointment' }).first()).toHaveCSS(
       'font-weight',
       '600',
     );
   });
 
+  test('says today’s hours, who speaks what, and which insurance it takes', async ({ page }) => {
+    await page.goto('/en');
+    const facts = page.getByRole('region', { name: 'At a glance' });
+    await expect(facts).toContainText('08:00–16:00');
+    // Those of the page, and those of the team it shows: nobody of the reception by name.
+    await expect(facts).toContainText('Arabic, English, and French');
+    const visit = page.getByRole('region', { name: 'Good to know for your visit' });
+    for (const known of [
+      'Bus 12, stop Al Noor Street.',
+      'Parking behind the building',
+      'We accept public insurance, private insurance, and self-pay.',
+    ]) {
+      await expect(visit).toContainText(known);
+    }
+    await expect(page.locator('#team')).toContainText('Reception team');
+  });
+
   test('gives everything tappable at least 44 px', async ({ page }) => {
     await page.goto('/en');
+    const banner = page.getByRole('banner');
+    const main = page.getByRole('main');
     for (const link of [
-      page.getByRole('link', { name: 'Book appointment' }),
-      page.getByRole('banner').getByRole('link', { name: 'Sign in' }),
-      page.getByRole('banner').getByRole('link', { name: 'Create account' }),
-      page.getByRole('link', { name: 'Call us' }),
+      banner.getByRole('link', { name: 'Book appointment' }),
+      banner.getByRole('link', { name: 'Sign in' }),
+      banner.getByRole('link', { name: 'Services' }),
       languageSwitch(page),
-      page.getByRole('link', { name: /Open in maps/ }),
+      main.getByRole('link', { name: 'Book appointment' }).first(),
+      main.getByRole('link', { name: 'Call us' }).first(),
+      main.getByRole('link', { name: 'Call now' }),
+      main.getByRole('link', { name: /Open in maps/ }),
+      page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }),
     ]) {
       const box = await link.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -150,6 +185,7 @@ test.describe('the public practice page (08 P03)', () => {
     expect(JSON.parse(jsonLd ?? '')).toMatchObject({
       '@type': 'MedicalClinic',
       name: 'Al Noor Medical Centre',
+      description: 'Medical care and vaccinations for the whole family.',
       telephone: '+966 11 000 0000',
       address: { streetAddress: '12 Al Noor Street, Building 4' },
     });
@@ -215,9 +251,9 @@ test.describe('the public practice page (08 P03)', () => {
   });
 
   test('keeps a name in another script out of the sentence around it', async ({ page }) => {
-    await page.goto('/en');
-    const subtitle = await page.locator('#team p').first().textContent();
-    expect(subtitle).toBe('The people at ⁨Al Noor Medical Centre⁩.');
+    await page.goto('/ar');
+    const link = await page.locator(`#team a[href$="${DOCTOR_ID}"]`).textContent();
+    expect(link).toBe('نبذة عن ⁨Dr. Lina Mansour⁩');
   });
 
   test('shows the hours and the digits of a closed practice in its own zone', async ({ page }) => {
@@ -229,11 +265,11 @@ test.describe('the public practice page (08 P03)', () => {
     page,
   }) => {
     await page.goto('/en/hidden');
-    await expect(page.locator('#find-us')).toBeAttached();
-    for (const id of ['opening-hours', 'services', 'team']) {
+    await expect(page.locator('#contact')).toBeAttached();
+    for (const id of SECTIONS.filter((section) => section !== 'contact')) {
       await expect(page.locator(`#${id}`)).toHaveCount(0);
     }
-    for (const name of ['Opening hours', 'Services', 'Team', 'Book appointment']) {
+    for (const name of ['About us', 'Services', 'Our team', 'Book appointment']) {
       await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     }
     await expectAccessibleAtBothWidths(page, 'a page with hidden sections');
@@ -304,8 +340,8 @@ test.describe('without JavaScript', () => {
 
   test('still leads to signing in, and to the phone', async ({ page }) => {
     await page.goto('/en');
-    await expect(page.locator('#book-online').getByRole('link', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Call us' })).toBeVisible();
+    await expect(page.locator('#steps').getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Call us' }).first()).toBeVisible();
   });
 });
 
@@ -314,7 +350,7 @@ test.describe('with reduced motion', () => {
 
   test('sections are in their end state at once', async ({ page }) => {
     await page.goto('/en', { waitUntil: 'networkidle' });
-    const section = page.locator('#find-us > div');
+    const section = page.locator('#contact > div');
     expect(await section.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
   });
 });
@@ -323,7 +359,7 @@ test.describe('when printed', () => {
   test('shows the sections below the fold too', async ({ page }) => {
     await page.goto('/en', { waitUntil: 'networkidle' });
     await page.emulateMedia({ media: 'print' });
-    const section = page.locator('#find-us > div');
+    const section = page.locator('#contact > div');
     await expect
       .poll(() => section.evaluate((element) => getComputedStyle(element).opacity))
       .toBe('1');
@@ -335,11 +371,78 @@ test.describe('on a phone', () => {
 
   test('long Arabic text does not make the page wider than the screen', async ({ page }) => {
     await page.goto('/ar/long-arabic');
-    await expect(page.locator('#book-online')).toBeVisible();
+    await expect(page.locator('#steps')).toBeVisible();
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
     }));
     expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+  });
+
+  test('has its sections and the ways in in a menu, which closes where a person goes', async ({
+    page,
+  }) => {
+    await page.goto('/en');
+    const header = page.getByRole('banner');
+    await expect(header.getByRole('link', { name: 'Services' })).toBeHidden();
+    await header.getByRole('button', { name: 'Menu' }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.getByRole('navigation').getByRole('link')).toHaveText([
+      'About us',
+      'Services',
+      'Our team',
+      'Contact',
+    ]);
+    for (const [name, path] of [
+      ['Create account', 'sign-up'],
+      ['Sign in', 'sign-in'],
+    ] as const) {
+      await expect(menu.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        `/en/${path}${BACK_TO_BOOKING}`,
+      );
+    }
+    await expectAccessible(page, 'the menu of a phone');
+    await menu.getByRole('link', { name: 'Services' }).click();
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL(/\/en#services$/);
+    const services = page.locator('#services');
+    await expect(services).toBeInViewport();
+    // A keyboard and a screen reader go on from there, and not from the menu's button.
+    await expect(services).toBeFocused();
+  });
+
+  test('keeps booking within reach once the first button is out of view', async ({ page }) => {
+    await page.goto('/en');
+    const bar = page.locator('[data-slot="booking-bar"]');
+    const book = bar.getByRole('link', { name: 'Book appointment', includeHidden: true });
+    await expect(book).toBeHidden();
+    await page.locator('#services').scrollIntoViewIfNeeded();
+    await expect(book).toBeVisible();
+    await expect(book).toHaveAttribute('href', '/en/book/al-noor');
+    await expect(bar.getByRole('link', { name: 'Call us' })).toBeVisible();
+    await expectAccessible(page, 'the bar for booking');
+
+    // At the end of the page it covers nothing: the last line stands above it.
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    const last = page.getByRole('contentinfo').getByText('Online booking with');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    const bottomOf = async (): Promise<number> => {
+      const box = await last.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0);
+    };
+    const top = (await book.boundingBox())?.y ?? 0;
+    expect(await bottomOf()).toBeLessThanOrEqual(top);
+
+    // Back at the first button, and in a low window, there is none.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(book).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 400 });
+    await page.locator('#services').scrollIntoViewIfNeeded();
+    await expect(book).toBeHidden();
   });
 });

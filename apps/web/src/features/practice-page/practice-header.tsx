@@ -1,50 +1,51 @@
 import type { PublicPracticeDto } from '@medibooker/api-client';
 import { LOCALES } from '@medibooker/i18n';
-import { LogIn } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { PracticeMark } from '@/components/practice-mark';
-import { LinkButton } from '@/components/ui/button';
+import { FrameMenu, MenuSectionLink } from '@/components/frame-menu';
+import { PRODUCT, PracticeMark } from '@/components/practice-mark';
 import { LanguageSwitch } from '../auth/language-switch';
-import { authHrefs } from './book-online-section';
-import { takesBookings } from './practice-view';
+import { BookButton, SignInButton, SignUpButton } from './practice-links';
+import { hasAbout, takesBookings } from './practice-view';
 
 interface PracticeHeaderProps {
   readonly practice: PublicPracticeDto;
   readonly locale: string;
-  readonly showHours: boolean;
+  /** Where the practice's page is, from a page behind it; undefined on the page itself. */
+  readonly home?: string;
 }
 
-/** Name, section links, the practice's languages and the ways to sign in or up (PW13, B07). */
-export function PracticeHeader({ practice, locale, showHours }: PracticeHeaderProps): ReactNode {
-  const t = useTranslations('practicePage');
+/**
+ * Whose page it is, its sections, its languages and the ways in (PW13, B07). From a desktop on in one
+ * line; below it, the sections and signing in are in a menu, and a phone books from the page itself.
+ */
+export function PracticeHeader({ practice, locale, home }: PracticeHeaderProps): ReactNode {
+  const t = useTranslations('practicePage.nav');
   const a11y = useTranslations('a11y');
-  const auth = authHrefs(locale, practice);
-  // The menu offers the practice's own languages, in the product's order (Figma Language Menu).
-  const locales = LOCALES.filter((code) => practice.supportedLocales.includes(code));
-  const links = [
-    ...(takesBookings(practice) ? [{ href: '#services', label: t('nav.services') }] : []),
-    ...(practice.team.length === 0 ? [] : [{ href: '#team', label: t('nav.team') }]),
-    ...(showHours ? [{ href: '#opening-hours', label: t('nav.openingHours') }] : []),
-    { href: '#find-us', label: t('nav.findUs') },
-  ];
+  const { name, supportedLocales, theme, team } = practice;
+  const sections = [
+    ...(hasAbout(practice) ? [{ id: 'about', label: t('about') }] : []),
+    ...(takesBookings(practice) ? [{ id: 'services', label: t('services') }] : []),
+    ...(team.length === 0 ? [] : [{ id: 'team', label: t('team') }]),
+    { id: 'contact', label: t('contact') },
+  ].map(({ id, label }) => ({ href: `${home ?? ''}#${id}`, label }));
   return (
-    <header className="sticky top-0 z-10 border-b border-border-subtle bg-bg-surface">
-      <div className="mx-auto flex max-w-page flex-wrap items-center gap-2 px-4 py-3">
-        <a
-          href="#main"
-          className="flex min-h-touch-target min-w-0 flex-1 items-center gap-3 desktop:flex-none"
-        >
-          {practice.theme.initials === null ? null : (
-            <PracticeMark initials={practice.theme.initials} />
-          )}
-          <bdi className="min-w-0 text-label-large wrap-anywhere text-text-primary">
-            {practice.name}
-          </bdi>
-        </a>
-        <nav aria-label={a11y('sectionNavigation')} className="hidden flex-1 desktop:block">
-          <ul className="flex justify-end gap-6 px-4">
-            {links.map(({ href, label }) => (
+    <header className="z-10 border-b border-border-subtle bg-bg-surface tall:sticky tall:top-0">
+      <div className="mx-auto flex max-w-page items-center gap-2 px-4 py-2 desktop:gap-3 desktop:py-3">
+        <div className="min-w-0 flex-1">
+          <a
+            href={home ?? '#top'}
+            className="inline-flex min-h-touch-target max-w-full items-center gap-3"
+          >
+            {theme.initials === null ? null : <PracticeMark initials={theme.initials} />}
+            <bdi className="min-w-0 text-label-large wrap-anywhere text-text-primary">
+              {name ?? PRODUCT}
+            </bdi>
+          </a>
+        </div>
+        <nav aria-label={a11y('sectionNavigation')} className="hidden desktop:block">
+          <ul className="flex gap-8 px-4">
+            {sections.map(({ href, label }) => (
               <li key={href}>
                 <a
                   href={href}
@@ -56,17 +57,35 @@ export function PracticeHeader({ practice, locale, showHours }: PracticeHeaderPr
             ))}
           </ul>
         </nav>
-        <LanguageSwitch locales={locales} />
-        {/* A row of their own on a phone, half of it each: German labels are long. */}
-        <div className="flex w-full gap-2 tablet:w-auto">
-          <LinkButton variant="outline" href={auth.signIn} className="flex-1 tablet:flex-none">
-            <LogIn aria-hidden data-icon="inline-start" className="rtl:rotate-180" />
-            {t('bookOnline.signIn')}
-          </LinkButton>
-          <LinkButton href={auth.signUp} className="flex-1 tablet:flex-none">
-            {t('bookOnline.signUp')}
-          </LinkButton>
-        </div>
+        {/* The menu offers the practice's own languages, in the product's order. */}
+        <LanguageSwitch locales={LOCALES.filter((code) => supportedLocales.includes(code))} />
+        <SignInButton
+          practice={practice}
+          locale={locale}
+          variant="outline"
+          className="hidden desktop:inline-flex"
+        />
+        <BookButton practice={practice} locale={locale} className="hidden tablet:inline-flex" />
+        <FrameMenu practice={{ name, initials: theme.initials ?? '' }} className="desktop:hidden">
+          <nav aria-label={a11y('sectionNavigation')}>
+            <ul className="flex flex-col gap-1">
+              {sections.map(({ href, label }) => (
+                <li key={href}>
+                  <MenuSectionLink
+                    href={href}
+                    className="flex min-h-touch-target items-center rounded-md px-3 text-label-large text-text-primary hover:bg-bg-subtle"
+                  >
+                    {label}
+                  </MenuSectionLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="mt-auto flex flex-col gap-3 pt-4">
+            {takesBookings(practice) ? <SignUpButton practice={practice} locale={locale} /> : null}
+            <SignInButton practice={practice} locale={locale} variant="outline" />
+          </div>
+        </FrameMenu>
       </div>
     </header>
   );

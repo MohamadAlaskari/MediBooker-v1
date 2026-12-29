@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageIcon } from './pageIcon';
 import type { ServiceDtoAllowedInsuranceTypesItem } from './serviceDtoAllowedInsuranceTypesItem';
 import type { ServiceDtoDescription } from './serviceDtoDescription';
 import type { ServiceDtoName } from './serviceDtoName';
@@ -27,6 +28,7 @@ export interface ServiceDto {
      * @maximum 480
      */
   durationMinutes: number;
+  icon: PageIcon;
   id: string;
   /** Patients can book it in the app and the portal (BR-08) */
   isBookableOnline: boolean;

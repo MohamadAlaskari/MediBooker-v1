@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ACTOR,
   cls,
@@ -6,18 +6,22 @@ import {
   settingsWorld,
   writtenBy,
 } from '../../../test/support/practice-settings-world.js';
+import type { PublicPracticeService } from '../public-practice/public-practice.service.js';
 import { PageSettings } from './page-settings.js';
 
 const WITHOUT_LINKS = { ...PAGE_ROW, privacyPolicyUrl: null };
 
 function setUp(options: Parameters<typeof settingsWorld>[0] = {}) {
   const world = settingsWorld(options);
-  const settings = new PageSettings(world.txHost, cls, world.asListing, world.asAudit);
+  const view = vi.fn().mockResolvedValue({ locale: 'en' });
+  const settings = new PageSettings(world.txHost, cls, world.asListing, world.asAudit, {
+    view,
+  } as unknown as PublicPracticeService);
   const change = (input: Parameters<PageSettings['change']>[1]) =>
     world.inPractice(() => settings.change(ACTOR, input, '192.0.2.1'));
   const setPublished = (published: boolean) =>
     world.inPractice(() => settings.setPublished(ACTOR, published, '192.0.2.1'));
-  return { ...world, settings, change, setPublished };
+  return { ...world, settings, change, setPublished, view };
 }
 
 describe('PageSettings.read (W20)', () => {
@@ -33,11 +37,26 @@ describe('PageSettings.read (W20)', () => {
   });
 });
 
+describe('PageSettings.preview (M01 part 2)', () => {
+  it('answers the public view under the name and address of the registry', async () => {
+    const { settings, inPractice, view, listing } = setUp();
+    expect(await inPractice(() => settings.preview('en'))).toEqual({ locale: 'en' });
+    expect(listing.read).toHaveBeenCalledWith('practice-a');
+    expect(view).toHaveBeenCalledWith(
+      { name: { ar: 'عيادة النور', en: 'Al Noor' }, published: false, slug: 'al-noor' },
+      'en',
+    );
+  });
+});
+
 describe('PageSettings.change', () => {
   it('writes what is given and keeps the links it does not name', async () => {
     const { change, db, audit, order } = setUp();
     await change({
+      tagline: { ar: ' رعاية ', en: '' },
       about: { ar: ' سطر\nآخر ', de: 'Über uns', en: ' ' },
+      highlights: [{ icon: 'clock', title: { ar: 'وقت' }, text: { ar: 'لأسئلتكم' } }],
+      visitNotes: [],
       showServices: false,
       showTeam: false,
       showOpeningHours: false,
@@ -45,7 +64,10 @@ describe('PageSettings.change', () => {
     });
     expect(order).toEqual(['begin', 'lock practice_pages', 'audit', 'commit']);
     expect(writtenBy(db.practicePage.update)).toEqual({
+      tagline: { ar: 'رعاية' },
       about: { ar: 'سطر\nآخر', de: 'Über uns' },
+      highlights: [{ icon: 'clock', title: { ar: 'وقت' }, text: { ar: 'لأسئلتكم' } }],
+      visitNotes: [],
       showServices: false,
       showTeam: false,
       showOpeningHours: false,
@@ -71,6 +93,27 @@ describe('PageSettings.change', () => {
         { field: 'directions.fr', code: 'UNKNOWN_FIELD' },
         { field: 'privacyPolicyUrl', code: 'INVALID_FORMAT' },
         { field: 'legalNoticeUrl', code: 'INVALID_FORMAT' },
+      ],
+    });
+    expect(order).toEqual([]);
+  });
+
+  it('names the item of a list whose title is missing in the default language', async () => {
+    const { change, order } = setUp();
+    await expect(
+      change({
+        tagline: { ar: 'two\nlines' },
+        highlights: [
+          { icon: 'users', title: { ar: 'للعائلة' } },
+          { icon: 'clock', title: { en: 'Time for your questions' } },
+        ],
+        visitNotes: [{ icon: 'bus', title: { ar: 'x'.repeat(61) } }],
+      }),
+    ).rejects.toMatchObject({
+      fieldErrors: [
+        { field: 'tagline.ar', code: 'INVALID_FORMAT' },
+        { field: 'highlights[1].title.ar', code: 'REQUIRED' },
+        { field: 'visitNotes[0].title.ar', code: 'TOO_LONG' },
       ],
     });
     expect(order).toEqual([]);

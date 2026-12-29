@@ -139,7 +139,8 @@ describe('the settings of the practice, on real databases (08 M01)', () => {
       );
       await owner.query(
         `UPDATE practice_pages SET privacy_policy_url = $1, legal_notice_url = NULL,
-           show_services = true, show_team = true`,
+           show_services = true, show_team = true, show_directions = true, tagline = '{}',
+           highlights = '[]', visit_notes = '[]'`,
         [PRIVACY],
       );
       await owner.query(
@@ -159,6 +160,7 @@ describe('the settings of the practice, on real databases (08 M01)', () => {
         for (const role of ['STAFF', 'DOCTOR'] as const) {
           await read('', role).expect(200);
           await read('/practice-page', role).expect(200);
+          await read('/practice-page/preview', role).expect(200);
           await read('/theme', role).expect(200);
           for (const [rest, body] of [
             ['', { weekStart: 1 }],
@@ -179,8 +181,14 @@ describe('the settings of the practice, on real databases (08 M01)', () => {
       const patient = await world.patient(world.alNoor());
       const refused = await world.send(request(world.server()).get(path()), patient).expect(403);
       expect(refused.body).toMatchObject({ code: 'MFA_REQUIRED' });
+      await world
+        .send(request(world.server()).get(path('/practice-page/preview')), patient)
+        .expect(403);
       const other = world.lindenhof();
       await world.send(request(world.server()).get(path('', other)), as('MANAGER')).expect(404);
+      await world
+        .send(request(world.server()).get(path('/practice-page/preview', other)), as('MANAGER'))
+        .expect(404);
       for (const [rest, body] of [
         ['', { weekStart: 1 }],
         ['/practice-page', { showTeam: false }],
@@ -344,6 +352,85 @@ describe('the settings of the practice, on real databases (08 M01)', () => {
         .book(patient, world.alNoor(), { serviceId, startsAt: startsAt.toString() })
         .expect(409);
       expect(refused.body).toMatchObject({ code: 'SERVICE_NOT_BOOKABLE' });
+    });
+
+    it('introduces the practice on the next request, each item in one language', async () => {
+      const highlights = [
+        {
+          icon: 'users',
+          title: { ar: 'للعائلة كلها', en: 'For the whole family' },
+          text: { ar: 'للكبار والأطفال', en: ' Adults and children ' },
+        },
+        { icon: 'clock', title: { ar: 'وقت لأسئلتكم' }, text: { ar: 'نشرح كل خطوة' } },
+      ];
+      const saved = await change('/practice-page', {
+        tagline: { ar: 'رعاية للعائلة', en: 'Care for the family', de: 'Für die Familie' },
+        highlights,
+        visitNotes: [{ icon: 'car', title: { ar: 'موقف', en: 'Parking' } }],
+      }).expect(200);
+      expect(saved.body).toMatchObject({
+        // German is not offered now: its text stays for the day it is.
+        tagline: { ar: 'رعاية للعائلة', en: 'Care for the family', de: 'Für die Familie' },
+        visitNotes: [{ icon: 'car', title: { ar: 'موقف', en: 'Parking' }, text: {} }],
+      });
+      const page = (await publicPage().expect(200)).body as Record<string, unknown>;
+      expect(page).toMatchObject({
+        tagline: 'Care for the family',
+        highlights: [
+          { icon: 'users', title: 'For the whole family', text: 'Adults and children' },
+          { icon: 'clock', title: 'وقت لأسئلتكم', text: 'نشرح كل خطوة' },
+        ],
+        visitNotes: [{ icon: 'car', title: 'Parking', text: null }],
+        // Someone of this team works at the desk (D14): the page says so, and names nobody.
+        receptionTeam: true,
+      });
+      await change('/practice-page', { showDirections: false, showTeam: false }).expect(200);
+      expect((await publicPage().expect(200)).body).toMatchObject({
+        visitNotes: [],
+        receptionTeam: false,
+      });
+      // A list is replaced whole, and what a change does not name stays.
+      const emptied = await change('/practice-page', { highlights: [] }).expect(200);
+      expect(emptied.body).toMatchObject({
+        highlights: [],
+        visitNotes: [{ icon: 'car' }],
+        tagline: { en: 'Care for the family' },
+      });
+    });
+
+    it.each([
+      [{ highlights: [{ icon: 'skull', title: { ar: 'عنوان' } }] }, 'INVALID_VALUE'],
+      [{ highlights: [{ icon: 'users', title: 'Title' }] }, 'INVALID_TYPE'],
+      [{ highlights: [{ icon: 'users', title: { ar: 'عنوان' }, link: 'x' }] }, 'UNKNOWN_FIELD'],
+      [{ highlights: [{ icon: 'users', title: { en: 'Title' } }] }, 'REQUIRED'],
+      [{ highlights: Array(5).fill({ icon: 'users', title: { ar: 'عنوان' } }) }, 'TOO_LONG'],
+      [{ visitNotes: Array(7).fill({ icon: 'bus', title: { ar: 'عنوان' } }) }, 'TOO_LONG'],
+      [{ visitNotes: null }, 'INVALID_TYPE'],
+      [{ tagline: { ar: 'سطر\nآخر' } }, 'INVALID_FORMAT'],
+      [{ about: { ar: 'x'.repeat(1201) } }, 'TOO_LONG'],
+      [{ directions: { ar: 'x'.repeat(501) } }, 'TOO_LONG'],
+    ])('refuses %j', async (body, code) => {
+      const refused = await change('/practice-page', body).expect(400);
+      expect(fieldErrorsOf(refused.body).map((error) => error.code)).toContain(code);
+    });
+
+    it('shows the team the page before it is public, as visitors will see it', async () => {
+      await change('/practice-page', { tagline: { ar: 'رعاية', en: 'Care' } }).expect(200);
+      const publicly = await publicPage().expect(200);
+      const preview = (locale: string, role: TeamRole = 'STAFF'): request.Test =>
+        read('/practice-page/preview', role).set('Accept-Language', locale);
+      const before = await preview('en').expect(200);
+      expect(before.body).toEqual(publicly.body);
+      expect(before.headers['content-language']).toBe('en');
+
+      await publish(false).expect(200);
+      await publicPage().expect(404);
+      expect((await preview('en').expect(200)).body).toEqual(publicly.body);
+      expect((await preview('ar', 'DOCTOR').expect(200)).body).toMatchObject({
+        tagline: 'رعاية',
+        slug: 'al-noor',
+        locale: 'ar',
+      });
     });
 
     it('takes only https links, and keeps the privacy policy while the page is public', async () => {

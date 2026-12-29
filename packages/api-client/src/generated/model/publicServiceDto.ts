@@ -4,11 +4,13 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageIcon } from './pageIcon';
 
 export interface PublicServiceDto {
   /** @nullable */
   description: string | null;
   durationMinutes: number;
+  icon: PageIcon;
   id: string;
   /** @nullable */
   name: string | null;

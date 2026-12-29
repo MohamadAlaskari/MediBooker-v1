@@ -697,6 +697,7 @@ describe('booking', () => {
             description: null,
             durationMinutes: 30,
             referralRequired: false,
+            icon: 'stethoscope' as const,
           }}
           choice={{ ...CHOICE, providerId: props.providerId }}
           note={props.note ?? ''}

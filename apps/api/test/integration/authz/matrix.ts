@@ -42,6 +42,10 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   updateDoctorProfile: { account: 403 },
   getMyPublicProfile: { account: 403 },
   decideMyPublicProfile: { account: 403 },
+  // The page about a doctor (M01 part 2, BR-24), and one's own.
+  getDoctorPage: { account: 403 },
+  replaceDoctorPage: { account: 403 },
+  replaceMyPage: { account: 403 },
   // The audit log (M03 part 3, W18, D18): practice management, MFA_REQUIRED before anything else.
   searchAuditEvents: { account: 403 },
   exportAuditEvents: { account: 403 },
@@ -101,6 +105,7 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   getPracticeSettings: { account: 403 },
   changePracticeSettings: { account: 403 },
   getPracticePageSettings: { account: 403 },
+  previewPracticePage: { account: 403 },
   changePracticePageSettings: { account: 403 },
   setPracticePublication: { account: 403 },
   getPracticeTheme: { account: 403 },
@@ -123,4 +128,5 @@ export const PUBLIC_OPERATIONS: readonly string[] = [
   'getInstallation',
   'listPublicPractices',
   'getPublicPractice',
+  'getPublicDoctor',
 ];

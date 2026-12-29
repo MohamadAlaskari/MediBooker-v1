@@ -54,6 +54,7 @@ function setupOf(email: string): Setup {
     services: [
       {
         id: CHECK_UP_ID,
+        icon: 'stethoscope',
         name: CHECK_UP,
         description: { en: 'General examination', ar: 'فحص طبي عام' },
         durationMinutes: 30,
@@ -66,6 +67,7 @@ function setupOf(email: string): Setup {
       },
       {
         id: BLOOD_TEST_ID,
+        icon: 'droplet',
         name: BLOOD_TEST,
         description: { en: 'Please come fasting.', ar: 'يرجى الحضور صائمًا.' },
         durationMinutes: 15,
@@ -135,6 +137,7 @@ async function answerServices(
     }
     const service: ServiceDto = {
       id: randomUUID(),
+      icon: input.icon ?? 'stethoscope',
       name,
       description: textsOf(input.description),
       durationMinutes: input.durationMinutes,

@@ -16,6 +16,10 @@ export const GetMyPublicProfileParams = zod.object({
 
 export const getMyPublicProfileResponseLanguagesMax = 12;
 
+export const getMyPublicProfileResponsePageCareerItemPeriodMax = 20;
+
+export const getMyPublicProfileResponsePageRevisionMin = 0;
+
 
 
 export const GetMyPublicProfileResponse = zod.object({
@@ -23,14 +27,26 @@ export const GetMyPublicProfileResponse = zod.object({
   "givenAt": zod.iso.datetime({"offset":true}),
   "textVersion": zod.string().describe('The version of the text agreed to')
 }),zod.null()]),
+  "defaultLocale": zod.string().describe('The language people of another one read until a text is translated'),
   "doctorId": zod.uuid().describe('The doctor this account is: a decision names it'),
   "firstName": zod.string(),
   "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
   "languages": zod.array(zod.string()).max(getMyPublicProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
   "lastName": zod.string(),
+  "locales": zod.array(zod.string()).describe('The languages the practice writes texts in'),
+  "page": zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('What the page says about the person, per language'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(getMyPublicProfileResponsePageCareerItemPeriodMax).nullable(),
+  "title": zod.record(zod.string(), zod.string()).describe('Per language')
+})).describe('Training and career, in the order shown'),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
+  "revision": zod.int().min(getMyPublicProfileResponsePageRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
+}),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
   "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
-  "textVersion": zod.enum(['2026-11']).describe('The version of the text the page shows now: a consent is given to it'),
+  "textVersion": zod.enum(['2026-12']).describe('The version of the text the page shows now: a consent is given to it'),
   "title": zod.string().nullable()
 })
 
@@ -41,13 +57,22 @@ export const DecideMyPublicProfileParams = zod.object({
   "practiceId": zod.uuid()
 })
 
+export const decideMyPublicProfileBodyPageRevisionMin = 0;
+
+
+
 export const DecideMyPublicProfileBody = zod.object({
   "consent": zod.boolean().describe('True: the page may list the profile; false: it no longer does'),
   "doctorId": zod.uuid().describe('The doctor whose profile the person saw (MyPublicProfileDto.doctorId); CONFLICT when the account is another doctor by now. Never who decides: that is the token'),
-  "textVersion": zod.enum(['2026-11']).optional().describe('With consent true: the version of the text the person read, the current one')
+  "pageRevision": zod.int().min(decideMyPublicProfileBodyPageRevisionMin).optional().describe('With consent true: the revision of the page about oneself the person read (DoctorPageDto.revision); CONFLICT when somebody changed it, or the name, since'),
+  "textVersion": zod.enum(['2026-12']).optional().describe('With consent true: the version of the text the person read, the current one')
 })
 
 export const decideMyPublicProfileResponseLanguagesMax = 12;
+
+export const decideMyPublicProfileResponsePageCareerItemPeriodMax = 20;
+
+export const decideMyPublicProfileResponsePageRevisionMin = 0;
 
 
 
@@ -56,15 +81,71 @@ export const DecideMyPublicProfileResponse = zod.object({
   "givenAt": zod.iso.datetime({"offset":true}),
   "textVersion": zod.string().describe('The version of the text agreed to')
 }),zod.null()]),
+  "defaultLocale": zod.string().describe('The language people of another one read until a text is translated'),
   "doctorId": zod.uuid().describe('The doctor this account is: a decision names it'),
   "firstName": zod.string(),
   "hidden": zod.boolean().describe('Practice management hid the profile from the page'),
   "languages": zod.array(zod.string()).max(decideMyPublicProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
   "lastName": zod.string(),
+  "locales": zod.array(zod.string()).describe('The languages the practice writes texts in'),
+  "page": zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('What the page says about the person, per language'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(decideMyPublicProfileResponsePageCareerItemPeriodMax).nullable(),
+  "title": zod.record(zod.string(), zod.string()).describe('Per language')
+})).describe('Training and career, in the order shown'),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
+  "revision": zod.int().min(decideMyPublicProfileResponsePageRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
+}),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
   "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
-  "textVersion": zod.enum(['2026-11']).describe('The version of the text the page shows now: a consent is given to it'),
+  "textVersion": zod.enum(['2026-12']).describe('The version of the text the page shows now: a consent is given to it'),
   "title": zod.string().nullable()
+})
+
+/**
+ * @summary Replaces the page about oneself: public at once when one's consent is in force and no words of somebody else on it still wait; 404 for an account that is no doctor
+ */
+export const ReplaceMyPageParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const replaceMyPageBodyCareerItemPeriodMax = 20;
+
+export const replaceMyPageBodyCareerMax = 10;
+
+export const replaceMyPageBodyFocusAreasMax = 8;
+
+export const replaceMyPageBodyRevisionMin = 0;
+
+
+
+export const ReplaceMyPageBody = zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('At most 1500 characters per language, in paragraphs'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(replaceMyPageBodyCareerItemPeriodMax).nullish(),
+  "title": zod.record(zod.string(), zod.string()).describe('Needed in the practice\'s default language, at most 120 characters')
+})).max(replaceMyPageBodyCareerMax),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).max(replaceMyPageBodyFocusAreasMax).describe('Each needed in the practice\'s default language, at most 60 characters'),
+  "revision": zod.int().min(replaceMyPageBodyRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw: CONFLICT when somebody changed it since')
+})
+
+export const replaceMyPageResponseCareerItemPeriodMax = 20;
+
+export const replaceMyPageResponseRevisionMin = 0;
+
+
+
+export const ReplaceMyPageResponse = zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('What the page says about the person, per language'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(replaceMyPageResponseCareerItemPeriodMax).nullable(),
+  "title": zod.record(zod.string(), zod.string()).describe('Per language')
+})).describe('Training and career, in the order shown'),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
+  "revision": zod.int().min(replaceMyPageResponseRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
 })
 
 /**
@@ -236,6 +317,7 @@ export const listDoctorProfilesResponseDoctorsItemLanguagesMax = 12;
 
 
 export const ListDoctorProfilesResponse = zod.object({
+  "defaultLocale": zod.string().describe('The language people of another one read until a text is translated'),
   "doctors": zod.array(zod.object({
   "consent": zod.boolean().describe('The person\'s own consent to the listing on the practice\'s page is in force; only the person gives or withdraws it (BR-24)'),
   "firstName": zod.string(),
@@ -244,6 +326,7 @@ export const ListDoctorProfilesResponse = zod.object({
   "languages": zod.array(zod.string()).max(listDoctorProfilesResponseDoctorsItemLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
 })),
@@ -287,6 +370,7 @@ export const CreateDoctorProfileResponse = zod.object({
   "languages": zod.array(zod.string()).max(createDoctorProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
 })
@@ -330,8 +414,79 @@ export const UpdateDoctorProfileResponse = zod.object({
   "languages": zod.array(zod.string()).max(updateDoctorProfileResponseLanguagesMax).describe('ISO 639 codes of the languages the doctor speaks, for example ar and en'),
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
+  "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
+})
+
+/**
+ * @summary The page about a doctor: text, focus areas and career (BR-24)
+ */
+export const GetDoctorPageParams = zod.object({
+  "doctorId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const getDoctorPageResponseCareerItemPeriodMax = 20;
+
+export const getDoctorPageResponseRevisionMin = 0;
+
+
+
+export const GetDoctorPageResponse = zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('What the page says about the person, per language'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(getDoctorPageResponseCareerItemPeriodMax).nullable(),
+  "title": zod.record(zod.string(), zod.string()).describe('Per language')
+})).describe('Training and career, in the order shown'),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
+  "revision": zod.int().min(getDoctorPageResponseRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
+})
+
+/**
+ * @summary Replaces the page about a doctor; it is public only after the doctor agrees to it, and CONFLICT when it changed since it was read
+ */
+export const ReplaceDoctorPageParams = zod.object({
+  "doctorId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const replaceDoctorPageBodyCareerItemPeriodMax = 20;
+
+export const replaceDoctorPageBodyCareerMax = 10;
+
+export const replaceDoctorPageBodyFocusAreasMax = 8;
+
+export const replaceDoctorPageBodyRevisionMin = 0;
+
+
+
+export const ReplaceDoctorPageBody = zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('At most 1500 characters per language, in paragraphs'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(replaceDoctorPageBodyCareerItemPeriodMax).nullish(),
+  "title": zod.record(zod.string(), zod.string()).describe('Needed in the practice\'s default language, at most 120 characters')
+})).max(replaceDoctorPageBodyCareerMax),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).max(replaceDoctorPageBodyFocusAreasMax).describe('Each needed in the practice\'s default language, at most 60 characters'),
+  "revision": zod.int().min(replaceDoctorPageBodyRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw: CONFLICT when somebody changed it since')
+})
+
+export const replaceDoctorPageResponseCareerItemPeriodMax = 20;
+
+export const replaceDoctorPageResponseRevisionMin = 0;
+
+
+
+export const ReplaceDoctorPageResponse = zod.object({
+  "about": zod.record(zod.string(), zod.string()).describe('What the page says about the person, per language'),
+  "career": zod.array(zod.object({
+  "period": zod.string().max(replaceDoctorPageResponseCareerItemPeriodMax).nullable(),
+  "title": zod.record(zod.string(), zod.string()).describe('Per language')
+})).describe('Training and career, in the order shown'),
+  "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
+  "revision": zod.int().min(replaceDoctorPageResponseRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
 })
 
 /**

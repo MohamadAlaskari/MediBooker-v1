@@ -1,6 +1,27 @@
+import type { StaffMember } from '../../src/generated/practice/client.js';
 import type { PublicPracticeRows } from '../../src/modules/public-practice/public-practice.mapper.js';
 
 const AT = new Date('2026-10-01T08:00:00.000Z');
+
+/** A synthetic doctor who agreed to the page about her as it is. */
+export const SARA: StaffMember = {
+  id: '00000000-0000-4000-8400-000000000001',
+  title: 'د.',
+  firstName: 'سارة',
+  lastName: 'الحربي',
+  position: { ar: 'طبيبة أسرة', en: 'Family doctor' },
+  isProvider: true,
+  specialty: { ar: 'طب الأسرة', en: 'Family medicine' },
+  languages: ['ar', 'en'],
+  about: { ar: 'أهلًا بكم في عيادتي.', en: 'Welcome to my practice.' },
+  focusAreas: [{ ar: 'متابعة السكري', en: 'Diabetes care' }],
+  career: [{ period: '2012 – 2018', title: { ar: 'طبيبة مقيمة', en: 'Resident' } }],
+  pageRevision: 2,
+  pageAgreedRevision: 2,
+  hiddenAt: null,
+  createdAt: AT,
+  updatedAt: AT,
+};
 
 /** A synthetic practice as the service reads it: Sunday to Thursday, 09:00 to 13:00, in Riyadh. */
 export function publicPracticeRows(
@@ -34,8 +55,23 @@ export function publicPracticeRows(
     },
     page: {
       id: 1,
+      tagline: { ar: 'رعاية للعائلة', en: 'Care for the family' },
       about: { ar: 'عن المركز', en: 'About the centre' },
+      highlights: [
+        {
+          icon: 'users',
+          title: { ar: 'للعائلة كلها', en: 'For the whole family' },
+          text: { ar: 'للكبار والأطفال', en: 'Adults and children' },
+        },
+      ],
       directions: { ar: 'موقف مجاني', en: 'Free parking' },
+      visitNotes: [
+        {
+          icon: 'car',
+          title: { ar: 'موقف خلف المبنى', en: 'Parking behind the building' },
+          text: {},
+        },
+      ],
       showServices: true,
       showTeam: true,
       showOpeningHours: true,
@@ -74,6 +110,7 @@ export function publicPracticeRows(
         id: '00000000-0000-4000-8100-000000000001',
         name: { ar: 'استشارة', en: 'Consultation' },
         description: { ar: 'فحص عام', en: 'A general examination' },
+        icon: 'heart-pulse',
         durationMinutes: 20,
         bufferMinutes: 0,
         referralRequired: true,
@@ -85,21 +122,8 @@ export function publicPracticeRows(
         updatedAt: AT,
       },
     ],
-    team: [
-      {
-        id: '00000000-0000-4000-8400-000000000001',
-        title: 'د.',
-        firstName: 'سارة',
-        lastName: 'الحربي',
-        position: { ar: 'طبيبة أسرة', en: 'Family doctor' },
-        isProvider: true,
-        specialty: { ar: 'طب الأسرة', en: 'Family medicine' },
-        languages: ['ar', 'en'],
-        hiddenAt: null,
-        createdAt: AT,
-        updatedAt: AT,
-      },
-    ],
+    team: [SARA],
+    receptionTeam: true,
     ...overrides,
   };
 }
@@ -127,6 +151,10 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'defaultLocale',
   'directions',
   'email',
+  'highlights',
+  'highlights[].icon',
+  'highlights[].text',
+  'highlights[].title',
   'hourCycle',
   'id',
   'insuranceNumberTypes',
@@ -144,9 +172,11 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'openingHours[].weekday',
   'phone',
   'privacyPolicyUrl',
+  'receptionTeam',
   'services',
   'services[].description',
   'services[].durationMinutes',
+  'services[].icon',
   'services[].id',
   'services[].name',
   'services[].referralRequired',
@@ -158,8 +188,10 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'specialDays[].label',
   'specialDays[].opensAt',
   'supportedLocales',
+  'tagline',
   'team',
   'team[].firstName',
+  'team[].hasPage',
   'team[].id',
   'team[].isProvider',
   'team[].languages',
@@ -177,6 +209,27 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'theme.scale',
   'timeZone',
   'today',
+  'visitNotes',
+  'visitNotes[].icon',
+  'visitNotes[].text',
+  'visitNotes[].title',
   'weekStart',
   'weekendDays',
+];
+
+/** The allowlist of the page about a doctor (BR-24): a new key is a reviewed change. */
+export const PUBLIC_DOCTOR_KEY_PATHS = [
+  'about',
+  'career',
+  'career[].period',
+  'career[].title',
+  'firstName',
+  'focusAreas',
+  'id',
+  'languages',
+  'lastName',
+  'locale',
+  'position',
+  'specialty',
+  'title',
 ];

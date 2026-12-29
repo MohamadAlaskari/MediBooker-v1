@@ -21,9 +21,21 @@
   --radius: var(--radius-md);
 }
 
-/* The MediBooker logo stays Teal in every practice theme (ADR 0002). */
+/* The MediBooker logo stays Teal in every practice theme (ADR 0002), in the step the brand has in
+   light and in dark, so that it can be read on both. */
+:root {
+  --logo: var(--teal-600);
+}
+[data-theme='dark'] {
+  --logo: var(--teal-400);
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] {
+    --logo: var(--teal-400);
+  }
+}
 @theme inline {
-  --color-logo: var(--teal-600);
+  --color-logo: var(--logo);
 }
 
 @custom-variant dark {
@@ -36,3 +48,7 @@
     }
   }
 }
+
+/* A window with room for what stays on it while the page scrolls: a low one, such as a phone on its
+   side or a page at 400 %, keeps its height for the content (WCAG 1.4.10). */
+@custom-variant tall (@media (min-height: 30rem));

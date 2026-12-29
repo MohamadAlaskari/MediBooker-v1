@@ -57,7 +57,7 @@ export function Button({
   ...props
 }: Omit<ButtonPrimitiveProps, 'className'> &
   RefAttributes<HTMLButtonElement> &
-  Variants & { readonly className?: string }): ReactNode {
+  Variants & { readonly className?: string | undefined }): ReactNode {
   return (
     <ButtonPrimitive
       data-slot="button"
@@ -76,7 +76,7 @@ export function LinkButton({
   ...props
 }: Omit<LinkPrimitiveProps, 'className'> &
   RefAttributes<HTMLAnchorElement> &
-  Variants & { readonly className?: string }): ReactNode {
+  Variants & { readonly className?: string | undefined }): ReactNode {
   return (
     <LinkPrimitive
       data-slot="button"

@@ -1,6 +1,21 @@
 {
   "text": {
     "$type": "typography",
+    "display-large": {
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 48,
+          "unit": "px"
+        },
+        "fontWeight": "{font.style.bold}",
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": "{font.line-height.display-large}"
+      }
+    },
     "display": {
       "$value": {
         "fontFamily": "{font.family.sans}",

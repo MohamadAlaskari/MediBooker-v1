@@ -21,6 +21,7 @@ const ROW = {
   id: SERVICE_ID,
   name: { ar: 'فحص', en: 'Check-up' },
   description: {},
+  icon: 'syringe',
   durationMinutes: 30,
   isBookableOnline: true,
   allowedInsuranceTypes: ['SELF_PAY', 'LEGACY'],
@@ -33,10 +34,12 @@ const doctor = (id: string, firstName: string) => ({
 
 function setUp({
   maxSortOrder = 4,
-  updated = 1,
-}: { readonly maxSortOrder?: number | null; readonly updated?: number } = {}) {
+  stored = { name: ROW.name, description: ROW.description },
+}: { readonly maxSortOrder?: number | null; readonly stored?: object | undefined } = {}) {
   const db = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn((parts: TemplateStringsArray) =>
+      Promise.resolve(parts.join('?').includes('FROM services') ? [stored].filter(Boolean) : []),
+    ),
     practiceSettings: { findUniqueOrThrow: vi.fn().mockResolvedValue(SETTINGS) },
     service: {
       findMany: vi.fn().mockResolvedValue([ROW]),
@@ -44,7 +47,7 @@ function setUp({
       findUnique: vi.fn().mockResolvedValue({ id: SERVICE_ID }),
       aggregate: vi.fn().mockResolvedValue({ _max: { sortOrder: maxSortOrder } }),
       create: vi.fn().mockResolvedValue({ id: SERVICE_ID }),
-      updateMany: vi.fn().mockResolvedValue({ count: updated }),
+      update: vi.fn().mockResolvedValue({ id: SERVICE_ID }),
     },
     availabilityRuleService: {
       findMany: vi
@@ -119,6 +122,7 @@ describe('ServiceCatalog.list', () => {
       ],
     });
     expect(list.services[0]).toMatchObject({
+      icon: 'syringe',
       allowedInsuranceTypes: ['SELF_PAY'],
       providers: [
         { id: 'p1', name: 'Dr. Lina Example' },
@@ -135,6 +139,12 @@ describe('ServiceCatalog.list', () => {
         },
       }),
     );
+  });
+
+  it('shows the first icon for one the product no longer has', async () => {
+    const { catalog, db } = setUp();
+    db.service.findMany.mockResolvedValueOnce([{ ...ROW, icon: 'leech' }]);
+    expect((await catalog.list()).services[0]?.icon).toBe('stethoscope');
   });
 
   it('names no doctor for a service without working hours', async () => {
@@ -162,6 +172,7 @@ describe('ServiceCatalog.create', () => {
       data: {
         name: { ar: 'فحص', en: 'Check-up' },
         description: {},
+        icon: 'stethoscope',
         durationMinutes: 30,
         bufferMinutes: 0,
         referralRequired: false,
@@ -187,6 +198,7 @@ describe('ServiceCatalog.create', () => {
         {
           name: { ar: 'فحص', en: 'Check-up' },
           description: { en: 'Fasting.' },
+          icon: 'droplet',
           durationMinutes: 30,
           isBookableOnline: false,
         },
@@ -198,6 +210,7 @@ describe('ServiceCatalog.create', () => {
         sortOrder: 0,
         isBookableOnline: false,
         description: { en: 'Fasting.' },
+        icon: 'droplet',
         allowedInsuranceTypes: [],
       },
     });
@@ -234,6 +247,7 @@ describe('ServiceCatalog.update', () => {
         {
           name: { ar: 'فحص', en: 'Check-up' },
           description: { en: '' },
+          icon: 'heart-pulse',
           durationMinutes: 45,
           bufferMinutes: 10,
           referralRequired: true,
@@ -244,11 +258,12 @@ describe('ServiceCatalog.update', () => {
         undefined,
       ),
     );
-    expect(db.service.updateMany).toHaveBeenCalledWith({
+    expect(db.service.update).toHaveBeenCalledWith({
       where: { id: SERVICE_ID },
       data: {
         name: { ar: 'فحص', en: 'Check-up' },
         description: {},
+        icon: 'heart-pulse',
         durationMinutes: 45,
         bufferMinutes: 10,
         referralRequired: true,
@@ -256,19 +271,47 @@ describe('ServiceCatalog.update', () => {
         allowedInsuranceTypes: ['PUBLIC'],
         active: false,
       },
+      select: { id: true },
     });
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'service.update', subjectId: SERVICE_ID }),
     );
     await inPractice(() => catalog.update(ACTOR, SERVICE_ID, { active: true }, undefined));
-    expect(db.service.updateMany).toHaveBeenLastCalledWith({
+    expect(db.service.update).toHaveBeenLastCalledWith({
       where: { id: SERVICE_ID },
       data: { active: true },
+      select: { id: true },
+    });
+  });
+
+  it('keeps the texts of a language the practice does not offer now (M01)', async () => {
+    const { catalog, db, inPractice } = setUp({
+      stored: {
+        name: { ar: 'فحص', en: 'Check-up', de: 'Kontrolle' },
+        description: { de: 'Bitte nüchtern.', en: 'Fasting.' },
+      },
+    });
+    await inPractice(() =>
+      catalog.update(
+        ACTOR,
+        SERVICE_ID,
+        { name: { ar: 'فحص عام', en: 'Examination' }, description: {} },
+        undefined,
+      ),
+    );
+    expect(db.service.update).toHaveBeenCalledWith({
+      where: { id: SERVICE_ID },
+      data: {
+        name: { ar: 'فحص عام', en: 'Examination', de: 'Kontrolle' },
+        description: { de: 'Bitte nüchtern.' },
+      },
+      select: { id: true },
     });
   });
 
   it('answers NOT_FOUND for an id that is none or names no service', async () => {
-    const { catalog, inPractice } = setUp({ updated: 0 });
+    const { catalog, db, inPractice } = setUp();
+    db.$queryRaw.mockResolvedValue([]);
     await expect(
       inPractice(() => catalog.update(ACTOR, 'not-a-uuid', { active: false }, undefined)),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -299,7 +342,7 @@ describe('ServiceCatalog.update', () => {
         { field: 'allowedInsuranceTypes[0]', code: 'INVALID_VALUE' },
       ],
     });
-    expect(db.service.updateMany).not.toHaveBeenCalled();
+    expect(db.service.update).not.toHaveBeenCalled();
   });
 });
 

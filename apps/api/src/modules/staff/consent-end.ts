@@ -28,8 +28,10 @@ export const CONSENT_END_AUDIT: Readonly<Record<ConsentEnd, string>> = {
  * Inside the caller's practice transaction, with the memberships locked first (the order every path
  * takes): ends the doctor's public-profile consent in force, if any, audited through `record` with
  * the reason, and journaled with the doctor's id, so that a restore from before closes every consent
- * of the doctor given before then. The doctor's row is locked as a decision locks it, so neither runs past the
- * other; `FOR NO KEY UPDATE` leaves its foreign keys (slots, working hours) unblocked.
+ * of the doctor given before then. The yes to the page about the doctor ends with it: it is this
+ * person's, and whoever is the doctor next reads the page first (M01 part 2). The doctor's row is
+ * locked as a decision locks it, so neither runs past the other; `FOR NO KEY UPDATE` leaves its
+ * foreign keys (slots, working hours) unblocked.
  */
 export async function endConsentOf(
   {
@@ -47,6 +49,7 @@ export async function endConsentOf(
 ): Promise<Revoked | undefined> {
   const db = txHost.tx;
   await db.$queryRaw`SELECT id FROM staff_members WHERE id = ${doctorId}::uuid FOR NO KEY UPDATE`;
+  await db.staffMember.updateMany({ where: { id: doctorId }, data: { pageAgreedRevision: null } });
   const now = clock.now();
   const { count } = await db.staffConsent.updateMany({
     where: { staffMemberId: doctorId, type: 'PUBLIC_PROFILE', withdrawnAt: null },

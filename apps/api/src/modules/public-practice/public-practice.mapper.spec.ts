@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   keyPathsOf,
+  PUBLIC_DOCTOR_KEY_PATHS,
   PUBLIC_PRACTICE_KEY_PATHS,
   publicPracticeRows,
+  SARA,
 } from '../../../test/support/public-practice-rows.js';
-import { clockOf, toPublicPractice } from './public-practice.mapper.js';
+import { clockOf, toPublicDoctor, toPublicPractice } from './public-practice.mapper.js';
 
 /** Sunday 2026-11-15, 10:00 in Riyadh. */
 const NOW = Temporal.Instant.from('2026-11-15T07:00:00Z');
@@ -85,6 +87,48 @@ describe('toPublicPractice (BR-22, BR-24)', () => {
     expect(toPublicPractice(rows, NOW, 'en').name).toBe('مركز النور');
   });
 
+  it('introduces the practice: the sentence, what it stands for and what to know (M01)', () => {
+    expect(toPublicPractice(publicPracticeRows(), NOW, 'en')).toMatchObject({
+      tagline: 'Care for the family',
+      highlights: [{ icon: 'users', title: 'For the whole family', text: 'Adults and children' }],
+      visitNotes: [{ icon: 'car', title: 'Parking behind the building', text: null }],
+    });
+  });
+
+  it('writes an item in one language, and leaves one out that has no title to show', () => {
+    const rows = publicPracticeRows();
+    const highlights = [
+      // Its title is not translated: the whole item reads in the default language.
+      { icon: 'users', title: { ar: 'للعائلة' }, text: { ar: 'للكبار', en: 'Adults' } },
+      // Its text is not translated: the title stands alone, and no Arabic below it.
+      { icon: 'clock', title: { ar: 'وقت', en: 'Time' }, text: { ar: 'لأسئلتكم' } },
+      { icon: 'info', title: { de: 'Nur Deutsch' }, text: {} },
+    ];
+    const practice = toPublicPractice({ ...rows, page: { ...rows.page, highlights } }, NOW, 'en');
+    expect(practice.highlights).toEqual([
+      { icon: 'users', title: 'للعائلة', text: 'للكبار' },
+      { icon: 'clock', title: 'Time', text: null },
+    ]);
+  });
+
+  it('gives each service its icon, and the first one for an icon the product dropped', () => {
+    const rows = publicPracticeRows();
+    const [service] = rows.services;
+    if (service === undefined) throw new Error('fixture without a service');
+    const services = [service, { ...service, icon: 'leech' }];
+    expect(
+      toPublicPractice({ ...rows, services }, NOW, 'en').services.map(({ icon }) => icon),
+    ).toEqual(['heart-pulse', 'stethoscope']);
+  });
+
+  it('says that someone works at the desk, and never who (D14)', () => {
+    const rows = publicPracticeRows();
+    expect(toPublicPractice(rows, NOW, 'en').receptionTeam).toBe(true);
+    expect(toPublicPractice({ ...rows, receptionTeam: false }, NOW, 'en').receptionTeam).toBe(
+      false,
+    );
+  });
+
   it('computes open now in the practice zone and gives times on the wall clock', () => {
     const practice = toPublicPractice(publicPracticeRows(), NOW, undefined);
     expect(practice.openNow).toBe(true);
@@ -133,6 +177,8 @@ describe('toPublicPractice (BR-22, BR-24)', () => {
       openNow: null,
       nextChangeAt: null,
       directions: null,
+      visitNotes: [],
+      receptionTeam: false,
     });
   });
 
@@ -170,5 +216,60 @@ describe('clockOf', () => {
     [1440, '24:00'],
   ])('writes %i minutes as %s', (minutes, clock) => {
     expect(clockOf(minutes)).toBe(clock);
+  });
+});
+
+describe('toPublicDoctor (BR-24)', () => {
+  const { settings } = publicPracticeRows();
+
+  it('returns exactly the allowlisted fields, in the language asked for', () => {
+    const doctor = toPublicDoctor(SARA, settings, 'en');
+    expect(keyPathsOf(doctor)).toEqual(PUBLIC_DOCTOR_KEY_PATHS);
+    expect(doctor).toMatchObject({
+      locale: 'en',
+      specialty: 'Family medicine',
+      about: 'Welcome to my practice.',
+      focusAreas: ['Diabetes care'],
+      career: [{ period: '2012 – 2018', title: 'Resident' }],
+    });
+  });
+
+  it('falls back to the default language text by text, and leaves out what neither has', () => {
+    const doctor = toPublicDoctor(
+      {
+        ...SARA,
+        about: { ar: 'نص عربي' },
+        focusAreas: [{ ar: 'متابعة السكري' }, { de: 'Nur Deutsch' }],
+        career: [
+          { period: '2019', title: { ar: 'طبيبة أسرة' } },
+          { period: '2020', title: { de: 'Nur Deutsch' } },
+        ],
+      },
+      settings,
+      'en',
+    );
+    expect(doctor).toMatchObject({
+      about: 'نص عربي',
+      focusAreas: ['متابعة السكري'],
+      career: [{ period: '2019', title: 'طبيبة أسرة' }],
+    });
+  });
+
+  it.each([
+    // Nobody can agree to it then: a CHECK of the table.
+    ['nothing was written', { about: {}, focusAreas: [], career: [], pageAgreedRevision: null }],
+    ['the doctor never agreed to it', { pageAgreedRevision: null }],
+    ['it changed since the doctor agreed', { pageRevision: 3 }],
+  ])('is no page when %s, and the practice’s page says so', (_, change) => {
+    const member = { ...SARA, ...change };
+    expect(toPublicDoctor(member, settings, undefined)).toBeNull();
+    const [listed] = toPublicPractice(publicPracticeRows({ team: [member] }), NOW, undefined).team;
+    expect(listed).toMatchObject({ id: SARA.id, hasPage: false });
+    expect(JSON.stringify(listed)).not.toContain('Welcome');
+  });
+
+  it('tells the practice’s page that there is one', () => {
+    const [listed] = toPublicPractice(publicPracticeRows(), NOW, undefined).team;
+    expect(listed).toMatchObject({ hasPage: true });
   });
 });

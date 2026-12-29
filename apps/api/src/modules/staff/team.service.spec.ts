@@ -106,6 +106,7 @@ function setUp({
       findFirst: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(where.id === LINA || where.id === OMAR ? { id: where.id } : null),
       ),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     // Dr. Lina agreed to her listing (BR-24); nobody agreed for Dr. Omar.
     staffConsent: {
@@ -326,13 +327,14 @@ describe('Team.changeRole', () => {
   });
 
   it('takes a doctor’s link and management away, and keeps a link that is left out', async () => {
-    const { team, inPractice, rows, actions, relay } = setUp();
+    const { team, inPractice, rows, actions, relay, practiceDb } = setUp();
     rows[1] = rowOf(DOCTOR, { role: 'DOCTOR', staffMemberId: LINA, managesPractice: true });
     await inPractice(() =>
       team.changeRole(ACTOR, DOCTOR, { role: 'DOCTOR', managesPractice: true }, undefined),
     );
     // Nothing changed: no update, no audit row, no e-mail.
     expect(actions()).toEqual([]);
+    expect(practiceDb.staffMember.updateMany).not.toHaveBeenCalled();
     await inPractice(() =>
       team.changeRole(ACTOR, DOCTOR, { role: 'STAFF', managesPractice: false }, undefined),
     );
@@ -347,6 +349,11 @@ describe('Team.changeRole', () => {
     const taken = { kind: 'CONSENT_WITHDRAWN', subjectId: LINA, occurredAt: NOW.toString() };
     expect(relay.recordRevocation).toHaveBeenCalledWith(taken);
     expect(relay.journalNow).toHaveBeenCalledWith('practice-a', 8n, taken);
+    // Nor does the next one with this link find a yes to the page that was never theirs.
+    expect(practiceDb.staffMember.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: LINA },
+      data: { pageAgreedRevision: null },
+    });
   });
 
   it('ends no consent when the link stays, nor of a doctor nobody agreed for', async () => {

@@ -1,11 +1,15 @@
 import type { ServerResponse } from 'node:http';
-import { Controller, Get, Headers, Query, Res } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Query, Res } from '@nestjs/common';
 import { ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CursorQueryDto } from '../../common/http/cursor-page.js';
 import { Public } from '../../common/security/public.decorator.js';
 import { PracticeScoped } from '../../common/tenancy/practice-scoped.decorator.js';
-import { PublicPracticeDto, PublicPracticeListDto } from './public-practice.dto.js';
+import {
+  PublicDoctorDto,
+  PublicPracticeDto,
+  PublicPracticeListDto,
+} from './public-practice.dto.js';
 import { PublicPracticeService } from './public-practice.service.js';
 
 /** Per route and address: scraping is cheap, and every view costs a practice database query. */
@@ -48,5 +52,28 @@ export class PublicPracticeController {
     const practice = await this.practices.read(acceptLanguage);
     response.setHeader('Content-Language', practice.locale);
     return practice;
+  }
+
+  @Public() // BR-24: only a doctor the page lists, and only the page this person agreed to
+  @PracticeScoped('slug')
+  @Throttle({ default: { ttl: 60_000, limit: PUBLIC_PRACTICE_REQUESTS_PER_MINUTE } })
+  @ApiOperation({ summary: 'The page about a doctor of a published practice' })
+  @ApiParam({ name: 'slug', type: String, example: 'al-noor' })
+  @ApiParam({ name: 'doctorId', type: String, format: 'uuid' })
+  @ApiHeader({
+    name: 'Accept-Language',
+    required: false,
+    description: "Chooses among the practice's locales; default: its default locale",
+  })
+  @ApiOkResponse({ type: PublicDoctorDto })
+  @Get(':slug/team/:doctorId')
+  async getPublicDoctor(
+    @Param('doctorId') doctorId: string,
+    @Headers('accept-language') acceptLanguage: string | undefined,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<PublicDoctorDto> {
+    const doctor = await this.practices.doctor(doctorId, acceptLanguage);
+    response.setHeader('Content-Language', doctor.locale);
+    return doctor;
   }
 }

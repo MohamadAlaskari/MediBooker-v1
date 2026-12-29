@@ -2,8 +2,10 @@
 
 import {
   isApiError,
+  replaceDoctorPage,
   updateDoctorProfile,
   useCreateDoctorProfile,
+  useGetDoctorPage,
   useUpdateDoctorProfile,
   type DoctorProfileDto,
   type DoctorProfilesDto,
@@ -11,7 +13,7 @@ import {
 } from '@medibooker/api-client';
 import { getDirection, isLocale, isolate } from '@medibooker/i18n';
 import { useMutation } from '@tanstack/react-query';
-import { Eye, EyeOff, Pencil, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, FileUser, Pencil, UserPlus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { ToneAlert } from '@/components/ui/alert';
@@ -23,6 +25,7 @@ import { TextField } from '@/components/ui/text-field';
 import { textIn } from '../portal/appointment-view';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
+import { DoctorPageForm } from './doctor-page-form';
 import {
   doctorNameOf,
   fieldsOf,
@@ -263,6 +266,106 @@ function ProfileDialog({
   );
 }
 
+/**
+ * The page about a doctor as practice management writes it (M01 part 2). It is read when the dialog
+ * opens, and what is saved waits until the doctor agrees to it (BR-24).
+ */
+function OwnPageEditor({
+  profile,
+  list,
+  onTouched,
+  onCancel,
+  onDone,
+}: {
+  readonly profile: DoctorProfileDto;
+  readonly list: DoctorProfilesDto;
+  readonly onTouched: () => void;
+  readonly onCancel: () => void;
+  readonly onDone: (news: string) => void;
+}): ReactNode {
+  const t = useTranslations('dashboard.doctorPage');
+  const profiles = useTranslations('dashboard.profiles');
+  const { practiceId } = useDesk();
+  const page = useGetDoctorPage(practiceId, profile.id, { query: { retry: false, gcTime: 0 } });
+  if (page.data === undefined) {
+    return page.isError ? (
+      <FormError error={page.error} />
+    ) : (
+      <p role="status" className="text-body-default text-text-secondary">
+        {t('loading')}
+      </p>
+    );
+  }
+  return (
+    <DoctorPageForm
+      page={page.data}
+      locales={list.locales}
+      defaultLocale={list.defaultLocale}
+      save={(input) => replaceDoctorPage(practiceId, profile.id, input)}
+      onTouched={onTouched}
+      onCancel={onCancel}
+      onSaved={({ state }) => {
+        const name = isolate(doctorNameOf(profile));
+        onDone(
+          state === 'NONE'
+            ? profiles('ownPageGoneNews', { name })
+            : profiles('ownPageNews', { name }),
+        );
+      }}
+    />
+  );
+}
+
+function OwnPageDialog({
+  profile,
+  list,
+  onDone,
+}: {
+  readonly profile: DoctorProfileDto;
+  readonly list: DoctorProfilesDto;
+  readonly onDone: (news: string) => void;
+}): ReactNode {
+  const t = useTranslations('dashboard.doctorPage');
+  const profiles = useTranslations('dashboard.profiles');
+  const [isOpen, setOpen] = useState(false);
+  const [isTouched, setTouched] = useState(false);
+  return (
+    <DialogTrigger
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        setOpen(open);
+        setTouched(false);
+      }}
+    >
+      <Button variant="ghost">
+        <FileUser aria-hidden data-icon="inline-start" />
+        {profiles('ownPage')}
+      </Button>
+      <DialogContent
+        title={t('title', { name: isolate(doctorNameOf(profile)) })}
+        description={t('body')}
+        size="medium"
+        isDismissable={!isTouched}
+      >
+        {(close) => (
+          <OwnPageEditor
+            profile={profile}
+            list={list}
+            onTouched={() => {
+              setTouched(true);
+            }}
+            onCancel={close}
+            onDone={(news) => {
+              close();
+              onDone(news);
+            }}
+          />
+        )}
+      </DialogContent>
+    </DialogTrigger>
+  );
+}
+
 /** Hiding a profile from the page, or showing it again: each asks first. */
 function VisibilityAction({
   profile,
@@ -344,24 +447,19 @@ function ProfileRow({
   const locale = useLocale();
   const account = team.members.find(({ id }) => id === profile.membershipId);
   const specialty = textIn(profile.specialty, locale);
+  const languages = new Intl.ListFormat(locale, { type: 'unit' }).format(
+    profile.languages.map((code) => languageNameIn(locale, code)),
+  );
+  const about = [specialty === '' ? '' : isolate(specialty), languages]
+    .filter((part) => part !== '')
+    .join(' · ');
   const listing = listingOf(profile);
   return (
     <tr className="border-t border-border-subtle align-middle">
       <th scope="row" className="px-5 py-4 text-start font-normal">
         <bdi className="text-label-default text-text-primary">{doctorNameOf(profile)}</bdi>
+        {about === '' ? null : <p className="mt-1 text-body-small text-text-secondary">{about}</p>}
       </th>
-      <td className="px-5 py-4 text-body-default text-text-primary">
-        {specialty === '' ? <span className="text-text-secondary">—</span> : <bdi>{specialty}</bdi>}
-      </td>
-      <td className="px-5 py-4 text-body-default text-text-primary">
-        {profile.languages.length === 0 ? (
-          <span className="text-text-secondary">—</span>
-        ) : (
-          new Intl.ListFormat(locale, { type: 'unit' }).format(
-            profile.languages.map((code) => languageNameIn(locale, code)),
-          )
-        )}
-      </td>
       <td className="px-5 py-4 text-body-default">
         {account === undefined ? (
           <span className="text-text-secondary">{t('noAccount')}</span>
@@ -373,10 +471,14 @@ function ProfileRow({
       </td>
       <td className="px-5 py-4">
         <Badge variant={LISTING_BADGE[listing]}>{t('listing', { listing })}</Badge>
+        <p className="mt-1 text-body-small text-text-secondary">
+          {t('ownPageState', { state: profile.page })}
+        </p>
       </td>
       <td className="px-5 py-4">
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex justify-end gap-1">
           <ProfileDialog profile={profile} locales={list.locales} onDone={onDone} />
+          <OwnPageDialog profile={profile} list={list} onDone={onDone} />
           <VisibilityAction profile={profile} onDone={onDone} />
         </div>
       </td>
@@ -386,7 +488,8 @@ function ProfileRow({
 
 /**
  * The doctors' profiles on the team page (W15, M03 part 2b): every doctor, the account linked to
- * it, whether the page lists it, and adding, correcting and hiding one.
+ * it, whether the page lists it, and adding, correcting and hiding one; and the page about each
+ * (M01 part 2), which waits for the doctor's agreement.
  */
 export function DoctorProfilesPanel({
   list,
@@ -419,12 +522,6 @@ export function DoctorProfilesPanel({
               <tr>
                 <th scope="col" className={HEADER}>
                   {t('name')}
-                </th>
-                <th scope="col" className={HEADER}>
-                  {t('specialty')}
-                </th>
-                <th scope="col" className={HEADER}>
-                  {t('languages')}
                 </th>
                 <th scope="col" className={HEADER}>
                   {t('account')}

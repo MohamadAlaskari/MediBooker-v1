@@ -1,5 +1,7 @@
 import {
   ApiError,
+  type PageIcon,
+  type PageItemInputDto,
   type PracticePagePatchDto,
   type PracticePageSettingsDto,
   type PracticeSettingsDto,
@@ -15,24 +17,12 @@ import {
 } from '@medibooker/design-tokens';
 import { scaleOf } from '@/lib/brand-style';
 import { validationMessageOf, type ValidationIssue } from '@/lib/validation-message';
+import { keptTexts, type Texts } from '../written-texts';
 
 /**
  * What the settings pages hold and send (M01), without React: a page sends only what differs from
  * what is saved, so that two people who change two things at once do not undo each other.
  */
-
-/** A text per language, as it is being written. */
-export type Texts = Readonly<Record<string, string>>;
-
-/** As the API keeps them: trimmed, in one order, without the empty ones. */
-function keptTexts(texts: Texts): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(texts)
-      .map(([locale, text]): [string, string] => [locale, text.trim()])
-      .filter(([, text]) => text !== '')
-      .toSorted(([a], [b]) => a.localeCompare(b)),
-  );
-}
 
 function textOrNone(text: string): string | null {
   const trimmed = text.trim();
@@ -58,6 +48,14 @@ interface SchemaIssue extends ValidationIssue {
   readonly path: readonly PropertyKey[];
 }
 
+/** Where it is wrong, as the API writes it: `phone`, `about.ar`, `highlights[1].title.ar`. */
+function fieldOf(path: SchemaIssue['path']): string {
+  return path.reduce<string>((field, step) => {
+    if (typeof step === 'number') return `${field}[${String(step)}]`;
+    return field === '' ? String(step) : `${field}.${String(step)}`;
+  }, '');
+}
+
 /**
  * What the API would answer to a change that its own schema refuses (ADR 0012), without asking it:
  * a page then says it at the field, as it does with every other refusal.
@@ -68,7 +66,7 @@ export function refusalOf(issues: readonly SchemaIssue[]): ApiError {
     code: 'VALIDATION_FAILED',
     fieldErrors: issues.map((issue) => {
       const { key, values } = validationMessageOf(issue);
-      return { field: issue.path.join('.'), code: key, params: values };
+      return { field: fieldOf(issue.path), code: key, params: values };
     }),
   });
 }
@@ -222,8 +220,18 @@ export function utcOffsetOf(timeZone: string, instant: number): string {
 
 // Practice page (W20)
 
+/** One thing the practice stands for, or to know before a visit, as it is being written. */
+export interface ItemDraft {
+  readonly icon: PageIcon;
+  readonly title: Texts;
+  readonly text: Texts;
+}
+
 export interface PageDraft {
+  readonly tagline: Texts;
   readonly about: Texts;
+  readonly highlights: readonly ItemDraft[];
+  readonly visitNotes: readonly ItemDraft[];
   readonly directions: Texts;
   readonly showServices: boolean;
   readonly showOpeningHours: boolean;
@@ -236,9 +244,13 @@ export interface PageDraft {
 export type LegalLink = PracticePageSettingsDto['requiredLinks'][number];
 
 export function pageDraftOf(saved: PracticePageSettingsDto): PageDraft {
-  const { about, directions, showServices, showOpeningHours, showTeam, showDirections } = saved;
+  const { about, directions, highlights, tagline, visitNotes } = saved;
+  const { showServices, showOpeningHours, showTeam, showDirections } = saved;
   return {
+    tagline,
     about,
+    highlights,
+    visitNotes,
     directions,
     showServices,
     showOpeningHours,
@@ -249,10 +261,21 @@ export function pageDraftOf(saved: PracticePageSettingsDto): PageDraft {
   };
 }
 
+function keptItems(items: readonly ItemDraft[]): PageItemInputDto[] {
+  return items.map(({ icon, title, text }) => ({
+    icon,
+    title: keptTexts(title),
+    text: keptTexts(text),
+  }));
+}
+
 function pagePatchOf(draft: PageDraft): Required<PracticePagePatchDto> {
   return {
     ...draft,
+    tagline: keptTexts(draft.tagline),
     about: keptTexts(draft.about),
+    highlights: keptItems(draft.highlights),
+    visitNotes: keptItems(draft.visitNotes),
     directions: keptTexts(draft.directions),
     privacyPolicyUrl: textOrNone(draft.privacyPolicyUrl),
     legalNoticeUrl: textOrNone(draft.legalNoticeUrl),

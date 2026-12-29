@@ -110,6 +110,8 @@ interface TextAreaFieldProps extends Omit<
   readonly inputRef?: Ref<HTMLTextAreaElement> | undefined;
   /** How much is written of how much fits: "71 / 500". */
   readonly counter?: string | undefined;
+  /** How many lines it shows at first; a person can pull it larger. */
+  readonly rows?: number;
 }
 
 /** The same field over several lines. */
@@ -118,6 +120,7 @@ export function TextAreaField({
   hint,
   error,
   counter,
+  rows = 4,
   inputRef,
   dir,
   lang,
@@ -138,7 +141,7 @@ export function TextAreaField({
         dir={dir}
         lang={lang}
         spellCheck={false}
-        rows={4}
+        rows={rows}
         className={cn(CONTROL, FOCUS_RING, INVALID, 'w-full px-4 py-3')}
       />
       <div className="flex items-start gap-2">

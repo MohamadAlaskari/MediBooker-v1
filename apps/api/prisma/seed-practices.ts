@@ -2,9 +2,26 @@
  * The synthetic data of the seed practices (02 §9) and how it reaches a practice database. Every
  * name, number and address is invented. Fixed ids, so a repeated fill changes no row.
  */
+import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import type { Client } from 'pg';
+import type { PageIconName } from '../src/modules/practice-setup/domain/page-icons.js';
 
 type LocaleText = Readonly<Record<string, string>>;
+
+/** An icon, a title and a sentence (M01 part 2). */
+interface SeedPageItem {
+  readonly icon: PageIconName;
+  readonly title: LocaleText;
+  readonly text: LocaleText;
+}
+
+/** The page about a doctor (BR-24): `agreed` once the doctor said yes to it. */
+interface SeedDoctorPage {
+  readonly about: LocaleText;
+  readonly focusAreas: readonly LocaleText[];
+  readonly career: readonly { readonly period: string | null; readonly title: LocaleText }[];
+  readonly agreed: boolean;
+}
 
 export interface SeedPracticeData {
   readonly settings: {
@@ -16,7 +33,13 @@ export interface SeedPracticeData {
     readonly email: string;
     readonly address: LocaleText;
   };
-  readonly page: { readonly about: LocaleText; readonly directions: LocaleText };
+  readonly page: {
+    readonly tagline: LocaleText;
+    readonly about: LocaleText;
+    readonly highlights: readonly SeedPageItem[];
+    readonly directions: LocaleText;
+    readonly visitNotes: readonly SeedPageItem[];
+  };
   readonly theme: { readonly preset: string; readonly initials: string };
   readonly openingHours: readonly {
     readonly id: string;
@@ -36,6 +59,7 @@ export interface SeedPracticeData {
     readonly id: string;
     readonly name: LocaleText;
     readonly description: LocaleText;
+    readonly icon: PageIconName;
     readonly durationMinutes: number;
     readonly isBookableOnline?: boolean;
     readonly active?: boolean;
@@ -50,6 +74,7 @@ export interface SeedPracticeData {
     readonly isProvider: boolean;
     readonly specialty: LocaleText;
     readonly languages: readonly string[];
+    readonly page?: SeedDoctorPage;
     readonly hiddenAt?: string;
     readonly consents: readonly {
       readonly id: string;
@@ -162,14 +187,66 @@ const AL_NOOR_DATA: SeedPracticeData = {
     },
   },
   page: {
+    tagline: {
+      ar: 'رعاية طبية وتطعيمات للعائلة كلها، من الفحص الأول حتى المتابعة.',
+      en: 'Medical care and vaccinations for the whole family, from the first check-up on.',
+    },
     about: {
-      ar: 'مركز طبي للعائلة يقدم الرعاية العامة والمتابعة والتطعيمات.',
-      en: 'A family medical centre for general care, follow-ups and vaccinations.',
+      ar:
+        'يعتني مركز النور الطبي بعائلات الحي. نستقبل الكبار والأطفال للفحص العام والمتابعة ' +
+        'والتطعيمات.\n\nنأخذ الوقت الكافي لشرح كل خطوة، ونخبركم مسبقًا بما تحضرونه معكم وبمدة ' +
+        'الزيارة.',
+      en:
+        'Al Noor Medical Centre looks after the families of the neighbourhood. We see adults and ' +
+        'children for check-ups, follow-ups and vaccinations.\n\nWe take the time to explain ' +
+        'every step, and we tell you in advance what to bring and how long a visit takes.',
     },
+    highlights: [
+      {
+        icon: 'users',
+        title: { ar: 'للعائلة كلها', en: 'For the whole family' },
+        text: { ar: 'للكبار والأطفال في مكان واحد.', en: 'Adults and children in one place.' },
+      },
+      {
+        icon: 'clock',
+        title: { ar: 'وقت لأسئلتكم', en: 'Time for your questions' },
+        text: { ar: 'نشرح كل خطوة قبل أن نبدأ.', en: 'We explain every step before we start.' },
+      },
+      {
+        icon: 'syringe',
+        title: { ar: 'تطعيمات', en: 'Vaccinations' },
+        text: {
+          ar: 'للكبار والأطفال، بموعد قصير.',
+          en: 'For adults and children, in a short visit.',
+        },
+      },
+      {
+        icon: 'accessibility',
+        title: { ar: 'دخول بلا درجات', en: 'Step-free access' },
+        text: { ar: 'من الموقف حتى غرفة الفحص.', en: 'From the car park to the consulting room.' },
+      },
+    ],
     directions: {
-      ar: 'مواقف مجانية خلف المبنى، والمدخل مناسب للكراسي المتحركة.',
-      en: 'Free parking behind the building; the entrance is wheelchair accessible.',
+      ar: 'في وسط الحي، على بعد دقيقتين من موقف الحافلات.',
+      en: 'In the middle of the neighbourhood, two minutes from the bus stop.',
     },
+    visitNotes: [
+      {
+        icon: 'bus',
+        title: { ar: 'موقف الحافلات: شارع الورود', en: 'Bus stop: Al Wurud Street' },
+        text: { ar: 'دقيقتان سيرًا على الأقدام.', en: 'Two minutes on foot.' },
+      },
+      {
+        icon: 'car',
+        title: { ar: 'مواقف خلف المبنى', en: 'Parking behind the building' },
+        text: { ar: 'مجانية للمرضى.', en: 'Free for patients.' },
+      },
+      {
+        icon: 'accessibility',
+        title: { ar: 'مدخل بلا درجات ومصعد', en: 'Step-free entrance and lift' },
+        text: { ar: 'مناسب للكراسي المتحركة.', en: 'Wheelchair accessible.' },
+      },
+    ],
   },
   theme: { preset: 'TEAL', initials: 'من' },
   openingHours: AL_NOOR_HOURS,
@@ -186,6 +263,7 @@ const AL_NOOR_DATA: SeedPracticeData = {
       id: rowId(1, SERVICE, 1),
       name: { ar: 'استشارة عامة', en: 'General consultation' },
       description: { ar: 'فحص وتقييم عام', en: 'A general examination and assessment' },
+      icon: 'stethoscope',
       durationMinutes: 20,
       sortOrder: 1,
     },
@@ -193,6 +271,7 @@ const AL_NOOR_DATA: SeedPracticeData = {
       id: rowId(1, SERVICE, 2),
       name: { ar: 'موعد متابعة', en: 'Follow-up visit' },
       description: { ar: 'متابعة بعد زيارة سابقة', en: 'After an earlier visit' },
+      icon: 'clipboard-list',
       durationMinutes: 15,
       sortOrder: 2,
     },
@@ -200,6 +279,7 @@ const AL_NOOR_DATA: SeedPracticeData = {
       id: rowId(1, SERVICE, 3),
       name: { ar: 'تطعيم', en: 'Vaccination' },
       description: { ar: 'تطعيمات للكبار والأطفال', en: 'For adults and children' },
+      icon: 'syringe',
       durationMinutes: 10,
       sortOrder: 3,
     },
@@ -207,6 +287,7 @@ const AL_NOOR_DATA: SeedPracticeData = {
       id: rowId(1, SERVICE, 4),
       name: { ar: 'إجراء بسيط', en: 'Minor procedure' },
       description: { ar: 'يحجز عبر العيادة فقط', en: 'Booked through the practice only' },
+      icon: 'bandage',
       durationMinutes: 45,
       isBookableOnline: false,
       sortOrder: 4,
@@ -222,6 +303,33 @@ const AL_NOOR_DATA: SeedPracticeData = {
       isProvider: true,
       specialty: { ar: 'طب الأسرة', en: 'Family medicine' },
       languages: ['ar', 'en'],
+      page: {
+        about: {
+          ar: 'أنا طبيبة أسرة، وأرافق مرضاي من الطفولة حتى الكِبَر. أستمع أولًا، ثم أشرح كل خطوة بكلمات واضحة.\n\nأهتم خصوصًا بمتابعة الأمراض المزمنة وبالوقاية: ففحص مبكر ونصيحة عملية قد يغنيان عن علاج طويل.',
+          en: 'I am a family doctor and care for my patients from childhood to old age. I listen first, and then explain each step in plain words.\n\nI pay special attention to chronic conditions and to prevention: an early check and practical advice can spare a long treatment.',
+        },
+        focusAreas: [
+          { ar: 'متابعة السكري', en: 'Diabetes care' },
+          { ar: 'ضغط الدم', en: 'Blood pressure' },
+          { ar: 'التطعيمات', en: 'Vaccinations' },
+          { ar: 'فحوص الأطفال', en: 'Child check-ups' },
+        ],
+        career: [
+          {
+            period: '2019 –',
+            title: { ar: 'طبيبة أسرة في مركز النور', en: 'Family doctor at Al Noor' },
+          },
+          {
+            period: '2015 – 2019',
+            title: {
+              ar: 'التخصص في طب الأسرة',
+              en: 'Specialist training in family medicine',
+            },
+          },
+          { period: '2009 – 2015', title: { ar: 'دراسة الطب', en: 'Medical degree' } },
+        ],
+        agreed: true,
+      },
       consents: [{ id: rowId(1, CONSENT, 1), type: 'PUBLIC_PROFILE', givenAt: CONSENT_GIVEN_AT }],
     },
     {
@@ -233,6 +341,13 @@ const AL_NOOR_DATA: SeedPracticeData = {
       isProvider: true,
       specialty: { ar: 'الطب الباطني', en: 'Internal medicine' },
       languages: ['ar'],
+      // Written by practice management, and the doctor has not said yes to it.
+      page: {
+        about: { ar: 'طبيب باطنة يهتم بالفحوص الوقائية ومتابعة نتائج المختبر.' },
+        focusAreas: [],
+        career: [],
+        agreed: false,
+      },
       // Withdrawn: the public page must not list this person (BR-24).
       consents: [
         {
@@ -304,14 +419,54 @@ const LINDENHOF_DATA: SeedPracticeData = {
     },
   },
   page: {
-    about: {
-      de: 'Eine allgemeinmedizinische Praxis in der Innenstadt.',
-      en: 'A general practice in the city centre.',
+    tagline: {
+      de: 'Ihre Hausarztpraxis in der Innenstadt, für Vorsorge und Impfungen.',
+      en: 'Your general practice in the city centre, for check-ups and vaccinations.',
     },
+    about: {
+      de:
+        'Die Praxis Lindenhof ist eine allgemeinmedizinische Praxis in der Innenstadt. Wir ' +
+        'begleiten unsere Patientinnen und Patienten von der Vorsorge bis zur Nachsorge.\n\n' +
+        'Wir nehmen uns Zeit für Ihre Fragen und erklären jeden Schritt, bevor wir beginnen.',
+      en:
+        'Lindenhof Practice is a general practice in the city centre. We look after our patients ' +
+        'from the first check-up to the follow-up.\n\nWe take time for your questions and ' +
+        'explain every step before we start.',
+    },
+    highlights: [
+      {
+        icon: 'heart-handshake',
+        title: { de: 'Zeit für Ihre Fragen', en: 'Time for your questions' },
+        text: {
+          de: 'Wir erklären jeden Schritt, bevor wir beginnen.',
+          en: 'We explain every step before we start.',
+        },
+      },
+      {
+        icon: 'shield-check',
+        title: { de: 'Vorsorge und Impfungen', en: 'Check-ups and vaccinations' },
+        text: { de: 'Beides in einer Praxis.', en: 'Both in one practice.' },
+      },
+    ],
     directions: {
       de: 'Nahe der U-Bahn-Station.',
       en: 'Close to the underground station.',
     },
+    visitNotes: [
+      {
+        icon: 'bus',
+        title: { de: 'U-Bahn-Station in der Nähe', en: 'Underground station nearby' },
+        text: { de: 'Drei Minuten zu Fuß.', en: 'Three minutes on foot.' },
+      },
+      {
+        icon: 'credit-card',
+        title: {
+          de: 'Bitte bringen Sie Ihre Versichertenkarte mit',
+          en: 'Bring your insurance card',
+        },
+        text: {},
+      },
+    ],
   },
   theme: { preset: 'OCEAN', initials: 'LH' },
   openingHours: LINDENHOF_HOURS,
@@ -330,6 +485,7 @@ const LINDENHOF_DATA: SeedPracticeData = {
       id: rowId(2, SERVICE, 1),
       name: { de: 'Check-up', en: 'Check-up' },
       description: { de: 'Eine umfassende Vorsorgeuntersuchung', en: 'A full check-up' },
+      icon: 'stethoscope',
       durationMinutes: 30,
       sortOrder: 1,
     },
@@ -337,6 +493,7 @@ const LINDENHOF_DATA: SeedPracticeData = {
       id: rowId(2, SERVICE, 2),
       name: { de: 'Grippeimpfung', en: 'Flu vaccination' },
       description: { de: 'Saisonale Impfung', en: 'Seasonal vaccination' },
+      icon: 'syringe',
       durationMinutes: 10,
       sortOrder: 2,
     },
@@ -351,6 +508,33 @@ const LINDENHOF_DATA: SeedPracticeData = {
       isProvider: true,
       specialty: { de: 'Allgemeinmedizin', en: 'General medicine' },
       languages: ['de', 'en'],
+      page: {
+        about: {
+          de: 'Als Hausärztin begleite ich viele Menschen über lange Zeit. Ich nehme mir Zeit, erkläre Befunde verständlich und entscheide gemeinsam mit Ihnen.\n\nBesonders wichtig sind mir die Vorsorge und eine gute Betreuung bei chronischen Erkrankungen.',
+          en: 'As a family doctor I accompany many people for a long time. I take time, explain results in plain words and decide together with you.\n\nPrevention and good care for chronic conditions matter most to me.',
+        },
+        focusAreas: [
+          { de: 'Vorsorge', en: 'Prevention' },
+          { de: 'Diabetes', en: 'Diabetes care' },
+          { de: 'Bluthochdruck', en: 'High blood pressure' },
+          { de: 'Reisemedizin', en: 'Travel medicine' },
+        ],
+        career: [
+          {
+            period: '2016 –',
+            title: { de: 'Hausärztin in der Praxis Lindenhof', en: 'Family doctor at Lindenhof' },
+          },
+          {
+            period: '2010 – 2016',
+            title: {
+              de: 'Weiterbildung in der Allgemeinmedizin',
+              en: 'Specialist training in general medicine',
+            },
+          },
+          { period: '2004 – 2010', title: { de: 'Medizinstudium', en: 'Medical degree' } },
+        ],
+        agreed: true,
+      },
       consents: [{ id: rowId(2, CONSENT, 1), type: 'PUBLIC_PROFILE', givenAt: CONSENT_GIVEN_AT }],
     },
     {
@@ -451,10 +635,18 @@ export async function fillPractice(client: Client, data: SeedPracticeData): Prom
         settings.address,
       ],
     );
-    await client.query('UPDATE practice_pages SET about = $1, directions = $2 WHERE id = 1', [
-      page.about,
-      page.directions,
-    ]);
+    // The lists as text: pg writes an array as a PostgreSQL array, and these columns are JSON.
+    await client.query(
+      `UPDATE practice_pages SET tagline = $1, about = $2, highlights = $3::jsonb,
+         directions = $4, visit_notes = $5::jsonb WHERE id = 1`,
+      [
+        page.tagline,
+        page.about,
+        JSON.stringify(page.highlights),
+        page.directions,
+        JSON.stringify(page.visitNotes),
+      ],
+    );
     await client.query(
       'UPDATE practice_themes SET preset = $1::theme_preset, initials = $2 WHERE id = 1',
       [theme.preset, theme.initials],
@@ -476,12 +668,13 @@ export async function fillPractice(client: Client, data: SeedPracticeData): Prom
     for (const row of data.services) {
       await client.query(
         `INSERT INTO services
-           (id, name, description, duration_minutes, is_bookable_online, active, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+           (id, name, description, icon, duration_minutes, is_bookable_online, active, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
         [
           row.id,
           row.name,
           row.description,
+          row.icon,
           row.durationMinutes,
           row.isBookableOnline ?? true,
           row.active ?? true,
@@ -492,8 +685,10 @@ export async function fillPractice(client: Client, data: SeedPracticeData): Prom
     for (const member of data.staff) {
       await client.query(
         `INSERT INTO staff_members (id, title, first_name, last_name, position, is_provider,
-           specialty, languages, hidden_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
+           specialty, languages, hidden_at, about, focus_areas, career, page_revision,
+           page_agreed_revision)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14)
+         ON CONFLICT DO NOTHING`,
         [
           member.id,
           member.title ?? null,
@@ -504,14 +699,26 @@ export async function fillPractice(client: Client, data: SeedPracticeData): Prom
           member.specialty,
           member.languages,
           member.hiddenAt ?? null,
+          member.page?.about ?? {},
+          JSON.stringify(member.page?.focusAreas ?? []),
+          JSON.stringify(member.page?.career ?? []),
+          member.page === undefined ? 0 : 1,
+          member.page?.agreed === true ? 1 : null,
         ],
       );
       for (const consent of member.consents) {
         await client.query(
           `INSERT INTO staff_consents
              (id, staff_member_id, type, text_version, given_at, withdrawn_at)
-           VALUES ($1, $2, $3::staff_consent_type, 'v1', $4, $5) ON CONFLICT DO NOTHING`,
-          [consent.id, member.id, consent.type, consent.givenAt, consent.withdrawnAt ?? null],
+           VALUES ($1, $2, $3::staff_consent_type, $4, $5, $6) ON CONFLICT DO NOTHING`,
+          [
+            consent.id,
+            member.id,
+            consent.type,
+            PUBLIC_PROFILE_CONSENT_VERSION,
+            consent.givenAt,
+            consent.withdrawnAt ?? null,
+          ],
         );
       }
     }

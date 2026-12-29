@@ -63,3 +63,23 @@ export function Radio({ value, children, inputRef }: RadioProps): ReactNode {
     </RadioField>
   );
 }
+
+/** One of many small pictures, such as the icons of the practice's page: its name is only heard. */
+export function RadioTile({
+  value,
+  label,
+  children,
+}: {
+  readonly value: string;
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <RadioField value={value}>
+      <RadioButton className="relative flex size-touch-target cursor-default items-center justify-center rounded-md border border-border-default bg-bg-surface text-icon-secondary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle data-[selected]:border-border-brand data-[selected]:bg-bg-brand-subtle data-[selected]:text-icon-brand data-[selected]:inset-ring data-[selected]:inset-ring-border-brand [&_svg]:size-5">
+        {children}
+        <span className="sr-only">{label}</span>
+      </RadioButton>
+    </RadioField>
+  );
+}

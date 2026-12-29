@@ -17,6 +17,9 @@ import type {
   RequestHandlerOptions
 } from 'msw';
 
+import {
+  PageIcon
+} from '../../model';
 import type {
   PracticePagePatchDto,
   PracticePageSettingsDto,
@@ -24,6 +27,7 @@ import type {
   PracticeSettingsPatchDto,
   PracticeThemeDto,
   PracticeThemePatchDto,
+  PublicPracticeDto,
   PublicationDto
 } from '../../model';
 
@@ -44,19 +48,51 @@ export const getGetPracticePageSettingsResponseMock = (overrideResponse: Partial
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, defaultLocale: faker.helpers.arrayElement(['ar','de','en'] as const), directions: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), ...overrideResponse})
+      }, highlights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), tagline: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, visitNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), ...overrideResponse})
 
 export const getChangePracticePageSettingsResponseMock = (overrideResponse: Partial<Extract<PracticePageSettingsDto, object>> = {}): PracticePageSettingsDto => ({about: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, defaultLocale: faker.helpers.arrayElement(['ar','de','en'] as const), directions: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), ...overrideResponse})
+      }, highlights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), tagline: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, visitNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), ...overrideResponse})
+
+export const getPreviewPracticePageResponseMock = (overrideResponse: Partial<Extract<PublicPracticeDto, object>> = {}): PublicPracticeDto => ({about: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), address: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), cancellationDeadlineHours: faker.number.float({fractionDigits: 2}), defaultLocale: faker.string.alpha({length: {min: 10, max: 20}}), directions: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), highlights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), title: faker.string.alpha({length: {min: 10, max: 20}})})), hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), id: faker.string.uuid(), insuranceNumberTypes: faker.helpers.arrayElements(['PUBLIC','PRIVATE','SELF_PAY'] as const), insuranceProviderTypes: faker.helpers.arrayElements(['PUBLIC','PRIVATE','SELF_PAY'] as const), insuranceTypes: faker.helpers.arrayElements(['PUBLIC','PRIVATE','SELF_PAY'] as const), legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locale: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), nextChangeAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), openNow: faker.helpers.arrayElement([faker.datatype.boolean(), null]), openingHours: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({closesAt: faker.string.alpha({length: {min: 10, max: 20}}), opensAt: faker.string.alpha({length: {min: 10, max: 20}}), weekday: faker.number.float({fractionDigits: 2})})), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), receptionTeam: faker.datatype.boolean(), services: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), durationMinutes: faker.number.float({fractionDigits: 2}), icon: faker.helpers.arrayElement(Object.values(PageIcon)), id: faker.string.uuid(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), referralRequired: faker.datatype.boolean()})), slug: faker.string.alpha({length: {min: 10, max: 20}}), specialDays: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({closed: faker.datatype.boolean(), closesAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), date: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), opensAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), supportedLocales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), tagline: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), team: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({firstName: faker.string.alpha({length: {min: 10, max: 20}}), hasPage: faker.datatype.boolean(), id: faker.string.uuid(), isProvider: faker.datatype.boolean(), languages: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), photoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), position: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), specialty: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), theme: {adjusted: faker.datatype.boolean(), customColor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), initials: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), logoUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), preset: faker.string.alpha({length: {min: 10, max: 20}}), scale: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))}, timeZone: faker.string.alpha({length: {min: 10, max: 20}}), today: faker.string.alpha({length: {min: 10, max: 20}}), visitNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), title: faker.string.alpha({length: {min: 10, max: 20}})})), weekStart: faker.number.float({fractionDigits: 2}), weekendDays: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.float({fractionDigits: 2}))), ...overrideResponse})
 
 export const getSetPracticePublicationResponseMock = (overrideResponse: Partial<Extract<PracticePageSettingsDto, object>> = {}): PracticePageSettingsDto => ({about: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, defaultLocale: faker.helpers.arrayElement(['ar','de','en'] as const), directions: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), ...overrideResponse})
+      }, highlights: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), legalNoticeUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), locales: faker.helpers.arrayElements(['ar','de','en'] as const), privacyPolicyUrl: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), published: faker.datatype.boolean(), requiredLinks: faker.helpers.arrayElements(['privacyPolicyUrl','legalNoticeUrl'] as const), showDirections: faker.datatype.boolean(), showOpeningHours: faker.datatype.boolean(), showServices: faker.datatype.boolean(), showTeam: faker.datatype.boolean(), tagline: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, visitNotes: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({icon: faker.helpers.arrayElement(Object.values(PageIcon)), text: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, title: {
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }})), ...overrideResponse})
 
 export const getGetPracticeThemeResponseMock = (overrideResponse: Partial<Extract<PracticeThemeDto, object>> = {}): PracticeThemeDto => ({adjusted: faker.datatype.boolean(), customColor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), initials: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), preset: faker.helpers.arrayElement(['TEAL','OCEAN','INDIGO','VIOLET','GRAPHITE','CUSTOM'] as const), scale: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), ...overrideResponse})
 
@@ -111,6 +147,18 @@ export const getChangePracticePageSettingsMockHandler = (overrideResponse?: Prac
   }, options)
 }
 
+export const getPreviewPracticePageMockHandler = (overrideResponse?: PublicPracticeDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<PublicPracticeDto> | PublicPracticeDto), options?: RequestHandlerOptions) => {
+  return http.get<{ practiceId: string }>('*/api/v1/practices/:practiceId/settings/practice-page/preview', async (info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPreviewPracticePageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getSetPracticePublicationMockHandler = (overrideResponse?: PracticePageSettingsDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, PublicationDto>>[0]) => Promise<PracticePageSettingsDto> | PracticePageSettingsDto), options?: RequestHandlerOptions) => {
   return http.put<{ practiceId: string }, PublicationDto>('*/api/v1/practices/:practiceId/settings/publication', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, PublicationDto>>[0]) => {
 
@@ -151,6 +199,7 @@ export const getPracticeSettingsMock = () => [
   getChangePracticeSettingsMockHandler(),
   getGetPracticePageSettingsMockHandler(),
   getChangePracticePageSettingsMockHandler(),
+  getPreviewPracticePageMockHandler(),
   getSetPracticePublicationMockHandler(),
   getGetPracticeThemeMockHandler(),
   getChangePracticeThemeMockHandler()

@@ -6,6 +6,6 @@
  */
 
 /**
- * The description at the top of the page, per language
+ * What the practice says about itself, in paragraphs, per language
  */
 export type PracticePageSettingsDtoAbout = {[key: string]: string};

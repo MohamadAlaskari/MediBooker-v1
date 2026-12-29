@@ -12,8 +12,12 @@ import type { Checked, FieldProblem } from '../../practice-setup/domain/practice
 export const PRACTICE_NAME_MAX = 120;
 /** One line of an address, per language. */
 export const ADDRESS_MAX = 200;
-/** The description and the way to the practice, per language (BR-22). */
-export const PAGE_TEXT_MAX = 500;
+/** The sentence below the practice's name, per language. */
+export const TAGLINE_MAX = 160;
+/** What the practice says about itself, in paragraphs, per language (BR-22). */
+export const ABOUT_MAX = 1200;
+/** The way to the practice, per language (BR-22). */
+export const DIRECTIONS_MAX = 500;
 export const LINK_MAX = 500;
 
 /**

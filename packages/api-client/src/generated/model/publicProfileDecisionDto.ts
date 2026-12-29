@@ -11,6 +11,11 @@ export interface PublicProfileDecisionDto {
   consent: boolean;
   /** The doctor whose profile the person saw (MyPublicProfileDto.doctorId); CONFLICT when the account is another doctor by now. Never who decides: that is the token */
   doctorId: string;
+  /**
+     * With consent true: the revision of the page about oneself the person read (DoctorPageDto.revision); CONFLICT when somebody changed it, or the name, since
+     * @minimum 0
+     */
+  pageRevision?: number;
   /** With consent true: the version of the text the person read, the current one */
   textVersion?: PublicProfileDecisionDtoTextVersion;
 }

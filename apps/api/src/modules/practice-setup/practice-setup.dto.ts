@@ -19,6 +19,7 @@ import {
   INSURANCE_TYPES,
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
+import { DEFAULT_SERVICE_ICON, PAGE_ICONS, type PageIconName } from './domain/page-icons.js';
 import {
   CLOCK_PATTERN,
   SERVICE_DESCRIPTION_MAX,
@@ -73,6 +74,9 @@ export class ServiceDto {
 
   @ApiProperty(perLocale('The note patients read before and after booking, per locale'))
   readonly description!: Readonly<Record<string, string>>;
+
+  @ApiProperty({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  readonly icon!: PageIconName;
 
   @ApiProperty({ minimum: MIN_DURATION, maximum: MAX_DURATION })
   readonly durationMinutes!: number;
@@ -164,6 +168,16 @@ export class ServiceInputDto {
   @IsObject()
   readonly description?: Readonly<Record<string, unknown>>;
 
+  @ApiPropertyOptional({
+    enum: PAGE_ICONS,
+    enumName: 'PageIcon',
+    default: DEFAULT_SERVICE_ICON,
+    description: 'What patients see beside its name',
+  })
+  @IsOptional()
+  @IsIn(PAGE_ICONS)
+  readonly icon?: PageIconName;
+
   @ApiProperty({ minimum: MIN_DURATION, maximum: MAX_DURATION, example: 30 })
   @IsInt()
   @Min(MIN_DURATION)
@@ -210,6 +224,11 @@ export class ServicePatchDto {
   @IsOptional()
   @IsObject()
   readonly description?: Readonly<Record<string, unknown>>;
+
+  @ApiPropertyOptional({ enum: PAGE_ICONS, enumName: 'PageIcon' })
+  @IsOptional()
+  @IsIn(PAGE_ICONS)
+  readonly icon?: PageIconName;
 
   @ApiPropertyOptional({ minimum: MIN_DURATION, maximum: MAX_DURATION })
   @IsOptional()

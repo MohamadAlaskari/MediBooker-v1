@@ -6,19 +6,24 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  DoctorPageDto,
+  DoctorPageInputDto,
   DoctorProfileDto,
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
+  MyPublicProfileDto,
   PublicProfileDecisionDto,
 } from '@medibooker/api-client';
 import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { bodyOf, problem, respond, type FieldProblem } from './answers.ts';
 import { PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
+import { textsOf } from './setup-stub.ts';
 
-const DOCTORS = /^\/api\/v1\/practices\/[^/]+\/staff\/doctors(?:\/([^/]+))?$/;
-const MINE = /^\/api\/v1\/practices\/[^/]+\/me\/public-profile$/;
+const DOCTORS = /^\/api\/v1\/practices\/[^/]+\/staff\/doctors(?:\/([^/]+)(\/page)?)?$/;
+const MINE = /^\/api\/v1\/practices\/[^/]+\/me\/public-profile(\/page)?$/;
 const LANGUAGE = /^[a-z]{2,3}$/;
 const LOCALES = ['ar', 'en'];
+const DEFAULT_LOCALE = 'ar';
 /** The membership of the stub team whose account is Dr. Lina (team-stub.ts). */
 const LINA_MEMBERSHIP = '80000000-0000-4000-8000-000000000002';
 
@@ -34,7 +39,15 @@ interface Profile {
   hidden: boolean;
   consent: { readonly textVersion: string; readonly givenAt: string } | null;
   readonly membershipId: string | null;
+  page: Page;
 }
+
+/** The page about a doctor, and the revision the doctor agreed to. */
+interface Page extends Omit<DoctorPageDto, 'state'> {
+  agreedRevision: number | null;
+}
+
+const NO_PAGE: Page = { about: {}, focusAreas: [], career: [], revision: 0, agreedRevision: null };
 
 const practices = new Map<string, Profile[]>();
 let created = 0;
@@ -55,6 +68,13 @@ function profilesOf(who: Member): Profile[] {
       // A doctor who signs in as Dr. Lina has not agreed yet; to everyone else she has.
       consent: who.providerId === PROVIDER_ID ? null : given,
       membershipId: LINA_MEMBERSHIP,
+      page: {
+        about: { ar: 'أستمع أولًا، ثم أشرح كل خطوة.', en: 'I listen first, and then explain.' },
+        focusAreas: [{ ar: 'متابعة السكري', en: 'Diabetes care' }],
+        career: [{ period: '2009 – 2015', title: { ar: 'دراسة الطب', en: 'Medical degree' } }],
+        revision: 1,
+        agreedRevision: who.providerId === PROVIDER_ID ? null : 1,
+      },
     },
     {
       id: '70000000-0000-4000-8000-000000000002',
@@ -66,14 +86,24 @@ function profilesOf(who: Member): Profile[] {
       hidden: false,
       consent: null,
       membershipId: null,
+      page: NO_PAGE,
     },
   ];
   practices.set(who.email, profiles);
   return profiles;
 }
 
-function dtoOf({ consent, ...profile }: Profile): DoctorProfileDto {
-  return { ...profile, consent: consent !== null };
+function pageDtoOf({ agreedRevision, ...page }: Page): DoctorPageDto {
+  const isEmpty =
+    Object.keys(page.about).length === 0 &&
+    page.focusAreas.length === 0 &&
+    page.career.length === 0;
+  const state = agreedRevision === page.revision ? 'AGREED' : 'WAITING';
+  return { ...page, state: isEmpty ? 'NONE' : state };
+}
+
+function dtoOf({ consent, page, ...profile }: Profile): DoctorProfileDto {
+  return { ...profile, consent: consent !== null, page: pageDtoOf(page).state };
 }
 
 /** The field errors of the API's DTO and textsOf, for what the form sends. */
@@ -103,11 +133,8 @@ function titleOf(title: string | null | undefined): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-function specialtyOf(input: Readonly<Record<string, unknown>>): Record<string, string> {
-  const texts: [string, string][] = Object.entries(input)
-    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-    .map(([code, text]) => [code, text.trim()]);
-  return Object.fromEntries(texts.filter(([, text]) => text !== ''));
+function nameOf({ title, firstName, lastName }: Profile): string {
+  return JSON.stringify([title, firstName, lastName]);
 }
 
 async function changeProfiles(
@@ -129,11 +156,12 @@ async function changeProfiles(
       title: titleOf(input.title),
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
-      specialty: specialtyOf(input.specialty ?? {}),
+      specialty: textsOf(input.specialty ?? {}),
       languages: [...(input.languages ?? [])],
       hidden: false,
       consent: null,
       membershipId: null,
+      page: NO_PAGE,
     };
     profiles.push(profile);
     respond(response, 201, dtoOf(profile));
@@ -150,16 +178,78 @@ async function changeProfiles(
     problem(response, 'VALIDATION_FAILED', { errors });
     return;
   }
+  const before = nameOf(profile);
   if (input.title !== undefined) profile.title = titleOf(input.title);
   if (input.firstName !== undefined) profile.firstName = input.firstName.trim();
   if (input.lastName !== undefined) profile.lastName = input.lastName.trim();
-  if (input.specialty !== undefined) profile.specialty = specialtyOf(input.specialty);
+  // The doctor agreed under the name before: nothing of it counts under another.
+  if (nameOf(profile) !== before) {
+    profile.consent = null;
+    profile.page = { ...profile.page, revision: profile.page.revision + 1, agreedRevision: null };
+  }
+  if (input.specialty !== undefined) profile.specialty = textsOf(input.specialty);
   if (input.languages !== undefined) profile.languages = [...input.languages];
   if (input.hidden !== undefined) profile.hidden = input.hidden;
   respond(response, 200, dtoOf(profile));
 }
 
-function mineOf(profile: Profile): object {
+/**
+ * The whole page anew (BR-24): what others write waits for the doctor, and what the doctor writes is
+ * agreed at once, unless words of somebody else still wait on the same page.
+ */
+async function replacePage(
+  profile: Profile,
+  byDoctor: boolean,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const input = await bodyOf<DoctorPageInputDto>(request);
+  if (input.revision !== profile.page.revision) {
+    problem(response, 'CONFLICT');
+    return;
+  }
+  const page: Page = {
+    about: textsOf(input.about),
+    focusAreas: input.focusAreas.map(textsOf),
+    career: input.career.map(({ period, title }) => ({
+      period: period ?? null,
+      title: textsOf(title),
+    })),
+    revision: input.revision + 1,
+    agreedRevision: null,
+  };
+  if (
+    byDoctor &&
+    profile.consent !== null &&
+    pageDtoOf(profile.page).state !== 'WAITING' &&
+    pageDtoOf(page).state !== 'NONE'
+  ) {
+    page.agreedRevision = page.revision;
+  }
+  const missing = [
+    ...page.focusAreas.map((area, index) => ({
+      text: area,
+      field: `focusAreas[${String(index)}]`,
+    })),
+    ...page.career.map(({ title }, index) => ({
+      text: title,
+      field: `career[${String(index)}].title`,
+    })),
+  ].filter(({ text }) => text[DEFAULT_LOCALE] === undefined);
+  if (missing.length > 0) {
+    problem(response, 'VALIDATION_FAILED', {
+      errors: missing.map(({ field }) => ({
+        field: `${field}.${DEFAULT_LOCALE}`,
+        code: 'REQUIRED' as const,
+      })),
+    });
+    return;
+  }
+  profile.page = page;
+  respond(response, 200, pageDtoOf(page));
+}
+
+function mineOf(profile: Profile): MyPublicProfileDto {
   return {
     doctorId: profile.id,
     title: profile.title,
@@ -171,6 +261,9 @@ function mineOf(profile: Profile): object {
     hidden: profile.hidden,
     teamShown: true,
     textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+    page: pageDtoOf(profile.page),
+    locales: LOCALES,
+    defaultLocale: DEFAULT_LOCALE,
   };
 }
 
@@ -191,12 +284,23 @@ async function decide(
     });
     return;
   }
-  if (!input.consent) profile.consent = null;
-  else if (profile.consent?.textVersion !== PUBLIC_PROFILE_CONSENT_VERSION) {
-    profile.consent = {
-      textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
-      givenAt: new Date().toISOString(),
-    };
+  if (input.consent && input.pageRevision !== profile.page.revision) {
+    problem(response, 'CONFLICT');
+    return;
+  }
+  if (input.consent) {
+    if (pageDtoOf(profile.page).state === 'WAITING') {
+      profile.page = { ...profile.page, agreedRevision: profile.page.revision };
+    }
+    if (profile.consent?.textVersion !== PUBLIC_PROFILE_CONSENT_VERSION) {
+      profile.consent = {
+        textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
+        givenAt: new Date().toISOString(),
+      };
+    }
+  } else {
+    profile.consent = null;
+    profile.page = { ...profile.page, agreedRevision: null };
   }
   respond(response, 200, mineOf(profile));
 }
@@ -209,18 +313,21 @@ export function handleProfiles(
   access: () => DeskAccess,
 ): boolean {
   const doctors = DOCTORS.exec(pathname);
-  const mine = MINE.test(pathname);
-  if (doctors === null && !mine) return false;
+  const mine = MINE.exec(pathname);
+  if (doctors === null && mine === null) return false;
   const who = access();
   if ('refusal' in who) {
     problem(response, who.refusal);
     return true;
   }
   const profiles = profilesOf(who);
-  if (mine) {
+  if (mine !== null) {
     const own = profiles.find(({ id }) => id === who.providerId);
     if (own === undefined) problem(response, 'NOT_FOUND');
-    else if (request.method === 'GET') respond(response, 200, mineOf(own));
+    else if (mine[1] !== undefined) {
+      if (request.method === 'PUT') void replacePage(own, true, request, response);
+      else problem(response, 'NOT_FOUND');
+    } else if (request.method === 'GET') respond(response, 200, mineOf(own));
     else if (request.method === 'PATCH') void decide(own, request, response);
     else problem(response, 'NOT_FOUND');
     return true;
@@ -230,8 +337,18 @@ export function handleProfiles(
     return true;
   }
   const doctorId = doctors?.[1];
-  if (doctorId === undefined && request.method === 'GET') {
-    respond(response, 200, { doctors: profiles.map(dtoOf), locales: LOCALES });
+  if (doctors?.[2] !== undefined) {
+    const doctor = profiles.find(({ id }) => id === doctorId);
+    if (doctor === undefined) problem(response, 'NOT_FOUND');
+    else if (request.method === 'GET') respond(response, 200, pageDtoOf(doctor.page));
+    else if (request.method === 'PUT') void replacePage(doctor, false, request, response);
+    else problem(response, 'NOT_FOUND');
+  } else if (doctorId === undefined && request.method === 'GET') {
+    respond(response, 200, {
+      doctors: profiles.map(dtoOf),
+      locales: LOCALES,
+      defaultLocale: DEFAULT_LOCALE,
+    });
   } else if (
     (doctorId === undefined && request.method === 'POST') ||
     (doctorId !== undefined && request.method === 'PATCH')

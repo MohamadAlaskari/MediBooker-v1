@@ -7,6 +7,8 @@
 
 export interface PublicTeamMemberDto {
   firstName: string;
+  /** Whether there is a page about the person to read (GET …/team/{id}) */
+  hasPage: boolean;
   id: string;
   isProvider: boolean;
   languages: string[];

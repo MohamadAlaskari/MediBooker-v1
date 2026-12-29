@@ -168,6 +168,7 @@ describe('what the team sets up, on real databases (08 M02)', () => {
           id: service.id,
           name: 'Blood test',
           description: 'Please come fasting.\nWater is allowed.',
+          icon: 'stethoscope',
           durationMinutes: 10,
           referralRequired: true,
         },
@@ -202,6 +203,49 @@ describe('what the team sets up, on real databases (08 M02)', () => {
       expect(
         body.services.find(({ id }) => id === practice.serviceId)?.providers.map(({ id }) => id),
       ).toEqual(expect.arrayContaining([practice.providerId, practice.otherProviderId]));
+    });
+
+    it('shows the icon it is given, and keeps the texts of a language not offered now (M01)', async () => {
+      const practice = world.alNoor();
+      const services = path(practice, 'services');
+      const created = await world
+        .send(request(world.server()).post(services), as('MANAGER'))
+        .send({
+          name: { ar: 'فحص دم', en: 'Blood test' },
+          icon: 'droplet',
+          durationMinutes: 10,
+        })
+        .expect(201);
+      const { id } = created.body as { id: string };
+      expect(created.body).toMatchObject({ icon: 'droplet' });
+      const shown = async (): Promise<unknown> =>
+        (await publicPage()).services.find((service) => service.id === id);
+      expect(await shown()).toMatchObject({ icon: 'droplet' });
+
+      // As the practice wrote it while it offered German.
+      await world.asOwner(practice, (owner) =>
+        owner.query(`UPDATE services SET name = name || '{"de":"Blutabnahme"}' WHERE id = $1`, [
+          id,
+        ]),
+      );
+      const changed = await world
+        .send(request(world.server()).patch(`${services}/${id}`), as('MANAGER'))
+        .send({ name: { ar: 'تحليل دم', en: 'Blood sample' }, icon: 'test-tube' })
+        .expect(200);
+      expect(changed.body).toMatchObject({
+        name: { ar: 'تحليل دم', en: 'Blood sample', de: 'Blutabnahme' },
+        icon: 'test-tube',
+      });
+      expect(await shown()).toMatchObject({ name: 'Blood sample', icon: 'test-tube' });
+      const refused = await world
+        .send(request(world.server()).patch(`${services}/${id}`), as('MANAGER'))
+        .send({ icon: 'https://evil.example/x.svg' })
+        .expect(400);
+      expect(fieldErrorsOf(refused.body)).toEqual([{ field: 'icon', code: 'INVALID_VALUE' }]);
+      await world
+        .send(request(world.server()).patch(`${services}/${id}`), as('MANAGER'))
+        .send({ active: false })
+        .expect(200);
     });
 
     it('asks a name in every language, and refuses what the practice does not take', async () => {

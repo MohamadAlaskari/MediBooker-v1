@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Ip, Patch, Put } from '@nestjs/common';
+import type { ServerResponse } from 'node:http';
+import { Body, Controller, Get, Headers, Ip, Patch, Put, Res } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCookieAuth,
+  ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -11,6 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Actor } from '../../common/security/actor.js';
 import { CurrentUser } from '../../common/security/current-user.decorator.js';
 import { PracticeScoped } from '../../common/tenancy/practice-scoped.decorator.js';
+import { PublicPracticeDto } from '../public-practice/public-practice.dto.js';
 import { GeneralSettings } from './general-settings.js';
 import { PageSettings } from './page-settings.js';
 import {
@@ -73,6 +76,27 @@ export class PracticeSettingsController {
   @Get('practice-page')
   async getPracticePageSettings(): Promise<PracticePageSettingsDto> {
     return this.page.read();
+  }
+
+  @PracticeScoped('id', { staff: 'team' })
+  @ApiOperation({
+    summary:
+      'The public page as visitors will see it, from what is saved, also before it is public',
+  })
+  @ApiHeader({
+    name: 'Accept-Language',
+    required: false,
+    description: "Chooses among the practice's locales; default: its default locale",
+  })
+  @ApiOkResponse({ type: PublicPracticeDto })
+  @Get('practice-page/preview')
+  async previewPracticePage(
+    @Headers('accept-language') acceptLanguage: string | undefined,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<PublicPracticeDto> {
+    const practice = await this.page.preview(acceptLanguage);
+    response.setHeader('Content-Language', practice.locale);
+    return practice;
   }
 
   @Throttle(SETTINGS_CHANGE_LIMIT)

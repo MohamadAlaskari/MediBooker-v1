@@ -1,11 +1,12 @@
 import { BRAND_PRESETS } from '@medibooker/design-tokens';
-import { messages } from '@medibooker/i18n';
+import { isolate, messages } from '@medibooker/i18n';
 import type { Locator, Page } from '@playwright/test';
-import { otherThan, selected, type Locale } from './support/journey';
+import { filled, localeOf, nameOf, otherThan, selected, type Locale } from './support/journey';
 import { WEB_PORT } from './support/ports';
 import { onTheDashboard, PRACTICE_MANAGEMENT, PRACTICE_TEAM } from './support/staff';
 import {
   brandOf,
+  chooseLanguage,
   expect,
   expectAccessible,
   expectAccessibleAtBothWidths,
@@ -349,7 +350,7 @@ test.describe('the practice page and its publication (08 M01, W20, BR-22)', () =
     const changes = changesSent(page);
     const about = page.getByRole('textbox', { name: p.description });
     await about.fill('Synthetic words about the practice.');
-    await expect(page.getByText('35 / 500')).toBeVisible();
+    await expect(page.getByText('35 / 1200')).toBeVisible();
     await page
       .getByRole('group', { name: p.shownTitle })
       .getByText(p.team, { exact: true })
@@ -365,6 +366,191 @@ test.describe('the practice page and its publication (08 M01, W20, BR-22)', () =
     // No doctor shows on a page without its team, whatever each of them decided.
     const team = page.getByRole('region', { name: p.teamTitle });
     await expect(team.getByText(p.shown, { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('what the practice says on its page (08 M01 part 2, W20)', () => {
+  test('takes what it stands for, each with an icon, up to four', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { pageIcons, pageItems: i, saveBar } = texts(locale);
+    await toSettings(page, locale, '/page');
+    const changes = changesSent(page);
+    const list = page.getByRole('region', { name: i.highlights });
+    const entries = list.getByRole('listitem');
+    const add = list.getByRole('button', { name: i.addHighlight });
+    await expect(entries).toHaveCount(3);
+
+    // Its title is needed in the default language, which readers of the others get until then.
+    await add.click();
+    const form = page.getByRole('dialog', { name: i.addHighlight });
+    const title = form.getByRole('textbox', { name: i.title });
+    await form.getByRole('tab', { name: 'English' }).click();
+    await title.fill('A lift to every floor');
+    await form.getByRole('button', { name: i.apply }).click();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveAttribute('lang', 'ar');
+    await expect(title).toHaveAccessibleDescription(i.titleMissing);
+    await expectAccessibleAtBothWidths(page, 'an entry without its title');
+
+    await form.getByRole('radio', { name: pageIcons.accessibility }).check({ force: true });
+    await title.fill('مصعد إلى كل طابق');
+    // Enter takes the entry, and never saves the page around it.
+    await title.press('Enter');
+    await expect(form).toBeHidden();
+    await expect(entries).toHaveCount(4);
+    await expect(news(page, saveBar.unsaved)).toBeVisible();
+    expect(changes).toEqual([]);
+
+    // The page has room for four: the button is off, and the focus on what was added.
+    const own = { ar: 'مصعد إلى كل طابق', en: 'A lift to every floor' };
+    const edit = page.getByRole('button', {
+      name: filled(i.edit, { title: isolate(own[locale]) }),
+    });
+    await expect(add).toBeDisabled();
+    await expect(list).toContainText(filled(i.full, { max: '4' }));
+    await expect(edit).toBeFocused();
+    await expectAccessibleAtBothWidths(page, 'the texts of the page');
+
+    await save(page, locale);
+    await expect(news(page, saveBar.saved)).toBeVisible();
+    expect(changes).toHaveLength(1);
+    expect(Object.keys(changes[0] as object)).toEqual(['highlights']);
+    expect((changes[0] as { highlights: unknown[] }).highlights.at(-1)).toEqual({
+      icon: 'accessibility',
+      title: own,
+      text: {},
+    });
+  });
+
+  test('keeps the order its people choose, by keyboard too', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { pageItems: i, saveBar } = texts(locale);
+    await toSettings(page, locale, '/page');
+    const list = page.getByRole('region', { name: i.highlights });
+    const titles = list.getByRole('listitem').locator('p:first-child');
+    const [first, second, third] = {
+      ar: ['للعائلة كلها', 'فحوص في العيادة', 'وقت لأسئلتك'],
+      en: ['For the whole family', 'Diagnostics on site', 'Time for your questions'],
+    }[locale] as [string, string, string];
+    await expect(titles).toHaveText([first, second, third]);
+    const button = (text: string, title: string): Locator =>
+      list.getByRole('button', { name: filled(text, { title: isolate(title) }) });
+
+    // The focus goes along with the entry that moves, and stays on it where it cannot go on.
+    await button(i.moveUp, third).focus();
+    await page.keyboard.press('Enter');
+    await expect(titles).toHaveText([first, third, second]);
+    await expect(button(i.moveUp, third)).toBeFocused();
+    await expect(
+      news(page, filled(i.movedNews, { title: isolate(third), position: '2', count: '3' })),
+    ).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(titles).toHaveText([third, first, second]);
+    await expect(button(i.moveUp, third)).toBeDisabled();
+    await expect(button(i.moveDown, third)).toBeFocused();
+
+    // An entry that is gone leaves the focus to the one in its place, the last one to the one before.
+    const form = page.getByRole('dialog', { name: i.editHighlight });
+    await button(i.edit, third).click();
+    await form.getByRole('button', { name: i.remove }).click();
+    await expect(form).toBeHidden();
+    await expect(titles).toHaveText([first, second]);
+    await expect(button(i.edit, first)).toBeFocused();
+    await button(i.edit, second).click();
+    await form.getByRole('button', { name: i.remove }).click();
+    await expect(titles).toHaveText([first]);
+    await expect(button(i.edit, first)).toBeFocused();
+    await button(i.edit, first).click();
+    await form.getByRole('button', { name: i.remove }).click();
+    await expect(list).toContainText(i.empty);
+    await expect(list.getByRole('button', { name: i.addHighlight })).toBeFocused();
+    await expectAccessibleAtBothWidths(page, 'a page that stands for nothing yet');
+
+    await save(page, locale);
+    await expect(news(page, saveBar.saved)).toBeVisible();
+    await toSettings(page, locale, '/page');
+    await expect(list).toContainText(i.empty);
+  });
+
+  test('says which entry still needs a language, and forgets what was cancelled', async ({
+    page,
+  }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { pageItems: i, saveBar } = texts(locale);
+    await toSettings(page, locale, '/page');
+    const list = page.getByRole('region', { name: i.visitNotes });
+    const form = page.getByRole('dialog', { name: i.addVisitNote });
+    for (const button of [i.cancel, i.apply]) {
+      await list.getByRole('button', { name: i.addVisitNote }).click();
+      const title = form.getByRole('textbox', { name: i.title });
+      await expect(title).toHaveValue('');
+      await title.fill('الدفع بالبطاقة');
+      await form.getByRole('button', { name: button }).click();
+      await expect(form).toBeHidden();
+    }
+    const entries = list.getByRole('listitem');
+    await expect(entries).toHaveCount(3);
+    // Whoever reads English gets the Arabic words until somebody translates them.
+    await expect(entries.last()).toContainText('الدفع بالبطاقة');
+    await expect(entries.last()).toContainText(
+      filled(i.notTranslated, { languages: isolate('English') }),
+    );
+    await expect(entries.first()).not.toContainText(filled(i.notTranslated, { languages: '' }));
+    await page.getByRole('button', { name: saveBar.discard }).click();
+    await expect(entries).toHaveCount(2);
+  });
+
+  test('shows the page to the team before anyone else sees it', async ({
+    page,
+    context,
+  }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const other = otherThan(locale);
+    const { page: p, pagePreview, saveBar } = texts(locale);
+    const { hero, nav } = messages[locale].practicePage;
+    await toSettings(page, locale, '/page');
+    const card = page.getByRole('region', { name: p.publicTitle });
+    await card.getByRole('button', { name: p.takeOffline }).click();
+    await page.getByRole('dialog').getByRole('button', { name: p.takeOffline }).click();
+    await expect(card.getByText(p.notPublic, { exact: true })).toBeVisible();
+    await page.getByRole('textbox', { name: p.tagline }).fill('Synthetic words.');
+    await save(page, locale);
+    await expect(news(page, saveBar.saved)).toBeVisible();
+
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: p.preview }).click();
+    const preview = await opened;
+    await expect(preview).toHaveURL(`/${locale}/dashboard/settings/page/preview`);
+    await expect(preview.getByRole('region', { name: pagePreview.title })).toContainText(
+      pagePreview.body,
+    );
+    await expect(preview.getByRole('heading', { level: 1 })).toHaveText(nameOf('al-noor', locale));
+    await expect(preview.getByText('Synthetic words.')).toBeVisible();
+    await expect(preview.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expectAccessibleAtBothWidths(preview, 'the preview of the page');
+
+    // Its sections work; a way to book or to sign in says why it does nothing here.
+    const banner = preview.getByRole('banner');
+    await banner.getByRole('link', { name: nav.contact }).click();
+    await expect(preview).toHaveURL(/preview#contact$/);
+    await banner.getByRole('link', { name: hero.bookAppointment }).click();
+    await expect(news(preview, pagePreview.linkNews)).toBeVisible();
+    await expect(preview).toHaveURL(/preview#contact$/);
+
+    await chooseLanguage(preview, other);
+    await expect(preview).toHaveURL(new RegExp(`/${other}/dashboard/settings/page/preview`));
+    await expect(preview.getByRole('heading', { level: 1 })).toHaveText(nameOf('al-noor', other));
+    await preview.getByRole('link', { name: texts(other).pagePreview.back }).click();
+    await expect(preview).toHaveURL(`/${other}/dashboard/settings/page`);
+  });
+
+  test('shows the preview to nobody who is not signed in to the team', async ({
+    page,
+  }, testInfo) => {
+    const locale = localeOf(testInfo);
+    await page.goto(`/${locale}/dashboard/settings/page/preview`);
+    await expect(page).toHaveURL(new RegExp(`/${locale}/sign-in#next=`));
+    await expect(page.getByText(texts(locale).pagePreview.body)).toHaveCount(0);
   });
 });
 

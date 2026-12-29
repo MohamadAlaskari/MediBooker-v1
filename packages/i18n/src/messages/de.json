@@ -89,10 +89,10 @@
     "metaTitle": "{name}: Termin online buchen",
     "metaDescription": "Öffnungszeiten, Leistungen, Team und Kontakt von {name}. Buchen Sie Ihren Termin online.",
     "nav": {
+      "about": "Über uns",
       "services": "Leistungen",
-      "team": "Team",
-      "openingHours": "Öffnungszeiten",
-      "findUs": "So finden Sie uns"
+      "team": "Unser Team",
+      "contact": "Kontakt"
     },
     "status": {
       "open": "Jetzt geöffnet",
@@ -104,13 +104,68 @@
     "hero": {
       "bookAppointment": "Termin buchen",
       "callUs": "Anrufen",
-      "languages": "Wir sprechen {languages}"
+      "note": "Zum Buchen melden Sie sich an oder erstellen ein kostenloses Konto."
+    },
+    "facts": {
+      "title": "Auf einen Blick",
+      "today": "Heute",
+      "closedToday": "Heute geschlossen",
+      "phone": "Telefon",
+      "address": "Adresse",
+      "languages": "Sprachen"
+    },
+    "about": {
+      "title": "Über uns"
+    },
+    "steps": {
+      "title": "Ihr Termin in drei Schritten",
+      "subtitle": "Online buchen, rund um die Uhr.",
+      "serviceTitle": "Leistung wählen",
+      "serviceBody": "Sie sehen, wie lange sie dauert und was Sie mitbringen.",
+      "timeTitle": "Freie Zeit wählen",
+      "timeBody": "Bei der Ärztin oder dem Arzt Ihrer Wahl, nach der Anmeldung.",
+      "timeBodyAnyDoctor": "Nach der Anmeldung sehen Sie alle freien Zeiten.",
+      "confirmTitle": "Buchung bestätigen",
+      "confirmBody": "Der Termin gilt sofort. Bis {count, plural, one {{hours} Stunde} other {{hours} Stunden}} vorher können Sie ihn online verschieben oder absagen.",
+      "confirmBodyAnyTime": "Der Termin gilt sofort. Bis zum Beginn können Sie ihn online verschieben oder absagen."
     },
     "bookOnline": {
-      "title": "Online buchen",
-      "body": "Melden Sie sich an, um unsere freien Termine zu sehen und Ihren Termin zu buchen. Neu hier? Ein kostenloses Konto ist in einer Minute erstellt.",
       "signIn": "Anmelden",
       "signUp": "Konto erstellen"
+    },
+    "services": {
+      "title": "Leistungen",
+      "subtitle": "Was Sie online buchen können.",
+      "duration": "{count, plural, one {ca. {minutes} Min.} other {ca. {minutes} Min.}}",
+      "referral": "Bitte bringen Sie eine Überweisung mit.",
+      "unsure": "Nicht sicher, welche Leistung Sie brauchen?",
+      "unsureCall": "Rufen Sie uns an"
+    },
+    "team": {
+      "title": "Unser Team",
+      "subtitle": "Die Menschen, die für Sie da sind.",
+      "languages": "Sprachen: {languages}",
+      "about": "Über {name}",
+      "reception": "Empfang",
+      "receptionBody": "Termine, Formulare und Fragen."
+    },
+    "doctor": {
+      "metaDescription": "{name}, {practice}: Schwerpunkte, Werdegang und Sprachen.",
+      "about": "Über {name}",
+      "focusAreas": "Schwerpunkte",
+      "career": "Ausbildung und Werdegang",
+      "bookHint": "Die Ärztin oder den Arzt wählen Sie beim Buchen."
+    },
+    "contact": {
+      "title": "Kontakt",
+      "subtitle": "So erreichen Sie uns.",
+      "call": "Rufen Sie uns an",
+      "callAction": "Jetzt anrufen",
+      "write": "Schreiben Sie uns",
+      "writeAction": "E-Mail schreiben",
+      "writeHint": "Bitte senden Sie keine medizinischen Angaben per E-Mail.",
+      "visit": "Besuchen Sie uns",
+      "visitAction": "Karte öffnen"
     },
     "hours": {
       "title": "Öffnungszeiten",
@@ -122,6 +177,12 @@
       "specialClosedLabel": "{date}: geschlossen ({label})",
       "specialOpen": "{date}: {from}–{to}",
       "specialOpenLabel": "{date}: {from}–{to} ({label})"
+    },
+    "visit": {
+      "title": "Gut zu wissen für Ihren Besuch",
+      "insurance": "Wir behandeln {types}.",
+      "insuranceBody": "Bitte bringen Sie Ihre Versichertenkarte mit.",
+      "insuranceType": "{type, select, PUBLIC {gesetzlich Versicherte} PRIVATE {privat Versicherte} SELF_PAY {Selbstzahler} other {anders Versicherte}}"
     },
     "freeTimes": {
       "placeholder": "Bitte rufen Sie uns an, wir finden einen Termin für Sie.",
@@ -142,25 +203,6 @@
       "error": "Die freien Termine konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
       "orCall": "Lieber anrufen?"
-    },
-    "services": {
-      "title": "Leistungen",
-      "subtitle": "Was Sie bei uns buchen können.",
-      "duration": "{count, plural, one {ca. {minutes} Min.} other {ca. {minutes} Min.}}",
-      "referral": "Bitte bringen Sie eine Überweisung mit."
-    },
-    "team": {
-      "title": "Unser Team",
-      "subtitle": "Wer bei {name} für Sie da ist."
-    },
-    "findUs": {
-      "title": "So finden Sie uns",
-      "gettingHere": "Anfahrt",
-      "contact": "Kontakt",
-      "openInMaps": "Karte öffnen",
-      "phone": "Telefon",
-      "languagesSpoken": "Gesprochene Sprachen",
-      "emailHint": "Bitte senden Sie keine medizinischen Angaben per E-Mail."
     },
     "footer": {
       "copyright": "© {year} {name}",
@@ -372,6 +414,8 @@
   "privacyPage": {
     "title": "Datenschutzhinweise",
     "body": "Die Datenschutzhinweise werden gerade verfasst und stehen vor dem Start hier bereit.",
+    "practiceBody": "Wie {practice} mit Ihren Daten umgeht, steht in der Datenschutzerklärung der Praxis.",
+    "practiceLink": "Datenschutzerklärung öffnen",
     "back": "Zurück"
   },
   "emails": {
@@ -854,6 +898,7 @@
       "name": "Name der Leistung",
       "note": "Vorbereitungshinweis für Patientinnen und Patienten",
       "noteHint": "Für alle sichtbar auf der Praxisseite und in der App, vor und nach der Buchung. Keine Namen und nichts über die Gesundheit von Personen.",
+      "icon": "Symbol auf der Praxisseite",
       "duration": "Dauer",
       "insurance": "Für Patientinnen und Patienten",
       "insuranceHint": "Alle ausgewählt: alle Versicherungsarten, die die Praxis annimmt.",
@@ -987,7 +1032,7 @@
       "services": "Leistungen",
       "openingHours": "Öffnungszeiten",
       "team": "Team",
-      "directions": "Anfahrt und Parken",
+      "directions": "Anfahrt und Hinweise zum Besuch",
       "legalTitle": "Rechtliche Seiten",
       "legalBody": "Unten auf Ihrer Seite verlinkt.",
       "privacyPolicy": "Datenschutzerklärung (Webadresse)",
@@ -1000,8 +1045,14 @@
       "aboutBody": "Schreiben Sie es in jeder Sprache, die Sie anbieten.",
       "languages": "Texte je Sprache",
       "description": "Beschreibung",
-      "descriptionHint": "Steht oben auf der Seite.",
-      "directionsHint": "Bus, Parkplätze, Aufzug, barrierefreier Zugang.",
+      "descriptionHint": "Steht unter „Über uns“. Eine leere Zeile beginnt einen neuen Absatz.",
+      "directionsHint": "Zum Beispiel Buslinie und Haltestelle. Parkplätze und barrierefreier Zugang passen besser in die Liste darunter.",
+      "tagline": "Ein Satz über Ihre Praxis",
+      "taglineHint": "Steht unter dem Namen, zum Beispiel: „Medizin für die ganze Familie.“",
+      "visitTitle": "Gut zu wissen für den Besuch",
+      "visitBody": "Steht neben Ihren Öffnungszeiten. Die Versicherungsarten, die Sie annehmen, ergänzt die Seite selbst.",
+      "gettingHere": "Anfahrt",
+      "preview": "Vorschau",
       "counter": "{count} / {max}",
       "teamTitle": "Team auf der Seite",
       "teamBody": "Ärztinnen und Ärzte entscheiden im eigenen Profil, ob sie erscheinen.",
@@ -1020,6 +1071,72 @@
       "cancel": "Abbrechen",
       "publishedNews": "Ihre Seite ist jetzt öffentlich.",
       "offlineNews": "Ihre Seite ist jetzt offline."
+    },
+    "pageItems": {
+      "highlights": "Das zeichnet Sie aus",
+      "highlightsBody": "Bis zu {max} Stärken neben Ihrer Beschreibung.",
+      "visitNotes": "Hinweise",
+      "visitNotesBody": "Bis zu {max}, zum Beispiel Parkplätze, barrierefreier Zugang oder Bezahlung.",
+      "empty": "Hier steht noch nichts.",
+      "addHighlight": "Stärke hinzufügen",
+      "editHighlight": "Stärke bearbeiten",
+      "addVisitNote": "Hinweis hinzufügen",
+      "editVisitNote": "Hinweis bearbeiten",
+      "full": "Die Seite zeigt höchstens {max}. Entfernen Sie einen Eintrag, um einen neuen hinzuzufügen.",
+      "edit": "{title} bearbeiten",
+      "moveUp": "{title} nach oben",
+      "moveDown": "{title} nach unten",
+      "movedNews": "{title} steht jetzt an Stelle {position} von {count}.",
+      "notTranslated": "Noch nicht übersetzt: {languages}",
+      "wrong": "Bitte prüfen Sie diesen Eintrag.",
+      "dialogBody": "Auf Ihrer Seite steht es, sobald Sie die Einstellungen speichern.",
+      "icon": "Symbol",
+      "languages": "Texte je Sprache",
+      "title": "Titel",
+      "text": "Ein bis zwei Sätze (freiwillig)",
+      "titleMissing": "Bitte geben Sie den Titel in dieser Sprache ein. Er erscheint auch dort, wo eine Übersetzung fehlt.",
+      "apply": "Übernehmen",
+      "remove": "Entfernen",
+      "cancel": "Abbrechen"
+    },
+    "pageIcons": {
+      "stethoscope": "Stethoskop",
+      "heart-pulse": "Herz",
+      "syringe": "Spritze",
+      "droplet": "Tropfen",
+      "test-tube": "Reagenzglas",
+      "pill": "Tablette",
+      "activity": "Pulslinie",
+      "audio-waveform": "Ultraschall",
+      "bone": "Knochen",
+      "brain": "Gehirn",
+      "eye": "Auge",
+      "ear": "Ohr",
+      "baby": "Baby",
+      "flower-2": "Blume",
+      "bandage": "Pflaster",
+      "apple": "Apfel",
+      "clipboard-list": "Klemmbrett",
+      "file-text": "Dokument",
+      "shield-check": "Schutzschild",
+      "heart-handshake": "Herz und Hände",
+      "users": "Personen",
+      "clock": "Uhr",
+      "calendar-check": "Kalender",
+      "globe": "Weltkugel",
+      "credit-card": "Karte",
+      "bus": "Bus",
+      "car": "Auto",
+      "accessibility": "Rollstuhl",
+      "phone": "Telefon",
+      "info": "Info"
+    },
+    "pagePreview": {
+      "title": "Vorschau der Praxisseite",
+      "body": "Diese Seite sieht nur Ihr Team. Sie zeigt, was gespeichert ist.",
+      "back": "Zu den Einstellungen",
+      "linkNews": "Dieser Link funktioniert auf der öffentlichen Seite, nicht in der Vorschau.",
+      "loading": "Die Vorschau wird geladen"
     },
     "appearance": {
       "colourTitle": "Farbe der Praxis",
@@ -1257,20 +1374,22 @@
       "add": "Arztprofil hinzufügen",
       "edit": "Bearbeiten",
       "name": "Arzt/Ärztin",
-      "specialty": "Fachrichtung",
-      "languages": "Sprachen",
       "account": "Konto",
       "noAccount": "Kein Konto verknüpft",
       "page": "Praxisseite",
       "listing": "{listing, select, LISTED {Angezeigt} HIDDEN {Von der Praxisverwaltung ausgeblendet} other {Noch keine Einwilligung}}",
-      "hide": "Auf der Seite ausblenden",
-      "show": "Wieder auf der Seite anzeigen",
+      "ownPage": "Eigene Seite",
+      "ownPageState": "{state, select, WAITING {Eigene Seite: wartet auf Zustimmung} AGREED {Eigene Seite: zugestimmt} other {Keine eigene Seite}}",
+      "ownPageNews": "Die Seite über {name} wurde gespeichert. Zu sehen ist sie erst, wenn die Ärztin oder der Arzt ihr unter „Mein öffentliches Profil“ zustimmt.",
+      "ownPageGoneNews": "Es gibt keine Seite über {name} mehr.",
+      "hide": "Ausblenden",
+      "show": "Wieder anzeigen",
       "addedNews": "Das Profil von {name} wurde angelegt. Es erscheint erst auf der Praxisseite, wenn die Ärztin oder der Arzt im eigenen Profil eingewilligt hat.",
       "savedNews": "Das Profil von {name} wurde gespeichert.",
       "hiddenNews": "Das Profil von {name} ist nicht mehr auf der Praxisseite zu sehen.",
       "shownNews": "Das Profil von {name} ist wieder auf der Praxisseite zu sehen, sofern die Ärztin oder der Arzt eingewilligt hat.",
       "consentHintTitle": "Nur die Ärztin oder der Arzt entscheidet",
-      "consentHintBody": "Ein Profil erscheint erst auf der Praxisseite, wenn die Ärztin oder der Arzt unter „Mein öffentliches Profil“ eingewilligt hat. Die Praxisverwaltung kann ein Profil ausblenden, aber für niemanden einwilligen."
+      "consentHintBody": "Ein Profil und die eigene Seite erscheinen erst, wenn die Ärztin oder der Arzt unter „Mein öffentliches Profil“ eingewilligt hat. Die Praxisverwaltung kann ein Profil ausblenden, aber für niemanden einwilligen."
     },
     "profileForm": {
       "addTitle": "Arztprofil hinzufügen",
@@ -1296,6 +1415,37 @@
       "showBody": "Die Praxisseite zeigt diese Ärztin oder diesen Arzt wieder an, sofern sie oder er eingewilligt hat.",
       "cancel": "Abbrechen"
     },
+    "doctorPage": {
+      "title": "Seite über {name}",
+      "body": "Sie öffnet sich aus dem Team auf Ihrer Praxisseite, aber erst, wenn die Ärztin oder der Arzt genau diesem Text zustimmt.",
+      "myTitle": "Die Seite über Sie",
+      "myBodyPublic": "Sie öffnet sich aus dem Team auf der Praxisseite. Was Sie speichern, ist sofort zu sehen, denn Sie haben in Ihr Profil eingewilligt.",
+      "myBodyLater": "Sie öffnet sich aus dem Team auf der Praxisseite, sobald Sie in Ihr Profil einwilligen.",
+      "myBodyWaiting": "Jemand anders hat diese Seite geändert, deshalb ist sie noch nicht zu sehen. Speichern Sie Ihre Änderungen und stimmen Sie dann dem ganzen Text zu.",
+      "loading": "Die Seite wird geladen",
+      "languages": "Texte je Sprache",
+      "about": "Vorstellung",
+      "aboutHint": "Arbeitsweise und was wichtig ist. Eine leere Zeile beginnt einen neuen Absatz. Bitte nichts über einzelne Patientinnen und Patienten.",
+      "focusAreas": "Schwerpunkte",
+      "focusAreasHint": "Bis zu {max}, je wenige Wörter, zum Beispiel „Diabetes“.",
+      "focusArea": "Schwerpunkt {number}",
+      "addFocusArea": "Schwerpunkt hinzufügen",
+      "removeFocusArea": "Schwerpunkt {number} entfernen",
+      "career": "Ausbildung und Werdegang",
+      "careerHint": "Bis zu {max} Stationen, die neueste zuerst. Jahre sind freiwillig, zum Beispiel „2012 – 2018“.",
+      "years": "Jahre",
+      "step": "Station {number}",
+      "addStep": "Station hinzufügen",
+      "removeStep": "Station {number} entfernen",
+      "moveStepUp": "Station {number} nach oben",
+      "moveStepDown": "Station {number} nach unten",
+      "movedNews": "Diese Station steht jetzt an Stelle {position} von {count}.",
+      "original": "{language}: {text}",
+      "notOffered": "Die Praxis bietet diese Sprache derzeit nicht an. Der Text erscheint, sobald sie es tut.",
+      "needed": "Bitte füllen Sie das in dieser Sprache aus. Es erscheint auch dort, wo eine Übersetzung fehlt.",
+      "cancel": "Abbrechen",
+      "save": "Speichern"
+    },
     "publicProfile": {
       "title": "Mein öffentliches Profil",
       "loading": "Ihr Profil wird geladen",
@@ -1306,10 +1456,23 @@
       "listingTitle": "{state, select, LISTED {Ihr Profil ist auf der Praxisseite zu sehen} HIDDEN {Die Praxisverwaltung hat Ihr Profil ausgeblendet} TEAM_NOT_SHOWN {Die Praxisseite zeigt derzeit kein Team} other {Ihr Profil ist nicht auf der Praxisseite zu sehen}}",
       "listingBody": "{state, select, LISTED {Patientinnen und Patienten sehen es auf der öffentlichen Seite der Praxis. Sie können Ihre Einwilligung jederzeit widerrufen.} HIDDEN {Die Seite zeigt es nicht an, unabhängig von Ihrer Entscheidung. Ihre Entscheidung bleibt bestehen und gilt, sobald es wieder angezeigt wird.} TEAM_NOT_SHOWN {Ihre Entscheidung gilt, sobald die Seite ihr Team wieder anzeigt.} other {Es erscheint erst, nachdem Sie unten eingewilligt haben.}}",
       "renew": "Der Text unten hat sich geändert, seit Sie eingewilligt haben. Willigen Sie erneut in den aktuellen Text ein.",
+      "page": "Die Seite über Sie",
+      "pageState": "{state, select, WAITING {Wartet auf Ihre Zustimmung} AGREED {Zugestimmt} other {Noch kein Text}}",
+      "pageNone": "Viele möchten wissen, wer sie behandelt: ein kurzer Text, Ihre Schwerpunkte, Ihr Werdegang. Ob es diese Seite gibt, entscheiden Sie.",
+      "pageLater": "Zu sehen ist sie erst, wenn Sie unten in Ihr Profil einwilligen.",
+      "pageChanged": "Jemand anders hat diesen Text geändert, seit Sie zugestimmt haben. Die Seite ist erst wieder zu sehen, wenn Sie ihm zustimmen.",
+      "pageWrite": "Text schreiben",
+      "pageEdit": "Text bearbeiten",
+      "pageAgree": "Diesem Text zustimmen",
+      "pageNews": "Ihre Seite wurde gespeichert.",
       "consentTitle": "Bevor Sie einwilligen",
+      "consentGivenTitle": "Worin Sie eingewilligt haben",
       "consentIntro": "Mit Ihrer Einwilligung zeigt die öffentliche Seite der Praxis Ihr Profil:",
       "consentFields": "Ihren Titel, Ihren Namen, Ihre Fachrichtung und die Sprachen, die Sie sprechen, ohne Foto;",
-      "consentPublic": "die Seite ist öffentlich im Internet abrufbar, und Suchmaschinen können sie anzeigen;",
+      "consentCorrections": "die Praxisverwaltung pflegt diese Angaben: Eine geänderte Fachrichtung oder Sprache ist sofort zu sehen; ändert sich Ihr Titel oder Ihr Name, fehlt Ihr Profil auf der Seite, bis Sie erneut einwilligen;",
+      "consentPage": "gibt es einen Text über Sie, eine eigene Seite mit genau dem Text oben, in jeder dort gezeigten Sprache;",
+      "consentPageChange": "was Sie dort selbst schreiben, ist zu sehen, sobald Sie es speichern; hat jemand anders den Text geändert, erst nach Ihrer Zustimmung;",
+      "consentPublic": "die Seite ist öffentlich im Internet: Alle können sie lesen, und Suchmaschinen finden Sie dort auch über Ihren Namen;",
       "consentWithdraw": "Sie können Ihre Einwilligung hier jederzeit widerrufen, und die Praxisseite zeigt Ihr Profil dann sofort nicht mehr an;",
       "consentCopies": "Kopien, die andere zuvor angefertigt haben, etwa die einer Suchmaschine, lassen sich nicht sofort zurückholen; die Seite bittet Suchmaschinen, keine Kopien aufzubewahren;",
       "consentAnyDoctor": "Ihre freien Termine können weiterhin ohne Ihren Namen unter „Ohne Arztwunsch“ erscheinen.",

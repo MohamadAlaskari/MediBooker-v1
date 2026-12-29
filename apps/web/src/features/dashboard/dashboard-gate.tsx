@@ -90,10 +90,13 @@ function SecondFactorNeeded({ onEnabled }: { readonly onEnabled: () => void }): 
  */
 export function DashboardGate({
   installation,
+  hasFrame = true,
   children,
 }: {
   /** The installation's practice; undefined where it has none, or the web server got no answer. */
   readonly installation: Installation | undefined;
+  /** False for what fills the window by itself: the preview of the practice's page (W20). */
+  readonly hasFrame?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const t = useTranslations('auth.dashboard');
@@ -123,14 +126,18 @@ export function DashboardGate({
     return (
       <DeskContext.Provider value={{ practiceId: practice.id, role, managesPractice, providerId }}>
         <PracticeFrameContext.Provider value={{ practice, refresh }}>
-          <DashboardShell
-            practice={practice}
-            role={role}
-            managesPractice={managesPractice}
-            hasProfile={providerId !== null}
-          >
-            {children}
-          </DashboardShell>
+          {hasFrame ? (
+            <DashboardShell
+              practice={practice}
+              role={role}
+              managesPractice={managesPractice}
+              hasProfile={providerId !== null}
+            >
+              {children}
+            </DashboardShell>
+          ) : (
+            children
+          )}
         </PracticeFrameContext.Provider>
         <IdleSignOut
           onActive={() => {

@@ -7,6 +7,8 @@
 import type { DoctorProfileDto } from './doctorProfileDto';
 
 export interface DoctorProfilesDto {
+  /** The language people of another one read until a text is translated */
+  defaultLocale: string;
   doctors: DoctorProfileDto[];
   /** The languages the practice writes texts in */
   locales: string[];

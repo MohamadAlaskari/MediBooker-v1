@@ -1,21 +1,22 @@
 import type { PublicPracticeDto } from '@medibooker/api-client';
-import { CalendarPlus, Clock, Globe, MapPin, Phone } from 'lucide-react';
+import { Clock, Globe, MapPin, Phone, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageIcon } from '@/components/page-icon';
+import { PracticeMark } from '@/components/practice-mark';
 import { Badge } from '@/components/ui/badge';
-import { LinkButton } from '@/components/ui/button';
 import type { PracticeFormat } from '@/lib/format';
-import { bookHref } from '../portal/free-times/free-times-view';
+import { cn } from '@/lib/utils';
+import { BookButton, CallButton } from './practice-links';
 import {
-  openingRowsOf,
+  heroIconsOf,
   openStatusOf,
-  specialDayLineOf,
+  spokenLanguagesOf,
   takesBookings,
   telHref,
-  type SpecialDayLine,
+  todayRangesOf,
 } from './practice-view';
-import { CARD_CLASS } from './section';
+import { IconBox } from './section';
 
 interface PracticeHeroProps {
   readonly practice: PublicPracticeDto;
@@ -28,80 +29,70 @@ function OpenBadge({ practice, format }: PracticeHeroProps): ReactNode {
   if (status === undefined) return null;
   const { key, ...values } = status;
   return (
-    <Badge dot variant={practice.openNow === true ? 'success' : 'neutral'}>
+    <Badge
+      dot
+      variant={practice.openNow === true ? 'success' : 'neutral'}
+      className="bg-bg-surface px-3"
+    >
       {t(key, values as never)}
     </Badge>
   );
 }
 
-function SpecialDay({ line }: { readonly line: SpecialDayLine }): ReactNode {
-  const t = useTranslations('practicePage.hours');
-  const { key, ...values } = line;
-  return <li>{t(key, values as never)}</li>;
-}
+const TILE_TONES = {
+  surface: 'bg-bg-surface text-icon-brand',
+  brand: 'bg-bg-brand text-icon-on-brand',
+  muted: 'bg-bg-brand-muted text-icon-brand',
+} as const;
 
-function OpeningHoursCard({ practice, format }: PracticeHeroProps): ReactNode {
-  const t = useTranslations('practicePage.hours');
-  const rows = openingRowsOf(practice, format);
+/** The tiles in reading order: which icon each holds, or the practice's mark, and four on a phone. */
+const TILES: readonly {
+  readonly icon: number | 'mark';
+  readonly tone: keyof typeof TILE_TONES;
+  readonly onPhone?: true;
+}[] = [
+  { icon: 0, tone: 'surface', onPhone: true },
+  { icon: 1, tone: 'brand', onPhone: true },
+  { icon: 2, tone: 'muted', onPhone: true },
+  { icon: 3, tone: 'muted' },
+  { icon: 'mark', tone: 'surface' },
+  { icon: 4, tone: 'surface', onPhone: true },
+  { icon: 5, tone: 'brand' },
+  { icon: 6, tone: 'surface' },
+  { icon: 7, tone: 'muted' },
+];
+
+/** What the practice does, in pictures: they repeat what the page says, so only eyes need them. */
+function HeroPictures({ practice }: Pick<PracticeHeroProps, 'practice'>): ReactNode {
+  const icons = heroIconsOf(practice);
   return (
-    <section
-      id="opening-hours"
-      aria-labelledby="opening-hours-heading"
-      className={`${CARD_CLASS} scroll-mt-16 p-6`}
-    >
-      <h2
-        id="opening-hours-heading"
-        className="flex items-center gap-2 text-heading-h3 text-text-primary"
-      >
-        <Clock aria-hidden className="size-5 text-icon-brand" />
-        {t('title')}
-      </h2>
-      <dl className="mt-4">
-        {rows.map(({ weekday, name, ranges, isToday }) => (
-          <div
-            key={weekday}
-            aria-current={isToday ? 'date' : undefined}
-            className={
-              isToday
-                ? 'flex items-center justify-between gap-4 rounded-md bg-bg-brand-muted p-2 text-label-default text-text-brand'
-                : 'flex items-center justify-between gap-4 p-2 text-body-small text-text-secondary'
-            }
+    <div aria-hidden className="grid grid-cols-4 gap-3 tablet:grid-cols-3 desktop:gap-4">
+      {TILES.map(({ icon, tone, onPhone }) => {
+        const name = icon === 'mark' ? undefined : icons[icon];
+        return (
+          <span
+            key={icon}
+            className={cn(
+              'aspect-square items-center justify-center rounded-lg desktop:rounded-xl',
+              TILE_TONES[tone],
+              onPhone === true ? 'flex' : 'hidden tablet:flex',
+            )}
           >
-            <dt className="flex items-center gap-2">
-              {name}
-              {isToday ? <Badge variant="outline">{t('today')}</Badge> : null}
-            </dt>
-            <dd className="tabular-times text-end">
-              {ranges.length === 0
-                ? t('closed')
-                : ranges.map(({ from, to }) => (
-                    <span key={from} className="block">
-                      {t('range', { from, to })}
-                    </span>
-                  ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {practice.specialDays.length === 0 ? null : (
-        <Alert className="mt-4">
-          <AlertTitle>{t('specialTitle')}</AlertTitle>
-          <AlertDescription>
-            <ul>
-              {practice.specialDays.map((day) => (
-                <SpecialDay key={day.date} line={specialDayLineOf(day, format)} />
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-    </section>
+            {name === undefined ? (
+              <PracticeMark size="large" initials={practice.theme.initials ?? ''} />
+            ) : (
+              <PageIcon name={name} strokeWidth={1.5} className="size-8 desktop:size-10" />
+            )}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
 /**
- * The first screen: who the practice is, whether it is open and how to reach it (PW13). Booking
- * starts on its own page, which signs a visitor in first (B07).
+ * The first screen: who the practice is, whether it is open, and booking (PW13). Booking starts on
+ * its own page, which signs a visitor in first (B07).
  */
 export function PracticeHero({
   practice,
@@ -109,53 +100,95 @@ export function PracticeHero({
   format,
 }: PracticeHeroProps & { readonly locale: string }): ReactNode {
   const t = useTranslations('practicePage.hero');
-  const showHours = practice.openNow !== null;
   return (
-    <div className="bg-bg-brand-subtle py-12">
-      <div className="mx-auto grid max-w-page items-start gap-8 px-4 desktop:grid-cols-2">
-        <div>
+    <div className="bg-bg-brand-subtle">
+      <div className="mx-auto grid max-w-page items-center gap-8 px-4 py-10 tablet:grid-cols-[minmax(0,1fr)_18rem] tablet:py-12 desktop:grid-cols-[minmax(0,1fr)_27.5rem] desktop:gap-16 desktop:py-16">
+        <div className="flex flex-col items-start gap-5">
           <OpenBadge practice={practice} format={format} />
-          <h1 className="mt-4 text-display text-text-primary">
+          <h1 className="text-display text-balance wrap-anywhere text-text-primary desktop:text-display-large">
             <bdi>{practice.name}</bdi>
           </h1>
-          {practice.about === null ? null : (
-            <p className="mt-4 text-body-large text-text-secondary">{practice.about}</p>
+          {practice.tagline === null ? null : (
+            <p dir="auto" className="w-full text-start text-body-large text-text-secondary">
+              {practice.tagline}
+            </p>
           )}
-          <ul className="mt-4 flex flex-col gap-2 text-body-default text-text-secondary">
-            {practice.address === null ? null : (
-              <li className="flex items-center gap-2">
-                <MapPin aria-hidden className="size-5 shrink-0 text-icon-brand" />
-                <bdi>{practice.address}</bdi>
-              </li>
-            )}
-            {practice.phone === null ? null : (
-              <li className="flex items-center gap-2">
-                <Phone aria-hidden className="size-5 shrink-0 text-icon-brand" />
-                <span dir="ltr">{practice.phone}</span>
-              </li>
-            )}
-            <li className="flex items-center gap-2">
-              <Globe aria-hidden className="size-5 shrink-0 text-icon-brand" />
-              {t('languages', { languages: format.languages(practice.supportedLocales) })}
-            </li>
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-3">
-            {takesBookings(practice) ? (
-              <LinkButton href={bookHref(locale, practice.slug)}>
-                <CalendarPlus aria-hidden data-icon="inline-start" />
-                {t('bookAppointment')}
-              </LinkButton>
-            ) : null}
-            {practice.phone === null ? null : (
-              <LinkButton variant="outline" href={telHref(practice.phone)}>
-                <Phone aria-hidden data-icon="inline-start" />
-                {t('callUs')}
-              </LinkButton>
-            )}
+          <div
+            data-slot="first-booking"
+            className="flex w-full flex-col gap-3 tablet:flex-row tablet:flex-wrap"
+          >
+            <BookButton practice={practice} locale={locale} />
+            <CallButton phone={practice.phone} />
           </div>
+          {takesBookings(practice) ? (
+            <p className="text-body-small text-text-secondary">{t('note')}</p>
+          ) : null}
         </div>
-        {showHours ? <OpeningHoursCard practice={practice} format={format} /> : null}
+        <HeroPictures practice={practice} />
       </div>
     </div>
+  );
+}
+
+function Fact({
+  Icon,
+  label,
+  children,
+}: {
+  readonly Icon: LucideIcon;
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <li className="relative flex min-h-touch-target items-center gap-3">
+      <IconBox>
+        <Icon aria-hidden />
+      </IconBox>
+      <span className="min-w-0">
+        <span className="block text-body-small text-text-secondary">{label}</span>
+        <span className="block text-label-default wrap-anywhere text-text-primary">{children}</span>
+      </span>
+    </li>
+  );
+}
+
+/** What most people come for, on one line: today's hours, the number, the address, the languages. */
+export function PracticeFacts({ practice, format }: PracticeHeroProps): ReactNode {
+  const t = useTranslations('practicePage.facts');
+  const hours = useTranslations('practicePage.hours');
+  const { address, openNow, phone } = practice;
+  const today = todayRangesOf(practice, format);
+  return (
+    <section aria-label={t('title')} className="border-b border-border-subtle bg-bg-surface">
+      <ul className="mx-auto grid max-w-page gap-4 px-4 py-6 tablet:grid-cols-2 desktop:grid-cols-4">
+        {openNow === null ? null : (
+          <Fact Icon={Clock} label={t('today')}>
+            {today.length === 0
+              ? t('closedToday')
+              : today.map((range) => (
+                  <span key={range.from} className="block tabular-times">
+                    {hours('range', { from: range.from, to: range.to })}
+                  </span>
+                ))}
+          </Fact>
+        )}
+        {phone === null ? null : (
+          <Fact Icon={Phone} label={t('phone')}>
+            {/* The whole fact is the link, so a finger hits it. */}
+            <a href={telHref(phone)} className="after:absolute after:inset-0 hover:underline">
+              <span dir="ltr">{phone}</span>
+            </a>
+          </Fact>
+        )}
+        {address === null ? null : (
+          <Fact Icon={MapPin} label={t('address')}>
+            <bdi>{address}</bdi>
+          </Fact>
+        )}
+        <Fact Icon={Globe} label={t('languages')}>
+          {format.languages(spokenLanguagesOf(practice))}
+        </Fact>
+      </ul>
+    </section>
   );
 }

@@ -6,6 +6,7 @@ import {
   useListServices,
   useSetServiceProviders,
   useUpdateService,
+  type PageIcon as PageIconName,
   type ServiceDto,
   type ServiceListDto,
 } from '@medibooker/api-client';
@@ -15,6 +16,7 @@ import { Archive, ArchiveRestore, Pencil, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
+import { PageIcon } from '@/components/page-icon';
 import { ToneAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +30,7 @@ import { practiceFormat } from '@/lib/format';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { useDesk } from './desk-context';
+import { IconChoice } from './icon-choice';
 import { buffersWith, durationsWith, isPracticeQueryOf, languageName } from './setup-view';
 
 /** As long as the API takes them. */
@@ -40,6 +43,8 @@ type InsuranceType = ServiceListDto['insuranceTypes'][number];
 interface FormState {
   readonly names: Readonly<Record<string, string>>;
   readonly notes: Readonly<Record<string, string>>;
+  /** Shown beside the service on the practice's page. */
+  readonly icon: PageIconName;
   readonly duration: number;
   readonly buffer: number;
   readonly online: boolean;
@@ -54,6 +59,7 @@ function stateOf(service: ServiceDto | undefined, taken: readonly InsuranceType[
     return {
       names: {},
       notes: {},
+      icon: 'stethoscope',
       duration: 30,
       buffer: 0,
       online: true,
@@ -66,6 +72,7 @@ function stateOf(service: ServiceDto | undefined, taken: readonly InsuranceType[
   return {
     names: service.name,
     notes: service.description,
+    icon: service.icon,
     duration: service.durationMinutes,
     buffer: service.bufferMinutes,
     online: service.isBookableOnline,
@@ -169,6 +176,7 @@ function ServiceForm({
     const data = {
       name: state.names,
       description: state.notes,
+      icon: state.icon,
       durationMinutes: state.duration,
       bufferMinutes: state.buffer,
       referralRequired: state.referral,
@@ -259,6 +267,13 @@ function ServiceForm({
           );
         })}
       </Tabs>
+      <IconChoice
+        label={t('icon')}
+        value={state.icon}
+        onChange={(icon) => {
+          setState({ ...state, icon });
+        }}
+      />
       <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
         <Select
           value={state.duration}
@@ -646,6 +661,10 @@ export function ServicesPage(): ReactNode {
                   <tr key={service.id} className="border-t border-border-subtle align-middle">
                     <th scope="row" className="px-5 py-4 text-start font-normal">
                       <span className="flex flex-wrap items-center gap-2">
+                        <PageIcon
+                          name={service.icon}
+                          className="size-5 shrink-0 text-icon-secondary"
+                        />
                         <span dir="auto" className="text-label-default text-text-primary">
                           {textIn(service.name, locale)}
                         </span>

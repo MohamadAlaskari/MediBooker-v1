@@ -1,6 +1,7 @@
-import { messages } from '@medibooker/i18n';
+import { isolate, messages } from '@medibooker/i18n';
+import type { Locator, Page } from '@playwright/test';
 import { PROVIDER_ID } from './support/desk-stub';
-import { selected, type Locale } from './support/journey';
+import { filled, selected, type Locale } from './support/journey';
 import { onTheDashboard, PRACTICE_MANAGEMENT, PRACTICE_TEAM } from './support/staff';
 import { expect, expectAccessibleAtBothWidths, test } from './support/test';
 
@@ -19,6 +20,17 @@ function languageIn(locale: Locale, code: string): string {
 function ownName(code: string): string {
   return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
 }
+
+/** The profiles as practice management keeps them, and the row of one doctor. */
+async function toProfiles(page: Page, locale: Locale): Promise<(name: string) => Locator> {
+  const d = messages[locale].dashboard;
+  await page.goto(`/${locale}/dashboard/team`);
+  await page.getByRole('tab', { name: new RegExp(selected(d.team.filter, 'PROFILES')) }).click();
+  const table = page.getByRole('region', { name: d.profiles.table });
+  return (name) => table.getByRole('row').filter({ hasText: name });
+}
+
+const DOCTOR = { role: 'DOCTOR', provider: PROVIDER_ID };
 
 test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, BR-24)', () => {
   test('lets practice management add, correct and hide a doctor’s profile, never agree for one', async ({
@@ -90,17 +102,23 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
   test('lets a doctor agree to the listing and withdraw it, after reading what it means', async ({
     page,
   }, testInfo) => {
-    const locale = await onTheDashboard(page, testInfo, {
-      role: 'DOCTOR',
-      provider: PROVIDER_ID,
-    });
+    const locale = await onTheDashboard(page, testInfo, DOCTOR);
     const d = messages[locale].dashboard;
     const p = d.publicProfile;
     await page.getByRole('link', { name: d.shell.profile }).click();
     await expect(page.getByRole('heading', { level: 1, name: p.title })).toBeVisible();
     await expect(page.getByText(selected(p.listingTitle, 'other'))).toBeVisible();
     await expect(page.getByText('Dr. Lina Example')).toBeVisible();
-    for (const point of [p.consentFields, p.consentPublic, p.consentWithdraw, p.consentCopies]) {
+    for (const point of [
+      p.consentTitle,
+      p.consentFields,
+      p.consentCorrections,
+      p.consentPage,
+      p.consentPageChange,
+      p.consentPublic,
+      p.consentWithdraw,
+      p.consentCopies,
+    ]) {
       await expect(page.getByText(point)).toBeVisible();
     }
     await expect(page.getByRole('button', { name: p.withdraw })).toHaveCount(0);
@@ -110,6 +128,7 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
     await expect(page.getByRole('status')).toHaveText(p.agreedNews);
     await expect(page.getByText(selected(p.listingTitle, 'LISTED'))).toBeVisible();
     await expect(page.getByRole('button', { name: p.agree })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: p.consentGivenTitle })).toBeVisible();
     await expectAccessibleAtBothWidths(page, 'one’s own profile, listed');
 
     await page.getByRole('button', { name: p.withdraw }).click();
@@ -123,5 +142,183 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
     await expect(page.getByRole('link', { name: d.shell.profile })).toHaveCount(0);
     await page.goto(`/${locale}/dashboard/profile`);
     await expect(page.getByText(d.publicProfile.noProfile)).toBeVisible();
+  });
+});
+
+test.describe('the page about a doctor, as the team writes it (08 M01 part 2, BR-24)', () => {
+  test('is written by practice management, and waits for the doctor', async ({
+    page,
+  }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { doctorPage: f, profiles } = messages[locale].dashboard;
+    const omar = (await toProfiles(page, locale))('Omar Example');
+    await expect(omar).toContainText(selected(profiles.ownPageState, 'other'));
+
+    await omar.getByRole('button', { name: profiles.ownPage }).click();
+    const form = page.getByRole('dialog', {
+      name: filled(f.title, { name: isolate('Dr. Omar Example') }),
+    });
+    await expect(form).toContainText(f.body);
+    await form.getByRole('tab', { name: ownName('en') }).click();
+    await form.getByRole('textbox', { name: f.about }).fill('I take my time.');
+    await form.getByRole('button', { name: f.addFocusArea }).click();
+    const area = form.getByRole('textbox', { name: filled(f.focusArea, { number: '1' }) });
+    await expect(area).toBeFocused();
+    await area.fill('Diabetes care');
+    // A row that stays empty is no mistake: it is left out.
+    await form.getByRole('button', { name: f.addFocusArea }).click();
+    await form.getByRole('button', { name: f.addStep }).click();
+    const step = form.getByRole('textbox', { name: filled(f.step, { number: '1' }) });
+    await expect(step).toBeFocused();
+    await page.keyboard.type('Residency');
+    await form.getByRole('textbox', { name: f.years }).fill('2012 – 2018');
+    await expectAccessibleAtBothWidths(page, 'the form of a doctor’s page');
+
+    // What is written once closes by its buttons only, and not by a press beside it.
+    await page.mouse.click(5, 5);
+    await expect(form).toBeVisible();
+
+    // The default language is still missing: its tab opens, with the first field that needs it.
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form.getByRole('tab', { name: ownName('ar') })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(area).toBeFocused();
+    await expect(area).toHaveAccessibleDescription(f.needed);
+    await area.fill('متابعة السكري');
+    await step.fill('الإقامة');
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form).toBeHidden();
+    await expect(page.getByRole('status')).toContainText(around(profiles.ownPageNews, 'name'));
+    await expect(omar).toContainText(selected(profiles.ownPageState, 'WAITING'));
+
+    // Everything taken out again: there is no page any more.
+    await omar.getByRole('button', { name: profiles.ownPage }).click();
+    for (const language of ['ar', 'en']) {
+      await form.getByRole('tab', { name: ownName(language) }).click();
+      await form.getByRole('textbox', { name: f.about }).fill('');
+    }
+    await expect(area).toHaveValue('Diabetes care');
+    await form.getByRole('button', { name: filled(f.removeFocusArea, { number: '1' }) }).click();
+    await expect(form.getByRole('button', { name: f.addFocusArea })).toBeFocused();
+    await form.getByRole('button', { name: filled(f.removeStep, { number: '1' }) }).click();
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form).toBeHidden();
+    await expect(page.getByRole('status')).toContainText(around(profiles.ownPageGoneNews, 'name'));
+    await expect(omar).toContainText(selected(profiles.ownPageState, 'other'));
+  });
+
+  test('is public only with the words its doctor agreed to', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, DOCTOR);
+    const { doctorPage: f, publicProfile: p, shell } = messages[locale].dashboard;
+    await page.getByRole('link', { name: shell.profile }).click();
+    const card = page.getByRole('region', { name: p.page });
+    // Every word the yes is for, in each language, before it is given.
+    for (const words of [
+      ['أستمع أولًا، ثم أشرح كل خطوة.', 'متابعة السكري', 'دراسة الطب'],
+      ['I listen first, and then explain.', 'Diabetes care', 'Medical degree'],
+    ]) {
+      for (const text of words) await expect(card.getByText(text)).toBeVisible();
+    }
+    await expect(card.getByRole('heading', { level: 3 })).toHaveText(
+      [locale, locale === 'ar' ? 'en' : 'ar'].map(ownName),
+    );
+    const preview = page.getByRole('region', { name: p.preview });
+    await expect(preview.getByText('طب عام')).toBeVisible();
+    await expect(preview.getByText('General practice')).toBeVisible();
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+    await expect(card).toContainText(p.pageLater);
+
+    // To agree to the profile is to agree to the page that stands above it.
+    await page.getByRole('button', { name: p.agree }).click();
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+    await expect(card).not.toContainText(p.pageLater);
+
+    // One's own words are public as soon as they are saved, which the form says before.
+    await card.getByRole('button', { name: p.pageEdit }).click();
+    const form = page.getByRole('dialog', { name: f.myTitle });
+    await expect(form).toContainText(f.myBodyPublic);
+    await form.getByRole('textbox', { name: f.about }).fill('Synthetic words about myself.');
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form).toBeHidden();
+    await expect(page.getByRole('status')).toHaveText(p.pageNews);
+    await expect(card).toContainText('Synthetic words about myself.');
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+    await page.reload();
+    await expect(card).toContainText('Synthetic words about myself.');
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+  });
+
+  test('shows the doctor what somebody else wrote before it is public', async ({
+    page,
+  }, testInfo) => {
+    // A doctor who manages the practice as well has both ways to the same page.
+    const locale = await onTheDashboard(page, testInfo, { ...DOCTOR, manages: 'true' });
+    const { doctorPage: f, profiles, publicProfile: p } = messages[locale].dashboard;
+    await page.goto(`/${locale}/dashboard/profile`);
+    const card = page.getByRole('region', { name: p.page });
+    await page.getByRole('button', { name: p.agree }).click();
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+
+    const lina = (await toProfiles(page, locale))('Lina Example');
+    await expect(lina).toContainText(selected(profiles.ownPageState, 'AGREED'));
+    await lina.getByRole('button', { name: profiles.ownPage }).click();
+    const form = page.getByRole('dialog');
+    await form.getByRole('textbox', { name: f.about }).fill('Words somebody else wrote.');
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form).toBeHidden();
+    await expect(lina).toContainText(selected(profiles.ownPageState, 'WAITING'));
+
+    await page.goto(`/${locale}/dashboard/profile`);
+    await expect(card).toContainText('Words somebody else wrote.');
+    await expect(card).toContainText(p.pageChanged);
+    await expectAccessibleAtBothWidths(page, 'a page that waits for its doctor');
+
+    // To write on such a page is no yes to what somebody else wrote there, and the form says so.
+    await card.getByRole('button', { name: p.pageEdit }).click();
+    await expect(form).toContainText(f.myBodyWaiting);
+    await form.getByRole('button', { name: f.addFocusArea }).click();
+    const added = filled(f.focusArea, { number: '2' });
+    await form.getByRole('tab', { name: ownName('ar') }).click();
+    await form.getByRole('textbox', { name: added }).fill('طب الأسرة');
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form).toBeHidden();
+    await expect(card).toContainText('طب الأسرة');
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+
+    await card.getByRole('button', { name: p.pageAgree }).click();
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+    await expect(card).not.toContainText(p.pageChanged);
+  });
+
+  test('keeps what was written when somebody else saved in the meantime', async ({
+    page,
+    context,
+  }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, DOCTOR);
+    const { doctorPage: f, publicProfile: p } = messages[locale].dashboard;
+    await page.goto(`/${locale}/dashboard/profile`);
+    const card = page.getByRole('region', { name: p.page });
+    await card.getByRole('button', { name: p.pageEdit }).click();
+    const form = page.getByRole('dialog');
+    const about = form.getByRole('textbox', { name: f.about });
+    await about.fill('The words of the first tab.');
+
+    const second = await context.newPage();
+    await second.goto(`/${locale}/dashboard/profile`);
+    await second.getByRole('button', { name: p.pageEdit }).click();
+    const other = second.getByRole('dialog');
+    await other.getByRole('textbox', { name: f.about }).fill('The words of the second tab.');
+    await other.getByRole('button', { name: f.save }).click();
+    await expect(other).toBeHidden();
+    await second.close();
+
+    await form.getByRole('button', { name: f.save }).click();
+    await expect(form.getByRole('alert')).toHaveText(messages[locale].errors.CONFLICT);
+    await expect(about).toHaveValue('The words of the first tab.');
+    await expectAccessibleAtBothWidths(page, 'a page that was changed elsewhere');
+    await form.getByRole('button', { name: f.cancel }).click();
+    await expect(card).toContainText('The words of the second tab.');
   });
 });

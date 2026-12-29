@@ -4,14 +4,21 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PageItemInputDto } from './pageItemInputDto';
 import type { PracticePagePatchDtoAbout } from './practicePagePatchDtoAbout';
 import type { PracticePagePatchDtoDirections } from './practicePagePatchDtoDirections';
+import type { PracticePagePatchDtoTagline } from './practicePagePatchDtoTagline';
 
 export interface PracticePagePatchDto {
-  /** At most 500 characters per language */
+  /** At most 1200 characters per language */
   about?: PracticePagePatchDtoAbout;
   /** At most 500 characters per language */
   directions?: PracticePagePatchDtoDirections;
+  /**
+     * Replaces the whole list, in the order the page shows it
+     * @maxItems 4
+     */
+  highlights?: PageItemInputDto[];
   /**
      * @maxLength 500
      * @nullable
@@ -27,4 +34,11 @@ export interface PracticePagePatchDto {
   showOpeningHours?: boolean;
   showServices?: boolean;
   showTeam?: boolean;
+  /** One line of at most 160 characters each */
+  tagline?: PracticePagePatchDtoTagline;
+  /**
+     * Replaces the whole list, in the order the page shows it
+     * @maxItems 6
+     */
+  visitNotes?: PageItemInputDto[];
 }
