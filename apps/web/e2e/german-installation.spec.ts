@@ -2,11 +2,13 @@
  * An installation of a practice in Germany (ADR 0016): its own languages everywhere, and the state
  * every new practice starts in, before its practice page is public (M01).
  */
+import { BRAND_PRESETS } from '@medibooker/design-tokens';
 import { messages } from '@medibooker/i18n';
 import { newAddress, signedIn } from './support/journey';
 import { GERMAN_API_STUB_PORT, GERMAN_WEB_PORT } from './support/ports';
 import { onTheDashboard, PRACTICE_TEAM } from './support/staff';
 import {
+  brandOf,
   expect,
   expectAccessible,
   expectAccessibleAtBothWidths,
@@ -129,12 +131,11 @@ test.describe('while the API gives no answer about the practice (08 M01)', () =>
 
   test('keeps its name, its colours and its languages on every page', async ({ page, request }) => {
     await page.goto('/de/sign-in');
-    const colours = await page.locator('head style').first().textContent();
-    expect(colours).toContain('--brand-600');
+    expect(await brandOf(page)).toBe(BRAND_PRESETS.ocean[600]);
     await answerFrames('SERVICE_UNAVAILABLE');
     await page.reload();
     await expect(page.getByText(NAME).first()).toBeVisible();
-    expect(await page.locator('head style').first().textContent()).toBe(colours);
+    expect(await brandOf(page)).toBe(BRAND_PRESETS.ocean[600]);
     const arabic = await request.get('/ar/sign-in', { maxRedirects: 0 });
     expect(arabic.status()).toBe(307);
     expect(arabic.headers().location).toMatch(/\/de\/sign-in$/);

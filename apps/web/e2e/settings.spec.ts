@@ -5,6 +5,7 @@ import { otherThan, selected, type Locale } from './support/journey';
 import { WEB_PORT } from './support/ports';
 import { onTheDashboard, PRACTICE_MANAGEMENT, PRACTICE_TEAM } from './support/staff';
 import {
+  brandOf,
   expect,
   expectAccessible,
   expectAccessibleAtBothWidths,
@@ -368,11 +369,6 @@ test.describe('the practice page and its publication (08 M01, W20, BR-22)', () =
 });
 
 test.describe('the look of the practice (08 M01, W19, BR-23)', () => {
-  const brandOf = (page: Page): Promise<string> =>
-    page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue('--brand-600').trim(),
-    );
-
   test('shows a colour on the whole page at once, and takes it back', async ({
     page,
   }, testInfo) => {

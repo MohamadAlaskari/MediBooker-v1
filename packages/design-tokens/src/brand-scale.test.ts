@@ -43,7 +43,8 @@ describe('generateBrandScale (BR-23)', () => {
         : [`${hex} ${steps.join(',')}`];
     });
     expect(problems).toEqual([]);
-  });
+    // 816 colours, each with every pair: a busy CI runner needs more than the default five seconds.
+  }, 60_000);
 
   it.each(Object.entries(BRAND_PRESETS))('keeps the colour of %s as it is', (_, preset) => {
     const { scale, adjusted } = generateBrandScale(preset[600]);

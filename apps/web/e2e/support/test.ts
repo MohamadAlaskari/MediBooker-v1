@@ -164,6 +164,13 @@ export function languageSwitch(page: Page) {
   return page.getByRole('button', { name: /^(?:AR|DE|EN) – / });
 }
 
+/** The practice's colour as the page uses it, wherever in the head its stylesheet stands. */
+export function brandOf(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--brand-600').trim(),
+  );
+}
+
 /** Chooses a language in the switch's menu: a full load of the same page in that language. */
 export async function chooseLanguage(page: Page, code: string): Promise<void> {
   await languageSwitch(page).first().click();
