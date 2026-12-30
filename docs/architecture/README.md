@@ -47,6 +47,10 @@ medibooker-db (one-off tasks: provisioning, migration runner, backups) ──►
 | 0012 | Contract pipeline and committed generated code | Accepted |
 | [0013](../adr/0013-i18n-binding.md) | i18n library binding: next-intl | Accepted (2026-11-06) |
 | [0014](../adr/0014-time-handling.md) | Time handling: Temporal, practice zones, elapsed durations | Accepted (2026-11-06) |
+| [0015](../adr/0015-object-storage.md) | File storage behind a port: Azure Blob Storage, Azurite in development | Accepted (2026-11-07) |
+| [0016](../adr/0016-one-installation-per-practice.md) | One installation per practice | Accepted (2026-11-10) |
+| [0017](../adr/0017-team-roles.md) | Team roles: a base role and practice management | Accepted (2026-11-12) |
+| [0018](../adr/0018-pictures.md) | Pictures: sent through the API, encoded anew, kept behind the storage port | Accepted (2026-12-30) |
 
 The stack rows and their status (Confirmed, Proposed, Open) are in `CLAUDE.md`. A Proposed row is the default; a change to it needs a decision ([09](09-risks-and-decisions.md)).
 

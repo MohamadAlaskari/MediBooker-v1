@@ -8,13 +8,13 @@ Images and PDFs will come with R02 (attachments, BR-17), and with it the practic
 
 ## Decision
 
-1. **A port in the API:** `ObjectStorage` in `apps/api/src/modules/storage/object-storage.ts`, provided by `ObjectStorageModule`. Features use only the port. `put`, `get`, `head`, `delete`, `deleteAllOf(practiceId)` for a practice that leaves, and two signed requests: `signUpload` (write once) and `signDownload` (read only). A signed request carries the headers its caller must send, so no client knows the provider.
+1. **A port in the API:** `ObjectStorage` in `apps/api/src/modules/storage/object-storage.ts`, provided by `ObjectStorageModule`. Features use only the port. `put`, `get`, `head`, `delete`, `deleteAllOf(practiceId)` for a practice that leaves, and two signed requests: `signUpload` (write once) and `signDownload` (read only). A signed request carries the headers its caller must send, so no client knows the provider. `configured` says whether there is a storage at all, so that a page can offer an upload or not (M01 part 3).
 2. **A key names its practice:** `ObjectKey.of(practiceId, path)` with a lowercase UUID and a path of `[a-z0-9-]` segments, at most 200 characters, no dots: no traversal, and no file name with its extension. The characters do not stop a name from saying something, so a key is built from ids only (`attachments/<uuid>`), which R02 must keep to: a provider's logs see keys. How a key maps to a provider is the adapter's business: Azure uses one container per practice, `practice-<uuid>`.
 3. **The rules live in the port, in template methods,** so that a new provider cannot forget them: a signed URL lives 1 to 300 seconds, a content type has no parameters, and a download name, which travels in the URL, matches `[A-Za-z0-9._-]`. The port limits its characters; that it is a neutral name such as `document-1.pdf` and never the patient's file name is the caller's duty.
 4. **One adapter for Azure and Azurite,** `azure/azure-blob-storage.ts`, the only file allowed to import `@azure/storage-blob` (lint rule `medibooker/api/storage-provider`). It gets the parsed values of `azure/azure-connection-string.ts`, the one reader of the connection string, which the environment validates with, so nothing reads the string differently from what was checked. Uploads sign with permission `c` alone, which creates a blob and refuses to replace one; downloads with `r` alone, as an attachment.
 5. **Errors in the port's terms:** `ObjectStorageError` with `NOT_CONFIGURED`, `UNAVAILABLE`, `REFUSED` or `FAILED`, a status and a code, never the provider's message or cause: a `RestError` holds the request.
 6. **Configuration:** `STORAGE_PROVIDER` (`azure` or unset), `STORAGE_AZURE_CONNECTION_STRING` with `AccountName` and `AccountKey`, and `STORAGE_AZURE_PUBLIC_BLOB_URL` for where a browser reaches the endpoint when the API reaches it elsewhere. Unset, every call answers `NOT_CONFIGURED` and the API runs: bookings need no files. `https` everywhere except an emulator on `azurite`, `localhost` or `127.0.0.1` in `local` and `ci`; staging and production refuse the emulator.
-7. **Development:** the `azurite` service of `compose.dev.yaml` with the emulator's published account, written into the compose file, so that no value in `.env` can point the development stack at a real account. The production stack takes an account only from `.env.prod`, which the menu writes ("Azure-Speicher eintragen").
+7. **Development:** the `azurite` service of `compose.dev.yaml` with the emulator's published account, written into the compose file, so that no value in `.env` can point the development stack at a real account. The production stack takes an account only from `.env.prod`, which the menu writes ("Azure-Speicher eintragen"). In both stacks the API and the demo seed share these settings (`x-storage-env` in the compose files), because the demo practices have pictures.
 
 ### Adding a provider
 
@@ -23,7 +23,12 @@ Images and PDFs will come with R02 (attachments, BR-17), and with it the practic
 3. Its SDK's name in the guard `medibooker/api/storage-provider` of `apps/api/eslint.config.js`.
 4. A spec that runs `describeObjectStorageContract(name, setup)` from `test/support/object-storage-contract.ts` against it: the same checks the in-memory and the Azure adapter pass.
 
-The menu's "Azure-Speicher eintragen" and the check command's wording are Azure's; a second provider in production would give the menu its own entry.
+The menu's "Azure-Speicher eintragen" and the check command's wording are Azure's; a second provider in production would give the menu its own entry, and its variables join `x-storage-env` of the compose files and the pass-through of `db:seed` in `turbo.json`.
+
+### Who uses it
+
+- **The pictures of a practice, its logo and the photos of its doctors** (M01 part 3, [ADR 0018](0018-pictures.md)), the first. They go through the API in both directions, so they need no signed request, no address of the storage that a browser reaches, and no CORS rules.
+- **The attachments of appointments** (R02), with signed requests.
 
 ## Consequences
 

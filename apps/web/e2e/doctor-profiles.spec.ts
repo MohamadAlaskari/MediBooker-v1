@@ -1,7 +1,8 @@
 import { isolate, messages } from '@medibooker/i18n';
 import type { Locator, Page } from '@playwright/test';
 import { PROVIDER_ID } from './support/desk-stub';
-import { filled, selected, type Locale } from './support/journey';
+import { filled, hook, newAddress, selected, type Locale } from './support/journey';
+import { exampleFile } from './support/pictures';
 import { onTheDashboard, PRACTICE_MANAGEMENT, PRACTICE_TEAM } from './support/staff';
 import { expect, expectAccessibleAtBothWidths, test } from './support/test';
 
@@ -320,5 +321,189 @@ test.describe('the page about a doctor, as the team writes it (08 M01 part 2, BR
     await expectAccessibleAtBothWidths(page, 'a page that was changed elsewhere');
     await form.getByRole('button', { name: f.cancel }).click();
     await expect(card).toContainText('The words of the second tab.');
+  });
+});
+
+/** Chooses a file as a person does: the button opens the choice, and keeps the focus. */
+async function choose(page: Page, button: Locator, file: string): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await button.click();
+  await (await chooser).setFiles(file);
+}
+
+async function expectLoaded(image: Locator): Promise<void> {
+  await expect
+    .poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+test.describe('the photo of a doctor (08 M01 part 3, BR-24)', () => {
+  test('is added by practice management, and waits for the doctor', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { doctorPhoto: photo, profiles } = messages[locale].dashboard;
+    const name = isolate('Dr. Lina Example');
+    const lina = (await toProfiles(page, locale))('Lina Example');
+    await expect(lina).toContainText(selected(profiles.photoState, 'other'));
+    const open = lina.getByRole('button', { name: filled(photo.title, { name }) });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: filled(photo.title, { name }) });
+    await expect(dialog).toContainText(photo.body);
+    await expect(dialog.getByRole('button', { name: photo.remove })).toHaveCount(0);
+
+    await choose(page, dialog.getByRole('button', { name: photo.choose }), exampleFile('doctor-1'));
+    await expectLoaded(dialog.locator('img'));
+    await expect(dialog.getByText(selected(photo.state, 'WAITING'))).toBeVisible();
+    await expect(dialog.getByRole('status')).toHaveText(filled(photo.savedNews, { name }));
+    // The same button, for another one now.
+    await expect(dialog.getByRole('button', { name: photo.chooseOther })).toBeFocused();
+    await expectAccessibleAtBothWidths(page, 'the photo of a doctor that waits');
+    // Two buttons close it: the one in its corner, and the one below.
+    await dialog.getByRole('button', { name: photo.close }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await expect(lina).toContainText(selected(profiles.photoState, 'WAITING'));
+    await expectLoaded(lina.locator('img'));
+
+    await open.click();
+    await dialog.getByRole('button', { name: photo.remove }).click();
+    const question = page.getByRole('dialog', { name: filled(photo.removeTitle, { name }) });
+    await expect(question).toContainText(photo.removeBody);
+    await expectAccessibleAtBothWidths(page, 'the question before a photo is removed');
+    await question.getByRole('button', { name: photo.removeKeep }).click();
+    await expect(dialog.getByRole('button', { name: photo.remove })).toBeFocused();
+    await dialog.getByRole('button', { name: photo.remove }).click();
+    await question.getByRole('button', { name: photo.remove }).click();
+    await expect(question).toBeHidden();
+    await expect(dialog.getByRole('status')).toHaveText(filled(photo.removedNews, { name }));
+    await expect(dialog.locator('img')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: photo.choose })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(lina).toContainText(selected(profiles.photoState, 'other'));
+  });
+
+  test('needs an account that can agree to it', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
+    const { doctorPhoto: photo } = messages[locale].dashboard;
+    const title = filled(photo.title, { name: isolate('Dr. Omar Example') });
+    const omar = (await toProfiles(page, locale))('Omar Example');
+    await omar.getByRole('button', { name: title }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog).toContainText(photo.noAccountTitle);
+    await expect(dialog).toContainText(photo.noAccountBody);
+    await expect(dialog.getByRole('button', { name: photo.choose })).toHaveCount(0);
+    await expectAccessibleAtBothWidths(page, 'a doctor without an account');
+  });
+
+  test('is public only after its doctor agreed to this one, and gone when they withdraw', async ({
+    page,
+  }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, DOCTOR);
+    const { myPhoto: photo, publicProfile: p } = messages[locale].dashboard;
+    await page.goto(`/${locale}/dashboard/profile`);
+    const card = page.getByRole('region', { name: photo.title });
+    const preview = page.getByRole('region', { name: p.preview });
+    await expect(card).toContainText(photo.none);
+    await expect(card).not.toContainText(photo.consentTitle);
+
+    await choose(page, card.getByRole('button', { name: photo.choose }), exampleFile('doctor-1'));
+    await expectLoaded(card.locator('img'));
+    await expect(page.getByRole('status')).toHaveText(photo.savedNews);
+    await expect(page.getByRole('status')).toBeFocused();
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+    await expect(card).toContainText(photo.willBeSeen);
+    await expect(card).toContainText(photo.waiting);
+    // What the yes means stands beside the photo it is for, before it is given.
+    for (const point of [
+      photo.consentTitle,
+      photo.consentWhere,
+      photo.consentPublic,
+      photo.consentThisOne,
+      photo.consentWithdraw,
+      photo.consentCopies,
+      photo.consentWithout,
+      photo.later,
+    ]) {
+      await expect(card.getByText(point)).toBeVisible();
+    }
+    await expect(preview.locator('img')).toHaveCount(0);
+    await expectAccessibleAtBothWidths(page, 'one’s own photo, not agreed');
+
+    // The yes to the profile is none to the photo, nor the other way round.
+    await page.getByRole('button', { name: p.agree, exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText(p.agreedNews);
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+    await expect(card).not.toContainText(photo.later);
+    await expect(preview.locator('img')).toHaveCount(0);
+    await card.getByRole('button', { name: photo.agree }).click();
+    await expect(card).toContainText(selected(p.pageState, 'AGREED'));
+    await expect(card).toContainText(photo.seen);
+    await expectLoaded(preview.locator('img'));
+    await expectAccessibleAtBothWidths(page, 'one’s own photo, agreed');
+
+    // Another photo needs a yes of its own.
+    await choose(
+      page,
+      card.getByRole('button', { name: photo.chooseOther }),
+      exampleFile('doctor-2'),
+    );
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+    await expect(preview.locator('img')).toHaveCount(0);
+    await card.getByRole('button', { name: photo.agree }).click();
+    await expectLoaded(preview.locator('img'));
+
+    // Taking it back takes one press, as giving it did, and the photo goes with it.
+    await card.getByRole('button', { name: photo.withdraw }).click();
+    await expect(page.getByRole('status')).toHaveText(photo.removedNews);
+    await expect(page.getByRole('status')).toBeFocused();
+    await expect(page.getByRole('main').locator('img')).toHaveCount(0);
+    await expect(card).toContainText(photo.none);
+    // The profile stays on the page, with the initials.
+    await expect(page.getByText(selected(p.listingTitle, 'LISTED'))).toBeVisible();
+    await page.reload();
+    await expect(card).toContainText(photo.none);
+  });
+
+  test('is agreed to only as the doctor saw it', async ({ page, context }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, DOCTOR);
+    const { myPhoto: photo, publicProfile: p } = messages[locale].dashboard;
+    await page.goto(`/${locale}/dashboard/profile`);
+    const card = page.getByRole('region', { name: photo.title });
+    await choose(page, card.getByRole('button', { name: photo.choose }), exampleFile('doctor-1'));
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+
+    const second = await context.newPage();
+    await second.goto(`/${locale}/dashboard/profile`);
+    const other = second.getByRole('region', { name: photo.title });
+    await choose(
+      second,
+      other.getByRole('button', { name: photo.chooseOther }),
+      exampleFile('doctor-2'),
+    );
+    await expect(second.getByRole('status')).toHaveText(photo.savedNews);
+    await second.close();
+
+    // The first page still shows the photo that is gone: its yes counts for nothing.
+    await card.getByRole('button', { name: photo.agree }).click();
+    await expect(card.getByRole('alert')).toHaveText(messages[locale].errors.CONFLICT);
+    await expect(card).toContainText(selected(p.pageState, 'WAITING'));
+    await expectAccessibleAtBothWidths(page, 'a photo that was replaced elsewhere');
+  });
+
+  test('says who can help while there is nowhere to keep it', async ({ page }, testInfo) => {
+    const locale = await onTheDashboard(page, testInfo, { ...DOCTOR, manages: 'true' });
+    await hook('storage', { email: newAddress(testInfo), configured: 'false' });
+    const { doctorPhoto, myPhoto, upload } = messages[locale].dashboard;
+    await page.goto(`/${locale}/dashboard/profile`);
+    const card = page.getByRole('region', { name: myPhoto.title });
+    await expect(card).toContainText(upload.noStorageTitle);
+    await expect(card.getByRole('button')).toHaveCount(0);
+    await expectAccessibleAtBothWidths(page, 'one’s own photo without a file storage');
+
+    const lina = (await toProfiles(page, locale))('Lina Example');
+    const title = filled(doctorPhoto.title, { name: isolate('Dr. Lina Example') });
+    await lina.getByRole('button', { name: title }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    await expect(dialog).toContainText(upload.noStorageTitle);
+    await expect(dialog.getByRole('button', { name: doctorPhoto.choose })).toHaveCount(0);
   });
 });

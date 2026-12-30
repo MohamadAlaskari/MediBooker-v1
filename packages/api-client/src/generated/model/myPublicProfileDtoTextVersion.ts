@@ -12,5 +12,5 @@ export type MyPublicProfileDtoTextVersion = typeof MyPublicProfileDtoTextVersion
 
 
 export const MyPublicProfileDtoTextVersion = {
-  '2026-12': '2026-12',
+  '2026-12-30': '2026-12-30',
 } as const;

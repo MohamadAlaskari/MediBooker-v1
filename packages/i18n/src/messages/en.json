@@ -5,7 +5,11 @@
     "poweredBy": "Powered by {product}",
     "tryAgainIn": "You can try again in {seconds, plural, one {# second} other {# seconds}}.",
     "menu": "Menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "picturePosition": "Picture {position} of {count}",
+    "previousPicture": "Previous picture",
+    "nextPicture": "Next picture",
+    "closePicture": "Close"
   },
   "app": {
     "tagline": "Online appointments for medical practices.",
@@ -60,6 +64,10 @@
     "ALREADY_INVITED": "This address has an open invitation already. You can send it again from the list of invitations.",
     "INVITATION_LIMIT_REACHED": "There are too many open invitations, or this one was sent too often. Withdraw invitations that are no longer needed.",
     "DOCTOR_LIMIT_REACHED": "The practice has as many doctor profiles as it can have.",
+    "DOCTOR_WITHOUT_ACCOUNT": "No account is linked to this profile. Only the doctor can agree to a photo, so it needs their account first.",
+    "PICTURE_LIMIT_REACHED": "Your page has as many pictures as it can have. Remove one to add another.",
+    "PICTURE_TOO_LARGE": "This picture is too large. Choose one of up to 10 MB.",
+    "PICTURE_NOT_SUPPORTED": "This file cannot be used. Choose a JPEG, PNG or WebP picture.",
     "AUDIT_EXPORT_TOO_LARGE": "More than {max, number} entries for one export. Choose fewer days or narrow the filters.",
     "SLOT_HAS_APPOINTMENT": "An appointment holds this time. Please cancel or move it first."
   },
@@ -116,6 +124,14 @@
     },
     "about": {
       "title": "About us"
+    },
+    "pictures": {
+      "title": "A look around the practice",
+      "subtitle": "This is what it looks like here.",
+      "all": "{count, plural, =2 {Both pictures} other {All {total} pictures}}",
+      "back": "Back to the practice page",
+      "count": "{count, plural, one {One picture. Select it to see it larger.} other {{total} pictures. Select one to see it larger.}}",
+      "metaDescription": "Pictures of {name}: this is what it looks like here."
     },
     "steps": {
       "title": "Your appointment in three steps",
@@ -1099,6 +1115,43 @@
       "remove": "Remove",
       "cancel": "Cancel"
     },
+    "pictures": {
+      "title": "Pictures",
+      "body": "Up to {max}. The first stands at the top of your page. A change here is on your page at once.",
+      "drop": "Drag pictures here or choose files",
+      "uploadingOne": "Uploading the picture…",
+      "uploading": "Uploading picture {number} of {count}…",
+      "addedNews": "{count, plural, one {The picture was added.} other {{total} pictures were added.}} A picture is on your page only once you describe it.",
+      "refusedOne": "“{name}” was not added",
+      "refusedMany": "{names} were not added",
+      "rules": "Only rooms and people who agreed, never patients. The place and time a picture was taken are removed.",
+      "full": "You have {max} of {max} pictures. Remove one to add another.",
+      "empty": "No pictures yet. The first one takes the place of the drawing at the top of your page.",
+      "atTop": "At the top of the page",
+      "noDescription": "No description yet",
+      "notOnPage": "Not on your page until you describe it",
+      "unnamed": "picture {number}",
+      "editTitle": "Edit picture",
+      "editBody": "A change here is on your page at once.",
+      "descriptionHint": "For people who cannot see the picture. It also stands below it.",
+      "descriptionMissing": "Please describe the picture in this language. The description also appears where a translation is missing.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "savedNews": "The description was saved.",
+      "remove": "Remove",
+      "removeTitle": "Remove this picture?",
+      "removeBody": "It disappears from your page at once, and its file is deleted. This cannot be undone.",
+      "removeConfirm": "Remove picture",
+      "removeKeep": "Keep it",
+      "removedNews": "The picture was removed."
+    },
+    "upload": {
+      "hint": "JPEG, PNG or WebP · up to 10 MB",
+      "tooManyPixels": "This picture has too many pixels. Save it with at most 4000 pixels on its longer side, then upload it again.",
+      "notVisible": "This logo cannot be seen on a light background. Choose another version of it.",
+      "noStorageTitle": "Pictures cannot be uploaded yet",
+      "noStorageBody": "This installation has no file storage yet. The person who runs it can set it up."
+    },
     "pageIcons": {
       "stethoscope": "Stethoscope",
       "heart-pulse": "Heart",
@@ -1154,7 +1207,7 @@
       "statusTitle": "Status colours stay the same",
       "statusBody": "Red, amber and green keep their meaning for patients.",
       "initialsTitle": "Initials",
-      "initialsBody": "Shown beside your clinic's name on every page.",
+      "initialsBody": "Shown beside your clinic’s name while there is no logo, and in e-mails.",
       "initials": "Initials",
       "initialsHint": "One or two letters. Leave it empty to use the first letters of your name.",
       "initialsInvalid": "Please enter one or two letters or digits.",
@@ -1168,6 +1221,20 @@
       "today": "Today",
       "reminders": "Reminders",
       "hours": "Opening hours"
+    },
+    "logo": {
+      "title": "Logo",
+      "body": "Beside your clinic’s name on every page. A change here shows at once.",
+      "hint": "PNG with a clear background, JPEG or WebP · up to 10 MB",
+      "upload": "Upload a logo",
+      "replace": "Replace logo",
+      "savedNews": "Your logo is on every page now.",
+      "remove": "Remove",
+      "removeTitle": "Remove your logo?",
+      "removeBody": "Your initials take its place on every page at once, and its file is deleted.",
+      "removeConfirm": "Remove logo",
+      "removeKeep": "Keep it",
+      "removedNews": "Your logo was removed."
     },
     "hoursForm": {
       "title": "Edit opening hours",
@@ -1380,6 +1447,7 @@
       "listing": "{listing, select, LISTED {Listed} HIDDEN {Hidden by practice management} other {Not agreed yet}}",
       "ownPage": "Own page",
       "ownPageState": "{state, select, WAITING {Own page: waits for the doctor} AGREED {Own page: agreed} other {No page of their own}}",
+      "photoState": "{state, select, WAITING {Photo: waits for the doctor} AGREED {Photo: agreed} other {No photo}}",
       "ownPageNews": "The page about {name} was saved. Patients see it only after the doctor agrees to it under “My public profile”.",
       "ownPageGoneNews": "There is no page about {name} any more.",
       "hide": "Hide",
@@ -1389,7 +1457,7 @@
       "hiddenNews": "The profile of {name} is no longer on the practice page.",
       "shownNews": "The profile of {name} is on the practice page again, if the doctor agreed.",
       "consentHintTitle": "Only the doctor decides",
-      "consentHintBody": "A profile and the page about the doctor appear only after the doctor agrees to them under “My public profile”. Practice management can hide a profile, but cannot agree for anyone."
+      "consentHintBody": "A profile, a photo and the page about the doctor appear only after the doctor agrees to them under “My public profile”. Practice management can hide a profile, but cannot agree for anyone."
     },
     "profileForm": {
       "addTitle": "Add a doctor profile",
@@ -1446,6 +1514,22 @@
       "cancel": "Cancel",
       "save": "Save"
     },
+    "doctorPhoto": {
+      "title": "Photo of {name}",
+      "body": "The practice page shows it only after the doctor agrees to it under “My public profile”. Without an agreement it is deleted after 30 days.",
+      "state": "{state, select, WAITING {Waits for the doctor} AGREED {Agreed} other {No photo}}",
+      "choose": "Choose a photo",
+      "chooseOther": "Choose another photo",
+      "savedNews": "The photo of {name} was saved. Patients see it only after the doctor agrees to it.",
+      "noAccountTitle": "No account is linked to this profile",
+      "noAccountBody": "Only the doctor can agree to a photo. It needs their account first.",
+      "remove": "Remove photo",
+      "removeTitle": "Remove the photo of {name}?",
+      "removeBody": "It disappears from your page at once, and its files are deleted. A new photo needs the doctor’s agreement again.",
+      "removeKeep": "Keep it",
+      "removedNews": "The photo of {name} was removed.",
+      "close": "Close"
+    },
     "publicProfile": {
       "title": "My public profile",
       "loading": "Loading your profile",
@@ -1468,7 +1552,7 @@
       "consentTitle": "Before you agree",
       "consentGivenTitle": "What you agreed to",
       "consentIntro": "With your consent, the practice's public page lists your profile:",
-      "consentFields": "your title, name, specialty and the languages you speak, without a photo;",
+      "consentFields": "your title, name, specialty and the languages you speak; a photo only if you agree to it separately above;",
       "consentCorrections": "practice management keeps these details: a changed specialty or language is public at once; after a change of your title or name, the page leaves your profile out until you agree again;",
       "consentPage": "if there is a text about you, a page of your own with exactly the text above, in every language shown there;",
       "consentPageChange": "what you write there yourself is public as soon as you save it; if somebody else changed the text, only after you agree to it;",
@@ -1482,6 +1566,28 @@
       "withdraw": "Withdraw my consent",
       "agreedNews": "Your consent was saved.",
       "withdrawnNews": "Your consent was withdrawn. The practice page no longer shows your profile."
+    },
+    "myPhoto": {
+      "title": "Your photo",
+      "none": "Without a photo, patients see your initials. A photo appears only after you agree to it.",
+      "seen": "This is how patients see you.",
+      "willBeSeen": "This is how patients will see you.",
+      "waiting": "Until you agree, only you and practice management can see it. Without your agreement it is deleted after 30 days.",
+      "choose": "Choose a photo",
+      "chooseOther": "Choose another photo",
+      "savedNews": "Your photo was saved. Patients see it only after you agree to it.",
+      "consentTitle": "If you agree to this photo",
+      "consentWhere": "the practice’s public page shows it beside your name: in the team, on the page about you and where patients choose a doctor;",
+      "consentPublic": "everyone on the internet can see it and save a copy;",
+      "consentThisOne": "this holds for this photo only: another one needs your agreement again;",
+      "consentWithdraw": "you can withdraw your consent here at any time: the photo leaves the page at once and is deleted;",
+      "consentCopies": "copies others made before cannot be recalled; the page asks search engines not to show it in their picture search;",
+      "consentWithout": "without a photo, your profile stays on the page with your initials.",
+      "later": "Patients see it only after you agree to your profile below.",
+      "agree": "Agree and show my photo",
+      "remove": "Remove photo",
+      "withdraw": "Withdraw and delete my photo",
+      "removedNews": "Your photo was removed and deleted."
     }
   }
 }

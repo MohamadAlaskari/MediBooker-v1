@@ -41,7 +41,7 @@ const PRACTICE: PublicPracticeDto = {
     customColor: null,
     scale: [],
     adjusted: false,
-    logoUrl: null,
+    logo: null,
     initials: 'ن',
   },
   openNow: true,
@@ -70,12 +70,31 @@ const PRACTICE: PublicPracticeDto = {
       position: null,
       languages: ['ar', 'fr'],
       isProvider: true,
-      photoUrl: null,
+      photo: null,
       hasPage: true,
     },
   ],
   receptionTeam: true,
+  pictures: [],
 };
+
+const PICTURE = {
+  id: '50000000-0000-4000-8000-000000000001',
+  alt: 'مكتب الاستقبال',
+  width: 1600,
+  height: 1200,
+  widths: [480, 960, 1600],
+};
+const WAITING_ROOM = {
+  ...PICTURE,
+  id: '50000000-0000-4000-8000-000000000002',
+  alt: 'غرفة الانتظار',
+};
+const FILES = `/api/v1/public/practices/al-noor/pictures/`;
+
+function count(html: string, part: string): number {
+  return html.split(part).length - 1;
+}
 
 function render(practice: PublicPracticeDto, locale: Locale = 'ar'): string {
   return renderToStaticMarkup(
@@ -85,7 +104,12 @@ function render(practice: PublicPracticeDto, locale: Locale = 'ar'): string {
       formats={formats}
       timeZone="UTC"
     >
-      <PracticePage practice={practice} locale={locale} base={`/${locale}`} />
+      <PracticePage
+        practice={practice}
+        locale={locale}
+        base={`/${locale}`}
+        files={{ of: 'page', slug: practice.slug }}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -134,6 +158,57 @@ describe('PracticePage', () => {
     const html = render(PRACTICE);
     expect(html).toContain(`>${initialsOf('لينا', 'منصور', 'ar')}<`);
     expect(html).not.toContain('<img');
+  });
+
+  it('shows the photo of who agreed to one, silent beside the name (BR-24)', () => {
+    const photo = { id: PICTURE.id, width: 512, height: 512, widths: [96, 256, 512] };
+    const team = PRACTICE.team.map((member) => ({ ...member, photo }));
+    const html = render({ ...PRACTICE, team });
+    expect(html).toContain(`src="${FILES}${PICTURE.id}/512"`);
+    expect(html).toContain('alt=""');
+    expect(html).not.toContain(`>${initialsOf('لينا', 'منصور', 'ar')}<`);
+  });
+
+  it('has its logo in the header instead of its letters (W19)', () => {
+    const letters = />ن</u;
+    expect(render(PRACTICE)).toMatch(letters);
+    const logo = { id: PICTURE.id, width: 300, height: 100, widths: [300] };
+    const html = render({ ...PRACTICE, theme: { ...PRACTICE.theme, logo } });
+    expect(html).toContain(`src="${FILES}${PICTURE.id}/300"`);
+    expect(html).not.toMatch(letters);
+  });
+
+  it('opens with its first picture, in place of the icons, and has no section for one', () => {
+    const html = render({ ...PRACTICE, pictures: [PICTURE] });
+    expect(count(html, '<img')).toBe(1);
+    expect(html).toContain('alt="مكتب الاستقبال"');
+    expect(html).toContain('fetchPriority="high"');
+    expect(html).toContain('loading="eager"');
+    expect(html).toContain(`${FILES}${PICTURE.id}/480 480w`);
+    expect(html).not.toContain('id="pictures"');
+    expect(html).not.toContain('/ar/pictures');
+  });
+
+  it('shows the others in a section of their own, and leads to the page of all', () => {
+    const html = render({ ...PRACTICE, pictures: [PICTURE, WAITING_ROOM] });
+    expect(html).toContain('id="pictures"');
+    // The first is not repeated there.
+    expect(count(html, 'alt="مكتب الاستقبال"')).toBe(1);
+    expect(count(html, 'alt="غرفة الانتظار"')).toBe(1);
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('href="/ar/pictures"');
+    // The header stays as short as it is.
+    expect(html).not.toContain('href="#pictures"');
+  });
+
+  it('shows at most five of them there', () => {
+    const pictures = Array.from({ length: 12 }, (_, index) => ({
+      ...PICTURE,
+      id: `${PICTURE.id.slice(0, -2)}${String(index + 10)}`,
+    }));
+    const html = render({ ...PRACTICE, pictures }, 'en');
+    expect(count(html, '<img')).toBe(1 + 5);
+    expect(html).toContain('All ١٢ pictures');
   });
 
   it('leads to the page about a doctor only where there is one (BR-24)', () => {

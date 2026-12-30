@@ -8,6 +8,8 @@ import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
 import { MAX_DOCTOR_PROFILES } from './domain/doctor-profile.rules.js';
+import type { PictureColumns } from '../pictures/picture.dto.js';
+import type { ObjectStorage } from '../storage/object-storage.js';
 import { CONSENT_END_AUDIT } from './consent-end.js';
 import { DoctorProfiles, PROFILE_AUDIT } from './doctor-profiles.service.js';
 
@@ -19,6 +21,7 @@ const OMAR = '70000000-0000-4000-8000-000000000002';
 const NEW_DOCTOR = '70000000-0000-4000-8000-000000000003';
 const UNKNOWN = '70000000-0000-4000-8000-0000000000ff';
 const ACTOR = { userId: `user-${MANAGER}`, sessionId: 's', amr: ['pwd', 'otp'] };
+const PHOTO = { id: 'photo-lina', width: 512, height: 512, widths: [96, 256, 512] };
 
 interface Doctor {
   readonly id: string;
@@ -29,7 +32,8 @@ interface Doctor {
   languages: string[];
   hiddenAt: Date | null;
   readonly membership: { readonly id: string; readonly status: string } | null;
-  consents: { readonly id: string }[];
+  consents: { readonly type: string; readonly pictureId: string | null }[];
+  readonly pictures: readonly PictureColumns[];
   /** The page about the doctor (doctor-pages.service.ts). */
   about?: unknown;
   focusAreas?: unknown;
@@ -59,7 +63,11 @@ function setUp({
       languages: ['ar', 'en'],
       hiddenAt: null,
       membership: { id: 'membership-lina', status: 'ACTIVE' },
-      consents: [{ id: 'consent-lina' }],
+      consents: [
+        { type: 'PHOTO', pictureId: PHOTO.id },
+        { type: 'PUBLIC_PROFILE', pictureId: null },
+      ],
+      pictures: [PHOTO],
       about: { en: 'Welcome' },
       pageRevision: 2,
       pageAgreedRevision: 1,
@@ -74,6 +82,7 @@ function setUp({
       hiddenAt: new Date('2026-11-20T00:00:00Z'),
       membership: { id: 'membership-old', status: 'DISABLED' },
       consents: [],
+      pictures: [],
     },
   ];
   const byId = (id: string): Doctor | undefined => doctors.find((doctor) => doctor.id === id);
@@ -128,8 +137,19 @@ function setUp({
       }),
       // A new profile is shown until hidden: the database default of hidden_at.
       create: vi.fn(
-        ({ data }: { data: Omit<Doctor, 'id' | 'membership' | 'consents' | 'hiddenAt'> }) => {
-          doctors.push({ id: NEW_DOCTOR, ...data, hiddenAt: null, membership: null, consents: [] });
+        ({
+          data,
+        }: {
+          data: Omit<Doctor, 'id' | 'membership' | 'consents' | 'pictures' | 'hiddenAt'>;
+        }) => {
+          doctors.push({
+            id: NEW_DOCTOR,
+            ...data,
+            hiddenAt: null,
+            membership: null,
+            consents: [],
+            pictures: [],
+          });
           return Promise.resolve({ id: NEW_DOCTOR });
         },
       ),
@@ -166,6 +186,7 @@ function setUp({
     relay as unknown as IntegrationRelay,
     audit as unknown as PracticeAudit,
     new FixedClock(NOW),
+    { configured: true } as ObjectStorage,
   );
   const inPractice = <T>(work: () => Promise<T>) =>
     cls.run(() => {
@@ -186,6 +207,7 @@ describe('DoctorProfiles (M03 part 2b)', () => {
     const list = await inPractice(() => profiles.list());
     expect(list.locales).toEqual(['ar', 'en']);
     expect(list.defaultLocale).toBe('ar');
+    expect(list.uploads).toBe(true);
     expect(list.doctors).toEqual([
       {
         id: LINA,
@@ -200,6 +222,7 @@ describe('DoctorProfiles (M03 part 2b)', () => {
         membershipId: 'membership-lina',
         // Practice management changed it since the doctor agreed.
         page: 'WAITING',
+        photo: { state: 'AGREED', picture: PHOTO },
       },
       {
         id: OMAR,
@@ -213,6 +236,7 @@ describe('DoctorProfiles (M03 part 2b)', () => {
         // A deactivated member is no longer this doctor's account.
         membershipId: null,
         page: 'NONE',
+        photo: { state: 'NONE', picture: null },
       },
     ]);
   });

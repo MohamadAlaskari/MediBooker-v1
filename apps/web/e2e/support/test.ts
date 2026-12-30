@@ -18,12 +18,25 @@ async function settled(page: Page): Promise<void> {
     ),
   );
   // GSAP moves an element by its own style, which the document counts as no animation (ADR 0008).
-  // What waits to be scrolled into view stays as it is, so the end is that nothing changes any more.
+  // It notices a section that came into view, or a window of another size, only a moment later. So
+  // what stands high enough in the window to show (reveal.tsx) has to be there completely; what
+  // waits further down stays as it is, and the end is that nothing changes any more.
   await page.evaluate(async () => {
+    const moving = (): HTMLElement[] =>
+      Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]')).filter(
+        (element) => element.style.opacity !== '' && element.getClientRects().length > 0,
+      );
     const shown = (): string =>
-      Array.from(document.querySelectorAll<HTMLElement>('[style*="opacity"]'))
+      moving()
         .map(({ style }) => style.opacity)
         .join();
+    const isDue = (element: HTMLElement): boolean => {
+      const { transform } = getComputedStyle(element);
+      const moved = transform === 'none' ? 0 : new DOMMatrix(transform).m42;
+      const top = element.getBoundingClientRect().top - moved;
+      return Number(element.style.opacity) < 1 && top < window.innerHeight * 0.9;
+    };
+    const latest = performance.now() + 2000;
     const twoFrames = (): Promise<void> =>
       new Promise((resolve) => {
         requestAnimationFrame(() => {
@@ -36,7 +49,7 @@ async function settled(page: Page): Promise<void> {
     do {
       before = shown();
       await twoFrames();
-    } while (before !== shown());
+    } while (before !== shown() || (moving().some(isDue) && performance.now() < latest));
   });
 }
 
@@ -136,7 +149,13 @@ export const test = base.extend<{ pageChecks: undefined }>({
           await route.abort('connectionreset');
           return;
         }
-        differences.push(...differencesFromContract(request, answer.status(), await answer.text()));
+        differences.push(
+          ...differencesFromContract(request, {
+            status: answer.status(),
+            type: answer.headers()['content-type'],
+            text: await answer.text(),
+          }),
+        );
         await route.fulfill({ response: answer });
       });
       const violations: string[] = [];

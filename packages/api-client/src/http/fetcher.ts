@@ -82,7 +82,17 @@ function errorOf(response: Response, text: string): ApiError {
   });
 }
 
+/** One call's own options, besides those of fetch. */
+export interface ApiRequestInit extends RequestInit {
+  /** Instead of the client's: a picture takes longer to send than a question. */
+  readonly timeoutMs?: number;
+}
+
 async function readResponse<T>(response: Response): Promise<T> {
+  // A picture is the one answer that is not JSON.
+  if (response.ok && response.headers.get('content-type')?.startsWith('image/') === true) {
+    return (await response.blob()) as T;
+  }
   const text = await response.text();
   if (!response.ok) throw errorOf(response, text);
   if (text === '') return undefined as T;
@@ -99,12 +109,15 @@ async function readResponse<T>(response: Response): Promise<T> {
 }
 
 /**
- * The mutator of the generated client. Resolves with the parsed body, or undefined for an empty
- * one, and throws an ApiError on any failure (05 §1.6). A cancel by the caller stays an abort, so
- * TanStack Query recognises it.
+ * The mutator of the generated client. Resolves with the parsed body, a picture as a Blob, or
+ * undefined for an empty one, and throws an ApiError on any failure (05 §1.6). A cancel by the
+ * caller stays an abort, so TanStack Query recognises it.
  */
-export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const { baseUrl, credentials, getHeaders, timeoutMs, fetch } = config;
+export async function apiFetch<T>(
+  url: string,
+  { timeoutMs = config.timeoutMs, ...init }: ApiRequestInit = {},
+): Promise<T> {
+  const { baseUrl, credentials, getHeaders, fetch } = config;
   const headers = new Headers(await getHeaders());
   new Headers(init.headers).forEach((value, name) => {
     headers.set(name, value);

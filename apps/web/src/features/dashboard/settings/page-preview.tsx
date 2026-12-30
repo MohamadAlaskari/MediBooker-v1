@@ -82,7 +82,12 @@ export function PagePreview(): ReactNode {
             setPresses((count) => count + 1);
           }}
         >
-          <PracticePage practice={preview.data} locale={locale} base={`/${locale}`} />
+          <PracticePage
+            practice={preview.data}
+            locale={locale}
+            base={`/${locale}`}
+            files={{ of: 'team', practiceId }}
+          />
         </div>
       )}
       <p

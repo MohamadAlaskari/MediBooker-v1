@@ -40,6 +40,11 @@ export const ERROR_CATALOG = {
     title: 'Too many open invitations, or sends of this one',
   },
   DOCTOR_LIMIT_REACHED: { status: 409, title: 'The practice has as many doctors as it can' },
+  DOCTOR_WITHOUT_ACCOUNT: {
+    status: 409,
+    title: 'No account is this doctor, so nobody could agree to a photo',
+  },
+  PICTURE_LIMIT_REACHED: { status: 409, title: 'The practice page has as many pictures as it can' },
   PRACTICE_PAGE_INCOMPLETE: {
     status: 409,
     title: 'The practice page misses a legal page it needs before it is public',
@@ -59,7 +64,9 @@ export const ERROR_CATALOG = {
   INVALID_STATUS_TRANSITION: { status: 409, title: 'Invalid status transition' },
   IDEMPOTENCY_KEY_REUSED: { status: 409, title: 'Idempotency key used for another request' },
   PAYLOAD_TOO_LARGE: { status: 413, title: 'Payload too large' },
+  PICTURE_TOO_LARGE: { status: 413, title: 'The picture has too many bytes or pixels' },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'Unsupported media type' },
+  PICTURE_NOT_SUPPORTED: { status: 415, title: 'Not a picture the API can take' },
   RATE_LIMITED: { status: 429, title: 'Too many requests' },
   JOIN_LIMIT_REACHED: { status: 429, title: 'Too many new practices in a day' },
   INTERNAL_ERROR: { status: 500, title: 'Internal error' },

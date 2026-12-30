@@ -13,10 +13,21 @@ interface Operation {
   readonly path: RegExp;
   readonly body: zod.ZodType | undefined;
   readonly answer: zod.ZodType | undefined;
+  /** The media types it takes, and gives where it succeeds: a picture is bytes and has no schema. */
+  readonly takes: readonly string[];
+  readonly gives: readonly string[];
+}
+
+type Content = Readonly<Record<string, unknown>>;
+
+interface OpenApiOperation {
+  readonly operationId: string;
+  readonly requestBody?: { readonly content: Content };
+  readonly responses: Readonly<Record<string, { readonly content?: Content }>>;
 }
 
 interface OpenApi {
-  readonly paths: Readonly<Record<string, Readonly<Record<string, { operationId: string }>>>>;
+  readonly paths: Readonly<Record<string, Readonly<Record<string, OpenApiOperation>>>>;
 }
 
 const SCHEMAS = generated as unknown as Readonly<Record<string, zod.ZodType | undefined>>;
@@ -30,11 +41,15 @@ function schemaName(operationId: string, part: 'Body' | 'Response'): string {
 }
 
 const OPERATIONS: readonly Operation[] = Object.entries(OPEN_API.paths).flatMap(([path, methods]) =>
-  Object.entries(methods).map(([method, { operationId }]) => ({
+  Object.entries(methods).map(([method, { operationId, requestBody, responses }]) => ({
     method: method.toUpperCase(),
     path: new RegExp(`^${path.replaceAll(/\{[^}]+\}/g, '[^/]+')}$`),
     body: SCHEMAS[schemaName(operationId, 'Body')],
     answer: SCHEMAS[schemaName(operationId, 'Response')],
+    takes: Object.keys(requestBody?.content ?? {}),
+    gives: Object.entries(responses).flatMap(([status, { content }]) =>
+      status.startsWith('2') ? Object.keys(content ?? {}) : [],
+    ),
   })),
 );
 
@@ -60,7 +75,18 @@ function issuesOf(schema: zod.ZodType, value: unknown): string | undefined {
   return parsed.success ? undefined : zod.prettifyError(parsed.error);
 }
 
-function answerIssues(operation: Operation, status: number, text: string): string | undefined {
+/** A media type the operation does not know; what carries none has nothing in it. */
+function typeIssue(known: readonly string[], header: string | undefined): string | undefined {
+  const [type = ''] = (header ?? '').split(';');
+  return type === '' || known.length === 0 || known.includes(type) ? undefined : `as ${type}`;
+}
+
+function answerIssues(
+  operation: Operation,
+  status: number,
+  type: string | undefined,
+  text: string,
+): string | undefined {
   const isSuccess = status >= 200 && status < 300;
   if (!isSuccess) {
     const issues = issuesOf(PROBLEM, jsonOf(text));
@@ -70,14 +96,13 @@ function answerIssues(operation: Operation, status: number, text: string): strin
   }
   // A void schema has nothing to say about an answer without a body.
   if (operation.answer === undefined || text === '') return undefined;
-  return issuesOf(operation.answer, jsonOf(text));
+  return typeIssue(operation.gives, type) ?? issuesOf(operation.answer, jsonOf(text));
 }
 
 /** What differs from the contract in one request and its answer, in words. */
 export function differencesFromContract(
   request: Request,
-  status: number,
-  text: string,
+  { status, type, text }: { status: number; type: string | undefined; text: string },
 ): readonly string[] {
   const { pathname } = new URL(request.url());
   const name = `${request.method()} ${pathname}`;
@@ -86,8 +111,9 @@ export function differencesFromContract(
   );
   if (operation === undefined) return [`${name}: the API has no such route`];
   const sent =
-    operation.body === undefined ? undefined : issuesOf(operation.body, request.postDataJSON());
-  const answered = answerIssues(operation, status, text);
+    typeIssue(operation.takes, request.headers()['content-type']) ??
+    (operation.body === undefined ? undefined : issuesOf(operation.body, request.postDataJSON()));
+  const answered = answerIssues(operation, status, type, text);
   return [
     ...(sent === undefined ? [] : [`${name} sent: ${sent}`]),
     ...(answered === undefined ? [] : [`${name} answered ${String(status)}: ${answered}`]),

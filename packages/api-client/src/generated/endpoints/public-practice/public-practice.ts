@@ -168,6 +168,114 @@ export function useGetInstallation<TData = Awaited<ReturnType<typeof getInstalla
 
 
 
+export const getGetInstallationLogoFileUrl = (pictureId: string,
+    width: number,) => {
+
+
+
+
+  return `/api/v1/public/installation/logo/${pictureId}/${width}`
+}
+
+/**
+ * @summary One file of the logo of the practice served here
+ */
+export const getInstallationLogoFile = async (pictureId: string,
+    width: number, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetInstallationLogoFileUrl(pictureId,width),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInstallationLogoFileQueryKey = (pictureId: string,
+    width: number,) => {
+    return [
+    `/api/v1/public/installation/logo/${pictureId}/${width}`
+    ] as const;
+    }
+
+
+export const getGetInstallationLogoFileQueryOptions = <TData = Awaited<ReturnType<typeof getInstallationLogoFile>>, TError = ErrorType<ProblemDetailsDto>>(pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInstallationLogoFileQueryKey(pictureId,width);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstallationLogoFile>>> = ({ signal }) => getInstallationLogoFile(pictureId,width, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: pictureId !== null && pictureId !== undefined && width !== null && width !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInstallationLogoFileQueryResult = NonNullable<Awaited<ReturnType<typeof getInstallationLogoFile>>>
+export type GetInstallationLogoFileQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useGetInstallationLogoFile<TData = Awaited<ReturnType<typeof getInstallationLogoFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ pictureId: string,
+    width: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstallationLogoFile>>,
+          TError,
+          Awaited<ReturnType<typeof getInstallationLogoFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstallationLogoFile<TData = Awaited<ReturnType<typeof getInstallationLogoFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInstallationLogoFile>>,
+          TError,
+          Awaited<ReturnType<typeof getInstallationLogoFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInstallationLogoFile<TData = Awaited<ReturnType<typeof getInstallationLogoFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One file of the logo of the practice served here
+ */
+
+export function useGetInstallationLogoFile<TData = Awaited<ReturnType<typeof getInstallationLogoFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstallationLogoFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInstallationLogoFileQueryOptions(pictureId,width,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export const getListPublicPracticesUrl = (params?: ListPublicPracticesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -384,6 +492,122 @@ export function useGetPublicPractice<TData = Awaited<ReturnType<typeof getPublic
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicPracticeQueryOptions(slug,headers,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPublicPictureFileUrl = (slug: string,
+    pictureId: string,
+    width: number,) => {
+
+
+
+
+  return `/api/v1/public/practices/${slug}/pictures/${pictureId}/${width}`
+}
+
+/**
+ * @summary One file of a picture on the public page of a practice
+ */
+export const getPublicPictureFile = async (slug: string,
+    pictureId: string,
+    width: number, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetPublicPictureFileUrl(slug,pictureId,width),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicPictureFileQueryKey = (slug: string,
+    pictureId: string,
+    width: number,) => {
+    return [
+    `/api/v1/public/practices/${slug}/pictures/${pictureId}/${width}`
+    ] as const;
+    }
+
+
+export const getGetPublicPictureFileQueryOptions = <TData = Awaited<ReturnType<typeof getPublicPictureFile>>, TError = ErrorType<ProblemDetailsDto>>(slug: string,
+    pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicPictureFileQueryKey(slug,pictureId,width);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicPictureFile>>> = ({ signal }) => getPublicPictureFile(slug,pictureId,width, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slug !== null && slug !== undefined && pictureId !== null && pictureId !== undefined && width !== null && width !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicPictureFileQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicPictureFile>>>
+export type GetPublicPictureFileQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useGetPublicPictureFile<TData = Awaited<ReturnType<typeof getPublicPictureFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    pictureId: string,
+    width: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPictureFile>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPictureFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicPictureFile<TData = Awaited<ReturnType<typeof getPublicPictureFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicPictureFile>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicPictureFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicPictureFile<TData = Awaited<ReturnType<typeof getPublicPictureFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One file of a picture on the public page of a practice
+ */
+
+export function useGetPublicPictureFile<TData = Awaited<ReturnType<typeof getPublicPictureFile>>, TError = ErrorType<ProblemDetailsDto>>(
+ slug: string,
+    pictureId: string,
+    width: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicPictureFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicPictureFileQueryOptions(slug,pictureId,width,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

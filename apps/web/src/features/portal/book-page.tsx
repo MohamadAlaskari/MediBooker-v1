@@ -356,7 +356,7 @@ export function BookPage({ slug }: { readonly slug: string }): ReactNode {
         display: freeTimes('serviceOption', { name: isolate(name ?? ''), duration }),
       };
     });
-    const { numberingSystem, hourCycle, timeZone, today, weekStart, team, phone } = practice.data;
+    const { numberingSystem, hourCycle, timeZone, today, weekStart, phone } = practice.data;
     return (
       <>
         <PageHeading
@@ -375,7 +375,7 @@ export function BookPage({ slug }: { readonly slug: string }): ReactNode {
             today={today}
             weekStart={weekStart}
             services={offers}
-            doctors={doctorsOf(team, locale)}
+            doctors={doctorsOf(practice.data, locale)}
             phone={phone}
             // This page has no section heading above the chooser.
             dayHeadingLevel="h2"

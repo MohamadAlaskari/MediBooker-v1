@@ -36,6 +36,15 @@ enum StaffConsentType {
   @@map("staff_consent_type")
 }
 
+/// What a picture is for: the practice's page, a doctor's photo, or the logo (ADR 0018).
+enum PictureKind {
+  GALLERY
+  DOCTOR_PHOTO
+  LOGO
+
+  @@map("picture_kind")
+}
+
 /// Why a provider is away. No value says anything about health (BR-06).
 enum AvailabilityExceptionReason {
   VACATION
@@ -201,6 +210,41 @@ model PracticeTheme {
   @@map("practice_themes")
 }
 
+/// A picture of the practice's page, a doctor's photo or the logo (BR-22 to BR-24, ADR 0018). Its
+/// files stand in the object storage under pictures/<id>/<width>, and this row is the only list of
+/// them: it stays until they are deleted. Shown only while it is stored and not removed, a doctor's
+/// photo only with the person's consent to exactly this one.
+model Picture {
+  /// class: personal (a doctor's photo; every other picture is public)
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// class: public
+  kind          PictureKind
+  /// class: personal (whose photo it is; exactly with DOCTOR_PHOTO)
+  staffMemberId String?     @map("staff_member_id") @db.Uuid
+  /// class: public (per locale: what the picture shows; only with GALLERY)
+  alt           Json        @default("{}")
+  /// class: public (its place on the page; only with GALLERY)
+  sortOrder     Int         @default(0) @map("sort_order") @db.SmallInt
+  /// class: public (pixels of the largest file)
+  width         Int
+  /// class: public (pixels of the largest file)
+  height        Int
+  /// class: public (the width of each file; the largest is width)
+  widths        Int[]
+  /// class: public
+  createdAt     DateTime    @map("created_at") @db.Timestamptz(3)
+  /// class: public (when all its files stood in the storage; until then it is not a picture yet)
+  storedAt      DateTime?   @map("stored_at") @db.Timestamptz(3)
+  /// class: personal (when it was taken away; its files are deleted next, then this row)
+  removedAt     DateTime?   @map("removed_at") @db.Timestamptz(3)
+
+  staffMember StaffMember? @relation(fields: [staffMemberId], references: [id], onDelete: Restrict)
+
+  @@unique([kind], map: "pictures_logo_key", where: raw("((kind = 'LOGO'::picture_kind) AND (stored_at IS NOT NULL) AND (removed_at IS NULL))"))
+  @@unique([staffMemberId], map: "pictures_doctor_photo_key", where: raw("((kind = 'DOCTOR_PHOTO'::picture_kind) AND (stored_at IS NOT NULL) AND (removed_at IS NULL))"))
+  @@map("pictures")
+}
+
 /// A bookable service. Names, durations and descriptions are public on the practice page.
 model Service {
   /// class: public
@@ -278,6 +322,7 @@ model StaffMember {
   slots                  Slot[]
   membership             Membership?
   invitations            StaffInvitation[]
+  pictures               Picture[]
 
   @@map("staff_members")
 }
@@ -299,6 +344,8 @@ model StaffConsent {
   withdrawnAt   DateTime?        @map("withdrawn_at") @db.Timestamptz(3)
   /// class: personal (the membership whose account gave it, as proof; null before M03 part 2b)
   givenById     String?          @map("given_by_membership_id") @db.Uuid
+  /// class: personal (the photo the person agreed to, exactly with PHOTO; it outlives the picture)
+  pictureId     String?          @map("picture_id") @db.Uuid
 
   staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Restrict)
   givenBy     Membership? @relation(fields: [givenById], references: [id], onDelete: SetNull)

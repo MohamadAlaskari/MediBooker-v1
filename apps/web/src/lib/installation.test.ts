@@ -1,26 +1,6 @@
 import type { PublicInstallationDto } from '@medibooker/api-client';
 import { describe, expect, it } from 'vitest';
-import { installationOf, offeredLocalesOf } from './installation';
-
-describe('offeredLocalesOf (M01)', () => {
-  it("keeps the practice's languages in the product's order, with its default", () => {
-    expect(offeredLocalesOf({ supportedLocales: ['en', 'ar'], defaultLocale: 'en' })).toEqual({
-      locales: ['ar', 'en'],
-      defaultLocale: 'en',
-    });
-  });
-
-  it('leaves out a language this web server has no texts for, also as the default', () => {
-    expect(offeredLocalesOf({ supportedLocales: ['fr', 'de'], defaultLocale: 'fr' })).toEqual({
-      locales: ['de'],
-      defaultLocale: 'de',
-    });
-  });
-
-  it('is undefined without any, so that nobody is led to a page that is not there', () => {
-    expect(offeredLocalesOf({ supportedLocales: ['fr'], defaultLocale: 'fr' })).toBeUndefined();
-  });
-});
+import { installationOf } from './installation';
 
 describe('installationOf (ADR 0016)', () => {
   const PRACTICE: PublicInstallationDto = {
@@ -31,7 +11,7 @@ describe('installationOf (ADR 0016)', () => {
     locale: 'en',
     defaultLocale: 'ar',
     supportedLocales: ['ar', 'en'],
-    theme: { preset: 'TEAL', scale: [], adjusted: false, initials: 'AN' },
+    theme: { preset: 'TEAL', scale: [], adjusted: false, initials: 'AN', logo: null },
   } as unknown as PublicInstallationDto;
 
   it('gives the frames what they show', () => {
@@ -39,10 +19,17 @@ describe('installationOf (ADR 0016)', () => {
       id: PRACTICE.id,
       name: 'Al Noor Medical Centre',
       initials: 'AN',
+      logo: null,
       published: true,
       locales: ['ar', 'en'],
       defaultLocale: 'ar',
     });
+  });
+
+  it('gives them the logo at the address that needs no public page', () => {
+    const picture = { id: PRACTICE.id, width: 240, height: 80, widths: [240] };
+    const { logo } = installationOf({ ...PRACTICE, theme: { ...PRACTICE.theme, logo: picture } });
+    expect(logo?.src).toBe(`/api/v1/public/installation/logo/${PRACTICE.id}/240`);
   });
 
   it('offers every language where the practice names none that is known here', () => {

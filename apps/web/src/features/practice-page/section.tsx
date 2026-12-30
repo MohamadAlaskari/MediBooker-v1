@@ -8,6 +8,10 @@ interface PageSectionProps {
   readonly subtitle?: string;
   /** The sections alternate between the page's ground and a card's surface. */
   readonly tone?: 'canvas' | 'surface';
+  /** Goes on in the band of the section above, which has the same tone. */
+  readonly continues?: boolean;
+  /** At the end of the heading's line, level with its words. */
+  readonly action?: ReactNode;
   /** What stands beside the heading and its words on a desktop, and below them elsewhere. */
   readonly aside?: ReactNode;
   readonly children: ReactNode;
@@ -22,6 +26,8 @@ export function PageSection({
   title,
   subtitle,
   tone = 'canvas',
+  continues = false,
+  action,
   aside,
   children,
 }: PageSectionProps): ReactNode {
@@ -33,7 +39,8 @@ export function PageSection({
       aria-labelledby={headingId}
       tabIndex={-1}
       className={cn(
-        'scroll-mt-16 py-12 outline-none desktop:py-16',
+        'scroll-mt-16 pb-12 outline-none desktop:pb-16',
+        !continues && 'pt-12 desktop:pt-16',
         tone === 'surface' && 'bg-bg-surface',
       )}
     >
@@ -45,12 +52,17 @@ export function PageSection({
           )}
         >
           <div>
-            <h2 id={headingId} className="text-heading-h1 text-balance text-text-primary">
-              {title}
-            </h2>
-            {subtitle === undefined ? null : (
-              <p className="mt-2 text-body-default text-text-secondary">{subtitle}</p>
-            )}
+            <div className="flex items-end justify-between gap-6">
+              <div className="min-w-0">
+                <h2 id={headingId} className="text-heading-h1 text-balance text-text-primary">
+                  {title}
+                </h2>
+                {subtitle === undefined ? null : (
+                  <p className="mt-2 text-body-default text-text-secondary">{subtitle}</p>
+                )}
+              </div>
+              {action}
+            </div>
             <div className={hasAside ? 'mt-4' : 'mt-6'}>{children}</div>
           </div>
           {aside}

@@ -48,6 +48,8 @@ export const ERROR_CODES = [
   'CLUSTER_TLS_REQUIRED',
   'ROLE_MISSING',
   'TEMPLATE_STALE',
+  // The seed: the file storage did not take a demo picture
+  'STORAGE_FAILED',
   // Verification
   'SCHEMA_DRIFT',
   'DATABASE_ACL_INVALID',

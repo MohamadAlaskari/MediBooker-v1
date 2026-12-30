@@ -44,6 +44,10 @@ const client = {
       Promise.resolve(ROWS.team.find(({ id }) => id === where.id) ?? null),
   },
   membership: { findFirst: () => Promise.resolve(ROWS.receptionTeam ? { id: PRACTICE_A } : null) },
+  picture: {
+    findMany: () => Promise.resolve(ROWS.pictures),
+    findFirst: () => Promise.resolve(ROWS.logo),
+  },
 };
 
 const PUBLISHED_SLUGS = ['al-noor', 'lindenhof', 'the-third'];
@@ -349,7 +353,7 @@ describe('GET /api/v1/public/installation without a database (M01)', () => {
           customColor: null,
           scale: [],
           adjusted: false,
-          logoUrl: null,
+          logo: ROWS.logo,
           initials: 'من',
         },
       });

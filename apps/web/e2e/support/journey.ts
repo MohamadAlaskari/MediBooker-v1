@@ -3,6 +3,7 @@
  */
 import { messages } from '@medibooker/i18n';
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import { createTranslator } from 'next-intl';
 import { API_STUB_PORT } from './ports';
 import { PRACTICE_ID, PRACTICES } from './practices';
 import { expect } from './test';
@@ -32,6 +33,11 @@ export function startOf(message: string): string {
 
 export function filled(message: string, values: Readonly<Record<string, string>>): string {
   return message.replaceAll(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');
+}
+
+/** The messages as a screen shows them, also those with a case for each number. */
+export function wordsIn(locale: Locale) {
+  return createTranslator({ locale, messages: messages[locale] });
 }
 
 /** The words of one case of an ICU select, as a screen shows them. */

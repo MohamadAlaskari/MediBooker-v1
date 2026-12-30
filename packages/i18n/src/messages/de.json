@@ -5,7 +5,11 @@
     "poweredBy": "Powered by {product}",
     "tryAgainIn": "Sie können es in {seconds, plural, one {# Sekunde} other {# Sekunden}} erneut versuchen.",
     "menu": "Menü",
-    "closeMenu": "Menü schließen"
+    "closeMenu": "Menü schließen",
+    "picturePosition": "Bild {position} von {count}",
+    "previousPicture": "Vorheriges Bild",
+    "nextPicture": "Nächstes Bild",
+    "closePicture": "Schließen"
   },
   "app": {
     "tagline": "Online-Termine für Arztpraxen.",
@@ -60,6 +64,10 @@
     "ALREADY_INVITED": "Für diese Adresse gibt es bereits eine offene Einladung. Sie können sie in der Liste der Einladungen erneut senden.",
     "INVITATION_LIMIT_REACHED": "Es gibt zu viele offene Einladungen, oder diese wurde zu oft gesendet. Ziehen Sie Einladungen zurück, die nicht mehr benötigt werden.",
     "DOCTOR_LIMIT_REACHED": "Die Praxis hat bereits die maximale Zahl an Arztprofilen.",
+    "DOCTOR_WITHOUT_ACCOUNT": "Mit diesem Profil ist kein Konto verbunden. Nur die Ärztin oder der Arzt selbst kann einem Foto zustimmen, dafür braucht es zuerst ein Konto.",
+    "PICTURE_LIMIT_REACHED": "Ihre Seite hat so viele Bilder, wie sie haben kann. Entfernen Sie eines, um ein anderes hinzuzufügen.",
+    "PICTURE_TOO_LARGE": "Dieses Bild ist zu groß. Wählen Sie eines mit höchstens 10 MB.",
+    "PICTURE_NOT_SUPPORTED": "Diese Datei kann nicht verwendet werden. Wählen Sie ein Bild als JPEG, PNG oder WebP.",
     "AUDIT_EXPORT_TOO_LARGE": "Mehr als {max, number} Einträge für einen Export. Wählen Sie weniger Tage oder engere Filter.",
     "SLOT_HAS_APPOINTMENT": "Zu dieser Zeit ist ein Termin gebucht. Bitte sagen Sie ihn zuerst ab oder verschieben Sie ihn."
   },
@@ -116,6 +124,14 @@
     },
     "about": {
       "title": "Über uns"
+    },
+    "pictures": {
+      "title": "Ein Blick in die Praxis",
+      "subtitle": "So sieht es bei uns aus.",
+      "all": "{count, plural, =2 {Beide Bilder} other {Alle {total} Bilder}}",
+      "back": "Zurück zur Praxisseite",
+      "count": "{count, plural, one {Ein Bild. Wählen Sie es aus, um es größer zu sehen.} other {{total} Bilder. Wählen Sie eines aus, um es größer zu sehen.}}",
+      "metaDescription": "Bilder von {name}: So sieht es bei uns aus."
     },
     "steps": {
       "title": "Ihr Termin in drei Schritten",
@@ -1099,6 +1115,43 @@
       "remove": "Entfernen",
       "cancel": "Abbrechen"
     },
+    "pictures": {
+      "title": "Bilder",
+      "body": "Bis zu {max}. Das erste steht ganz oben auf Ihrer Seite. Änderungen hier sind sofort auf Ihrer Seite.",
+      "drop": "Bilder hierher ziehen oder Dateien auswählen",
+      "uploadingOne": "Bild wird hochgeladen …",
+      "uploading": "Bild {number} von {count} wird hochgeladen …",
+      "addedNews": "{count, plural, one {Das Bild wurde hinzugefügt.} other {{total} Bilder wurden hinzugefügt.}} Auf Ihrer Seite steht ein Bild erst, wenn Sie es beschrieben haben.",
+      "refusedOne": "„{name}“ wurde nicht hinzugefügt",
+      "refusedMany": "{names} wurden nicht hinzugefügt",
+      "rules": "Nur Räume und Menschen, die zugestimmt haben, niemals Patientinnen und Patienten. Ort und Zeit der Aufnahme werden entfernt.",
+      "full": "Sie haben {max} von {max} Bildern. Entfernen Sie eines, um ein anderes hinzuzufügen.",
+      "empty": "Noch keine Bilder. Das erste ersetzt die Zeichnung oben auf Ihrer Seite.",
+      "atTop": "Ganz oben auf der Seite",
+      "noDescription": "Noch ohne Beschreibung",
+      "notOnPage": "Erst mit Beschreibung auf Ihrer Seite zu sehen",
+      "unnamed": "Bild {number}",
+      "editTitle": "Bild bearbeiten",
+      "editBody": "Änderungen hier sind sofort auf Ihrer Seite.",
+      "descriptionHint": "Für Menschen, die das Bild nicht sehen können. Sie steht auch unter dem Bild.",
+      "descriptionMissing": "Bitte beschreiben Sie das Bild in dieser Sprache. Die Beschreibung erscheint auch dort, wo eine Übersetzung fehlt.",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "savedNews": "Die Beschreibung wurde gespeichert.",
+      "remove": "Entfernen",
+      "removeTitle": "Dieses Bild entfernen?",
+      "removeBody": "Es verschwindet sofort von Ihrer Seite, und seine Datei wird gelöscht. Das lässt sich nicht rückgängig machen.",
+      "removeConfirm": "Bild entfernen",
+      "removeKeep": "Behalten",
+      "removedNews": "Das Bild wurde entfernt."
+    },
+    "upload": {
+      "hint": "JPEG, PNG oder WebP · bis 10 MB",
+      "tooManyPixels": "Dieses Bild hat zu viele Pixel. Speichern Sie es mit höchstens 4000 Pixeln an der längeren Seite und laden Sie es erneut hoch.",
+      "notVisible": "Dieses Logo ist auf hellem Grund nicht zu sehen. Wählen Sie eine andere Version davon.",
+      "noStorageTitle": "Bilder können noch nicht hochgeladen werden",
+      "noStorageBody": "Dieses System hat noch keinen Dateispeicher. Wer es betreibt, kann ihn einrichten."
+    },
     "pageIcons": {
       "stethoscope": "Stethoskop",
       "heart-pulse": "Herz",
@@ -1154,7 +1207,7 @@
       "statusTitle": "Statusfarben bleiben gleich",
       "statusBody": "Rot, Orange und Grün behalten ihre Bedeutung.",
       "initialsTitle": "Initialen",
-      "initialsBody": "Stehen auf jeder Seite neben dem Namen Ihrer Praxis.",
+      "initialsBody": "Stehen neben dem Namen Ihrer Praxis, solange es kein Logo gibt, und in E-Mails.",
       "initials": "Initialen",
       "initialsHint": "Ein oder zwei Buchstaben. Bleibt das Feld leer, gelten die Anfangsbuchstaben des Namens.",
       "initialsInvalid": "Bitte geben Sie ein oder zwei Buchstaben oder Ziffern ein.",
@@ -1168,6 +1221,20 @@
       "today": "Heute",
       "reminders": "Erinnerungen",
       "hours": "Öffnungszeiten"
+    },
+    "logo": {
+      "title": "Logo",
+      "body": "Steht auf jeder Seite neben dem Namen Ihrer Praxis. Eine Änderung gilt sofort.",
+      "hint": "PNG mit durchsichtigem Hintergrund, JPEG oder WebP · bis 10 MB",
+      "upload": "Logo hochladen",
+      "replace": "Logo ersetzen",
+      "savedNews": "Ihr Logo steht jetzt auf jeder Seite.",
+      "remove": "Entfernen",
+      "removeTitle": "Ihr Logo entfernen?",
+      "removeBody": "An seiner Stelle stehen dann sofort auf jeder Seite Ihre Initialen, und seine Datei wird gelöscht.",
+      "removeConfirm": "Logo entfernen",
+      "removeKeep": "Behalten",
+      "removedNews": "Ihr Logo wurde entfernt."
     },
     "hoursForm": {
       "title": "Öffnungszeiten bearbeiten",
@@ -1380,6 +1447,7 @@
       "listing": "{listing, select, LISTED {Angezeigt} HIDDEN {Von der Praxisverwaltung ausgeblendet} other {Noch keine Einwilligung}}",
       "ownPage": "Eigene Seite",
       "ownPageState": "{state, select, WAITING {Eigene Seite: wartet auf Zustimmung} AGREED {Eigene Seite: zugestimmt} other {Keine eigene Seite}}",
+      "photoState": "{state, select, WAITING {Foto: wartet auf Zustimmung} AGREED {Foto: zugestimmt} other {Kein Foto}}",
       "ownPageNews": "Die Seite über {name} wurde gespeichert. Zu sehen ist sie erst, wenn die Ärztin oder der Arzt ihr unter „Mein öffentliches Profil“ zustimmt.",
       "ownPageGoneNews": "Es gibt keine Seite über {name} mehr.",
       "hide": "Ausblenden",
@@ -1389,7 +1457,7 @@
       "hiddenNews": "Das Profil von {name} ist nicht mehr auf der Praxisseite zu sehen.",
       "shownNews": "Das Profil von {name} ist wieder auf der Praxisseite zu sehen, sofern die Ärztin oder der Arzt eingewilligt hat.",
       "consentHintTitle": "Nur die Ärztin oder der Arzt entscheidet",
-      "consentHintBody": "Ein Profil und die eigene Seite erscheinen erst, wenn die Ärztin oder der Arzt unter „Mein öffentliches Profil“ eingewilligt hat. Die Praxisverwaltung kann ein Profil ausblenden, aber für niemanden einwilligen."
+      "consentHintBody": "Ein Profil, ein Foto und die eigene Seite erscheinen erst, wenn die Ärztin oder der Arzt unter „Mein öffentliches Profil“ eingewilligt hat. Die Praxisverwaltung kann ein Profil ausblenden, aber für niemanden einwilligen."
     },
     "profileForm": {
       "addTitle": "Arztprofil hinzufügen",
@@ -1446,6 +1514,22 @@
       "cancel": "Abbrechen",
       "save": "Speichern"
     },
+    "doctorPhoto": {
+      "title": "Foto von {name}",
+      "body": "Die Praxisseite zeigt es erst, wenn die Ärztin oder der Arzt ihm unter „Mein öffentliches Profil“ zugestimmt hat. Ohne Zustimmung wird es nach 30 Tagen gelöscht.",
+      "state": "{state, select, WAITING {Wartet auf Zustimmung} AGREED {Zugestimmt} other {Kein Foto}}",
+      "choose": "Foto auswählen",
+      "chooseOther": "Anderes Foto auswählen",
+      "savedNews": "Das Foto von {name} wurde gespeichert. Zu sehen ist es erst, wenn die Ärztin oder der Arzt ihm zugestimmt hat.",
+      "noAccountTitle": "Mit diesem Profil ist kein Konto verknüpft",
+      "noAccountBody": "Nur die Ärztin oder der Arzt selbst kann einem Foto zustimmen. Dafür braucht es zuerst ein Konto.",
+      "remove": "Foto entfernen",
+      "removeTitle": "Foto von {name} entfernen?",
+      "removeBody": "Es verschwindet sofort von Ihrer Seite, und seine Dateien werden gelöscht. Ein neues Foto braucht wieder die Zustimmung der Ärztin oder des Arztes.",
+      "removeKeep": "Behalten",
+      "removedNews": "Das Foto von {name} wurde entfernt.",
+      "close": "Schließen"
+    },
     "publicProfile": {
       "title": "Mein öffentliches Profil",
       "loading": "Ihr Profil wird geladen",
@@ -1468,7 +1552,7 @@
       "consentTitle": "Bevor Sie einwilligen",
       "consentGivenTitle": "Worin Sie eingewilligt haben",
       "consentIntro": "Mit Ihrer Einwilligung zeigt die öffentliche Seite der Praxis Ihr Profil:",
-      "consentFields": "Ihren Titel, Ihren Namen, Ihre Fachrichtung und die Sprachen, die Sie sprechen, ohne Foto;",
+      "consentFields": "Ihren Titel, Ihren Namen, Ihre Fachrichtung und die Sprachen, die Sie sprechen; ein Foto nur, wenn Sie ihm oben gesondert zustimmen;",
       "consentCorrections": "die Praxisverwaltung pflegt diese Angaben: Eine geänderte Fachrichtung oder Sprache ist sofort zu sehen; ändert sich Ihr Titel oder Ihr Name, fehlt Ihr Profil auf der Seite, bis Sie erneut einwilligen;",
       "consentPage": "gibt es einen Text über Sie, eine eigene Seite mit genau dem Text oben, in jeder dort gezeigten Sprache;",
       "consentPageChange": "was Sie dort selbst schreiben, ist zu sehen, sobald Sie es speichern; hat jemand anders den Text geändert, erst nach Ihrer Zustimmung;",
@@ -1482,6 +1566,28 @@
       "withdraw": "Meine Einwilligung widerrufen",
       "agreedNews": "Ihre Einwilligung wurde gespeichert.",
       "withdrawnNews": "Ihre Einwilligung wurde widerrufen. Die Praxisseite zeigt Ihr Profil nicht mehr an."
+    },
+    "myPhoto": {
+      "title": "Ihr Foto",
+      "none": "Ohne Foto stehen auf der Praxisseite Ihre Initialen. Ein Foto erscheint erst, wenn Sie ihm zugestimmt haben.",
+      "seen": "So sind Sie auf der Praxisseite zu sehen.",
+      "willBeSeen": "So werden Sie auf der Praxisseite zu sehen sein.",
+      "waiting": "Bis Sie zustimmen, sehen es nur Sie und die Praxisverwaltung. Ohne Ihre Zustimmung wird es nach 30 Tagen gelöscht.",
+      "choose": "Foto auswählen",
+      "chooseOther": "Anderes Foto auswählen",
+      "savedNews": "Ihr Foto wurde gespeichert. Zu sehen ist es erst, wenn Sie ihm zugestimmt haben.",
+      "consentTitle": "Wenn Sie diesem Foto zustimmen",
+      "consentWhere": "die öffentliche Seite der Praxis zeigt es neben Ihrem Namen: im Team, auf der Seite über Sie und bei der Wahl der Ärztin oder des Arztes;",
+      "consentPublic": "alle im Internet können es sehen und eine Kopie speichern;",
+      "consentThisOne": "das gilt nur für dieses Foto: Ein anderes braucht erneut Ihre Zustimmung;",
+      "consentWithdraw": "Sie können Ihre Einwilligung hier jederzeit widerrufen: Das Foto verschwindet sofort von der Seite und wird gelöscht;",
+      "consentCopies": "Kopien, die andere zuvor angefertigt haben, lassen sich nicht zurückholen; die Seite bittet Suchmaschinen, es nicht in ihrer Bildersuche zu zeigen;",
+      "consentWithout": "ohne Foto bleibt Ihr Profil mit Ihren Initialen auf der Seite.",
+      "later": "Zu sehen ist es erst, wenn Sie unten in Ihr Profil einwilligen.",
+      "agree": "Zustimmen und mein Foto zeigen",
+      "remove": "Foto entfernen",
+      "withdraw": "Widerrufen und mein Foto löschen",
+      "removedNews": "Ihr Foto wurde entfernt und gelöscht."
     }
   }
 }

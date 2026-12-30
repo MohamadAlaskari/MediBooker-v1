@@ -4,6 +4,7 @@ import {
   INSURANCE_TYPES,
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
+import { PictureDto } from '../pictures/picture.dto.js';
 import { PAGE_ICONS, type PageIconName } from '../practice-setup/domain/page-icons.js';
 
 /**
@@ -42,8 +43,12 @@ export class PublicThemeDto {
   @ApiProperty()
   readonly adjusted!: boolean;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Null until logos are stored' })
-  readonly logoUrl!: null;
+  @ApiProperty({
+    type: PictureDto,
+    nullable: true,
+    description: 'The logo beside the name; null: its letters stand there',
+  })
+  readonly logo!: PictureDto | null;
 
   @ApiProperty({
     type: String,
@@ -146,6 +151,15 @@ export class PublicPageItemDto {
   readonly text!: string | null;
 }
 
+/** A picture of the practice (M01 part 3): only one that says what it shows. */
+export class PublicPictureDto extends PictureDto {
+  @ApiProperty({
+    description: 'What it shows, for people who cannot see it, and its caption',
+    example: 'The waiting room',
+  })
+  readonly alt!: string;
+}
+
 export class PublicTeamMemberDto {
   @ApiProperty({ format: 'uuid' })
   readonly id!: string;
@@ -172,11 +186,11 @@ export class PublicTeamMemberDto {
   readonly isProvider!: boolean;
 
   @ApiProperty({
-    type: String,
+    type: PictureDto,
     nullable: true,
-    description: 'Null until photos are stored, which also need their own consent',
+    description: 'Only one the person agreed to, which is a consent of its own (BR-24)',
   })
-  readonly photoUrl!: null;
+  readonly photo!: PictureDto | null;
 
   @ApiProperty({
     description: 'Whether there is a page about the person to read (GET …/team/{id})',
@@ -217,6 +231,13 @@ export class PublicDoctorDto {
 
   @ApiProperty({ type: [String], example: ['ar', 'en'] })
   readonly languages!: readonly string[];
+
+  @ApiProperty({
+    type: PictureDto,
+    nullable: true,
+    description: 'Only one the person agreed to, which is a consent of its own',
+  })
+  readonly photo!: PictureDto | null;
 
   @ApiProperty({
     type: String,
@@ -330,6 +351,13 @@ export class PublicPracticeDto {
 
   @ApiProperty({ type: [PublicPageItemDto], description: 'What the practice stands for' })
   readonly highlights!: readonly PublicPageItemDto[];
+
+  @ApiProperty({
+    type: [PublicPictureDto],
+    description:
+      'The pictures of the practice in its order; the first stands at the top of the page',
+  })
+  readonly pictures!: readonly PublicPictureDto[];
 
   @ApiProperty({
     type: String,

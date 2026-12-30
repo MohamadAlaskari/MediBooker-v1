@@ -5,6 +5,7 @@
 import { BRAND_PRESETS } from '@medibooker/design-tokens';
 import { messages } from '@medibooker/i18n';
 import { newAddress, signedIn } from './support/journey';
+import { LOGO } from './support/pictures';
 import { GERMAN_API_STUB_PORT, GERMAN_WEB_PORT } from './support/ports';
 import { onTheDashboard, PRACTICE_TEAM } from './support/staff';
 import {
@@ -78,6 +79,28 @@ test.describe('a practice in Germany (2026-12-01)', () => {
       expect(response.status(), `${path} for ${language}`).toBe(307);
       expect(response.headers().location).toMatch(new RegExp(`${target}$`));
     }
+  });
+
+  test('has its logo beside its name in the frame of every page (08 M01 part 3)', async ({
+    page,
+  }) => {
+    const mark = page.locator('[data-slot="practice-mark"]').filter({ visible: true }).first();
+    for (const path of ['/de/sign-in', '/de/gibt-es-nicht']) {
+      await page.goto(path);
+      const logo = mark.locator('img');
+      // From an address of its own, which also answers while the practice page is not public.
+      await expect(logo, path).toHaveAttribute(
+        'src',
+        `/api/v1/public/installation/logo/${LOGO.id}/512`,
+      );
+      await expect
+        .poll(() => logo.evaluate((image) => (image as HTMLImageElement).naturalWidth), path)
+        .toBeGreaterThan(0);
+      // The name beside it says whose it is.
+      await expect(mark).toHaveAttribute('aria-hidden', 'true');
+      await expect(page.getByText(NAME).filter({ visible: true }).first()).toBeVisible();
+    }
+    await expectAccessibleAtBothWidths(page, 'a frame with a logo');
   });
 
   test('names search engines its page in its own languages', async ({ request, baseURL }) => {

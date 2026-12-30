@@ -12,6 +12,7 @@ import { handleDeskBooking } from './desk-booking-stub.ts';
 import { handleDeskLists } from './desk-lists-stub.ts';
 import { handleDesk } from './desk-stub.ts';
 import { handleInvitations } from './invitation-stub.ts';
+import { handlePictures } from './picture-stub.ts';
 import { API_STUB_PORT, GERMAN_API_STUB_PORT } from './ports.ts';
 import { doctorIn, PRACTICES } from './practices.ts';
 import { handleProfiles } from './profile-stub.ts';
@@ -68,10 +69,12 @@ function answerPublic(
   }
   const practice = publicPracticeFor(owner, answer(language ?? 'ar'));
   if (doctorId === undefined) respond(response, 200, practice);
-  // Only who is listed and agreed to a page has one (BR-24).
-  else if (practice.team.some(({ id, hasPage }) => id === doctorId && hasPage)) {
-    respond(response, 200, doctorIn(language ?? 'ar'));
-  } else problem(response, 'NOT_FOUND');
+  else {
+    // Only who is listed and agreed to a page has one (BR-24).
+    const member = practice.team.find(({ id, hasPage }) => id === doctorId && hasPage);
+    if (member === undefined) problem(response, 'NOT_FOUND');
+    else respond(response, 200, { ...doctorIn(language ?? 'ar'), photo: member.photo });
+  }
 }
 
 function serve(slug: string, port: number): void {
@@ -108,6 +111,7 @@ function serve(slug: string, port: number): void {
     if (handleDesk(pathname, searchParams, request, response, access)) return;
     if (handleSetup(pathname, request, response, access)) return;
     if (handleSettings(pathname, request, response, access)) return;
+    if (handlePictures(pathname, searchParams, request, response, access)) return;
     if (handleSchedule(pathname, request, response, access)) return;
     if (handleProfiles(pathname, request, response, access)) return;
     if (handleTeam(pathname, request, response, access)) return;

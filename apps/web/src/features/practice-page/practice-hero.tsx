@@ -1,11 +1,13 @@
-import type { PublicPracticeDto } from '@medibooker/api-client';
+import type { PublicPictureDto, PublicPracticeDto } from '@medibooker/api-client';
 import { Clock, Globe, MapPin, Phone, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { PageIcon } from '@/components/page-icon';
+import { PictureImage } from '@/components/picture-image';
 import { PracticeMark } from '@/components/practice-mark';
 import { Badge } from '@/components/ui/badge';
 import type { PracticeFormat } from '@/lib/format';
+import { pictureSource, sizesOf, type PictureFiles } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
 import { BookButton, CallButton } from './practice-links';
 import {
@@ -62,9 +64,18 @@ const TILES: readonly {
   { icon: 7, tone: 'muted' },
 ];
 
-/** What the practice does, in pictures: they repeat what the page says, so only eyes need them. */
-function HeroPictures({ practice }: Pick<PracticeHeroProps, 'practice'>): ReactNode {
+interface HeroPictureProps extends Pick<PracticeHeroProps, 'practice'> {
+  /** Where the files of its pictures and of its logo are. */
+  readonly files: PictureFiles;
+}
+
+/**
+ * What the practice does, drawn in icons until it has a picture of its own: they repeat what the page
+ * says, so only eyes need them.
+ */
+function HeroIcons({ practice, files }: HeroPictureProps): ReactNode {
   const icons = heroIconsOf(practice);
+  const { initials, logo } = practice.theme;
   return (
     <div aria-hidden className="grid grid-cols-4 gap-3 tablet:grid-cols-3 desktop:gap-4">
       {TILES.map(({ icon, tone, onPhone }) => {
@@ -79,7 +90,11 @@ function HeroPictures({ practice }: Pick<PracticeHeroProps, 'practice'>): ReactN
             )}
           >
             {name === undefined ? (
-              <PracticeMark size="large" initials={practice.theme.initials ?? ''} />
+              <PracticeMark
+                size="large"
+                initials={initials ?? ''}
+                logo={logo === null ? null : pictureSource(files, logo)}
+              />
             ) : (
               <PageIcon name={name} strokeWidth={1.5} className="size-8 desktop:size-10" />
             )}
@@ -87,6 +102,26 @@ function HeroPictures({ practice }: Pick<PracticeHeroProps, 'practice'>): ReactN
         );
       })}
     </div>
+  );
+}
+
+/** The first picture of the practice: everybody waits for it, so it comes before all others. */
+function HeroPicture({
+  picture,
+  files,
+}: {
+  readonly picture: PublicPictureDto;
+  readonly files: PictureFiles;
+}): ReactNode {
+  return (
+    <PictureImage
+      source={pictureSource(files, picture)}
+      alt={picture.alt}
+      sizes={sizesOf({ phone: '100vw', tablet: '50vw', desktop: '31.25rem' })}
+      loading="eager"
+      fetchPriority="high"
+      className="aspect-[4/3] w-full rounded-lg object-cover"
+    />
   );
 }
 
@@ -98,11 +133,20 @@ export function PracticeHero({
   practice,
   locale,
   format,
-}: PracticeHeroProps & { readonly locale: string }): ReactNode {
+  files,
+}: PracticeHeroProps & HeroPictureProps & { readonly locale: string }): ReactNode {
   const t = useTranslations('practicePage.hero');
+  const [first] = practice.pictures;
   return (
     <div className="bg-bg-brand-subtle">
-      <div className="mx-auto grid max-w-page items-center gap-8 px-4 py-10 tablet:grid-cols-[minmax(0,1fr)_18rem] tablet:py-12 desktop:grid-cols-[minmax(0,1fr)_27.5rem] desktop:gap-16 desktop:py-16">
+      <div
+        className={cn(
+          'mx-auto grid max-w-page items-center gap-8 px-4 py-10 tablet:py-12 desktop:gap-16 desktop:py-16',
+          first === undefined
+            ? 'tablet:grid-cols-[minmax(0,1fr)_18rem] desktop:grid-cols-[minmax(0,1fr)_27.5rem]'
+            : 'tablet:grid-cols-2 desktop:grid-cols-[minmax(0,1fr)_31.25rem]',
+        )}
+      >
         <div className="flex flex-col items-start gap-5">
           <OpenBadge practice={practice} format={format} />
           <h1 className="text-display text-balance wrap-anywhere text-text-primary desktop:text-display-large">
@@ -124,7 +168,11 @@ export function PracticeHero({
             <p className="text-body-small text-text-secondary">{t('note')}</p>
           ) : null}
         </div>
-        <HeroPictures practice={practice} />
+        {first === undefined ? (
+          <HeroIcons practice={practice} files={files} />
+        ) : (
+          <HeroPicture picture={first} files={files} />
+        )}
       </div>
     </div>
   );

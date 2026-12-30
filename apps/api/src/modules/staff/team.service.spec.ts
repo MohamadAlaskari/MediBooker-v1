@@ -11,7 +11,7 @@ import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
 import type { AccountNotifications } from '../notifications/account-notifications.js';
-import { CONSENT_END_AUDIT } from './consent-end.js';
+import { CONSENT_END_AUDIT, PHOTO_END_AUDIT } from './consent-end.js';
 import { TEAM_AUDIT, Team } from './team.service.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
@@ -62,7 +62,8 @@ function setUp({
     rowOf(GONE, { status: 'DISABLED' }),
   ];
   const byId = (id: string): Row | undefined => rows.find((row) => row.id === id);
-  const consents = new Set([LINA]);
+  const consents = new Set([`${LINA} PUBLIC_PROFILE`, `${LINA} PHOTO`]);
+  const photos = new Set([LINA]);
   const practiceDb = {
     // The caller's management, locked (management-lock.ts); every other lock answers no rows.
     $queryRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -108,12 +109,23 @@ function setUp({
       ),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    // Dr. Lina agreed to her listing (BR-24); nobody agreed for Dr. Omar.
+    // Dr. Lina agreed to the listing and to a photo (BR-24); nobody agreed for Dr. Omar.
     staffConsent: {
-      updateMany: vi.fn(({ where }: { where: { staffMemberId: string } }) => {
-        const count = consents.has(where.staffMemberId) ? 1 : 0;
-        consents.delete(where.staffMemberId);
-        return Promise.resolve({ count });
+      updateMany: vi.fn(({ where }: { where: { staffMemberId: string; type: string } }) =>
+        Promise.resolve({
+          count: consents.delete(`${where.staffMemberId} ${where.type}`) ? 1 : 0,
+        }),
+      ),
+    },
+    picture: {
+      findFirst: vi.fn(({ where }: { where: { staffMemberId: string } }) =>
+        Promise.resolve(
+          photos.has(where.staffMemberId) ? { id: where.staffMemberId, widths: [96] } : null,
+        ),
+      ),
+      update: vi.fn(({ where }: { where: { id: string } }) => {
+        photos.delete(where.id);
+        return Promise.resolve({ id: where.id });
       }),
     },
   };
@@ -340,15 +352,24 @@ describe('Team.changeRole', () => {
     );
     expect(rows[1]).toMatchObject({ role: 'STAFF', managesPractice: false, staffMemberId: null });
     // A consent is the person's: the doctor this account stopped being is listed no longer.
+    // Nor does the practice keep the photo: nobody could agree to it any more, or take it back.
     expect(actions()).toEqual([
       TEAM_AUDIT.role,
       TEAM_AUDIT.revoke,
       TEAM_AUDIT.unlink,
+      PHOTO_END_AUDIT.link,
       CONSENT_END_AUDIT.link,
     ]);
-    const taken = { kind: 'CONSENT_WITHDRAWN', subjectId: LINA, occurredAt: NOW.toString() };
-    expect(relay.recordRevocation).toHaveBeenCalledWith(taken);
-    expect(relay.journalNow).toHaveBeenCalledWith('practice-a', 8n, taken);
+    expect(practiceDb.picture.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: LINA },
+      data: { removedAt: new Date(NOW.epochMilliseconds) },
+      select: { id: true },
+    });
+    for (const kind of ['PHOTO_WITHDRAWN', 'CONSENT_WITHDRAWN']) {
+      const taken = { kind, subjectId: LINA, occurredAt: NOW.toString() };
+      expect(relay.recordRevocation).toHaveBeenCalledWith(taken);
+      expect(relay.journalNow).toHaveBeenCalledWith('practice-a', 8n, taken);
+    }
     // Nor does the next one with this link find a yes to the page that was never theirs.
     expect(practiceDb.staffMember.updateMany).toHaveBeenCalledExactlyOnceWith({
       where: { id: LINA },
@@ -493,8 +514,13 @@ describe('Team.deactivate', () => {
       setUp();
     const saved = await inPractice(() => team.deactivate(ACTOR, DOCTOR, '203.0.113.9'));
     expect(rows[1]).toMatchObject({ status: 'DISABLED', staffMemberId: null });
-    // A doctor who leaves is listed no longer: the consent was the person's.
-    expect(actions()).toEqual([TEAM_AUDIT.deactivate, TEAM_AUDIT.unlink, CONSENT_END_AUDIT.link]);
+    // A doctor who leaves is listed no longer, and the photo goes too: both were the person's.
+    expect(actions()).toEqual([
+      TEAM_AUDIT.deactivate,
+      TEAM_AUDIT.unlink,
+      PHOTO_END_AUDIT.link,
+      CONSENT_END_AUDIT.link,
+    ]);
     expect(relay.recordRevocation).toHaveBeenCalledWith({
       kind: 'CONSENT_WITHDRAWN',
       subjectId: LINA,

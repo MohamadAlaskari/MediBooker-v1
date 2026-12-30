@@ -77,6 +77,9 @@ export const DEMO_PRACTICE = 'al-noor';
 /** A service of that practice that can be booked online. */
 export const DEMO_SERVICE = '00000001-0000-4000-8100-000000000001';
 
+/** The first picture of that practice's page, in its smallest size. */
+export const DEMO_PICTURE = '00000001-0000-4000-8900-000000000001/480';
+
 export interface Link {
   readonly label: string;
   readonly target: string;

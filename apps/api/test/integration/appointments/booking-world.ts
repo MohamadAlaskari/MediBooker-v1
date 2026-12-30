@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { fillPractice, SEED_PRACTICES } from '../../../prisma/seed-practices.js';
 import { PlatformPrismaService } from '../../../src/common/database/platform-prisma.service.js';
 import { FixedClock } from '../../../src/common/time/fixed-clock.js';
-import { createTestApp } from '../../support/create-test-app.js';
+import { createTestApp, type ProviderOverride } from '../../support/create-test-app.js';
 import { usePracticeDatabases } from '../../support/practices.js';
 import { withClient } from '../support/sql.js';
 
@@ -47,7 +47,11 @@ export interface Fixture {
   readonly otherRuleId: string;
 }
 
-export function useBookingWorld(env: Readonly<Record<string, string>> = {}) {
+export function useBookingWorld(
+  env: Readonly<Record<string, string>> = {},
+  /** Further providers of the app replaced, which may read the time of this world. */
+  overridesFor: (clock: FixedClock) => readonly ProviderOverride[] = () => [],
+) {
   const [AL_NOOR, LINDENHOF] = SEED_PRACTICES;
   const databases = usePracticeDatabases({ practices: 'none' });
   const clock = new FixedClock(NOW);
@@ -306,6 +310,7 @@ export function useBookingWorld(env: Readonly<Record<string, string>> = {}) {
       // One proxy in front, so that each test is its own client with its own limits.
       env: { ...databases.apiEnv, TRUST_PROXY_HOPS: '1', ...env },
       clock,
+      overrides: overridesFor(clock),
     });
   });
 

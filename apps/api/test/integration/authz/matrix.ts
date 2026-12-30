@@ -110,6 +110,21 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   setPracticePublication: { account: 403 },
   getPracticeTheme: { account: 403 },
   changePracticeTheme: { account: 403 },
+  // The pictures of the page, the logo and the doctors' photos (M01 part 3): the same.
+  listPracticePictures: { account: 403 },
+  addPracticePicture: { account: 403 },
+  orderPracticePictures: { account: 403 },
+  describePracticePicture: { account: 403 },
+  removePracticePicture: { account: 403 },
+  getPracticeLogo: { account: 403 },
+  replacePracticeLogo: { account: 403 },
+  removePracticeLogo: { account: 403 },
+  replaceDoctorPhoto: { account: 403 },
+  removeDoctorPhoto: { account: 403 },
+  replaceMyPhoto: { account: 403 },
+  agreeToMyPhoto: { account: 403 },
+  removeMyPhoto: { account: 403 },
+  getPracticePictureFile: { account: 403 },
 };
 
 /** The operationIds that answer without sign-in. */
@@ -129,4 +144,7 @@ export const PUBLIC_OPERATIONS: readonly string[] = [
   'listPublicPractices',
   'getPublicPractice',
   'getPublicDoctor',
+  // The files behind the pictures of the page, and behind the logo in the frame (M01 part 3).
+  'getPublicPictureFile',
+  'getInstallationLogoFile',
 ];

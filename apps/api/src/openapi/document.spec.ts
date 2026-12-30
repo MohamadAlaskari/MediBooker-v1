@@ -3,10 +3,24 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUTHZ_MATRIX, PUBLIC_OPERATIONS } from '../../test/integration/authz/matrix.js';
 import { createTestApp } from '../../test/support/create-test-app.js';
+import { isPictureUpload, PICTURE_ROUTES, UPLOAD_TYPES } from '../common/http/picture-upload.js';
 import { operationIdsOf, serializeOpenApiDocument, buildOpenApiDocument } from './document.js';
 
 interface OperationResponses {
   responses: Record<string, { content?: Record<string, unknown> }>;
+}
+
+/** The body types of every operation by its method and path; none for one without a body. */
+function bodyTypesOf(document: OpenAPIObject): (readonly [string, string, readonly string[]])[] {
+  return Object.entries(document.paths).flatMap(([path, item]) =>
+    (['get', 'post', 'put', 'patch', 'delete'] as const).flatMap((method) => {
+      const operation = item[method];
+      if (operation === undefined) return [];
+      const body = operation.requestBody;
+      const types = body !== undefined && 'content' in body ? Object.keys(body.content) : [];
+      return [[method.toUpperCase(), path, types] as const];
+    }),
+  );
 }
 
 const REGISTERED = [...PUBLIC_OPERATIONS, ...Object.keys(AUTHZ_MATRIX)];
@@ -50,6 +64,24 @@ describe('the OpenAPI document (X02)', () => {
     const statuses = Object.keys(operation?.responses ?? {}).sort();
     expect(statuses).toEqual(['200', '400', '404', '429', '500', '503']);
     expect(operation?.responses['404']?.content).toHaveProperty(['application/problem+json']);
+  });
+
+  it('says a missing practice or picture for the logo of an installation too', () => {
+    const operation = document.paths['/api/v1/public/installation/logo/{pictureId}/{width}']
+      ?.get as OperationResponses | undefined;
+    const statuses = Object.keys(operation?.responses ?? {}).sort();
+    expect(statuses).toEqual(['200', '400', '404', '429', '500', '503']);
+  });
+
+  it('names every operation that takes a picture, and no other, to the check of the body', () => {
+    const routes = bodyTypesOf(document);
+    const taking = routes.filter(([, , types]) => types.some((type) => type.startsWith('image/')));
+    expect(taking).toHaveLength(PICTURE_ROUTES.length);
+    for (const [, , types] of taking) expect([...types].sort()).toEqual([...UPLOAD_TYPES].sort());
+    const known = routes.filter(([method, path]) =>
+      isPictureUpload(method, path.replace(/\{\w+\}/gu, 'x')),
+    );
+    expect(known).toEqual(taking);
   });
 
   it('declares the error codes and field codes as named enums', () => {

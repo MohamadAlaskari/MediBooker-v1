@@ -50,6 +50,28 @@ describe('apiFetch: success', () => {
     await expect(apiFetch(PATH)).resolves.toEqual({ name: 'al-noor' });
   });
 
+  it('resolves with a picture as its bytes, and sends one as they are', async () => {
+    const picture = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0x00])], { type: 'image/jpeg' });
+    server.use(
+      http.put(URL_OF_PATH, async ({ request }) =>
+        request.headers.get('content-type') === 'image/jpeg'
+          ? new HttpResponse(await request.arrayBuffer(), {
+              headers: { 'Content-Type': 'image/webp' },
+            })
+          : new HttpResponse(null, { status: 415 }),
+      ),
+    );
+    const answered = await apiFetch<Blob>(PATH, {
+      method: 'PUT',
+      headers: { 'Content-Type': picture.type },
+      body: picture,
+    });
+    expect(answered.type).toBe('image/webp');
+    expect(new Uint8Array(await answered.arrayBuffer())).toEqual(
+      new Uint8Array([0xff, 0xd8, 0xff, 0x00]),
+    );
+  });
+
   it.each([
     [204, null],
     [200, ''],
@@ -213,6 +235,21 @@ describe('apiFetch: anything else', () => {
 
     expect(error.code).toBe('TIMEOUT');
     expect(error.status).toBe(0);
+  });
+
+  it('gives one call the time it asks for, longer or shorter than the others', async () => {
+    server.use(
+      http.all(URL_OF_PATH, async () => {
+        await delay(60);
+        return HttpResponse.json({ stored: true });
+      }),
+    );
+    configureApiClient({ baseUrl: BASE_URL, timeoutMs: 20 });
+    await expect(apiFetch(PATH, { method: 'PUT', timeoutMs: 5000 })).resolves.toEqual({
+      stored: true,
+    });
+    configureApiClient({ baseUrl: BASE_URL, timeoutMs: 5000 });
+    expect((await failureOf(apiFetch(PATH, { timeoutMs: 20 }))).code).toBe('TIMEOUT');
   });
 });
 

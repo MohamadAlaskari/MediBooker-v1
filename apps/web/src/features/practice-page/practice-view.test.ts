@@ -8,6 +8,7 @@ import {
   doctorJsonLd,
   doctorsOf,
   fullNameOf,
+  galleryOf,
   hasAbout,
   heroIconsOf,
   isoWeekdayOf,
@@ -16,6 +17,7 @@ import {
   openingRowsOf,
   openStatusOf,
   paragraphsOf,
+  picturesJsonLd,
   practiceJsonLd,
   safeHttpsUrl,
   specialDayLineOf,
@@ -30,6 +32,27 @@ const format = practiceFormat('en', {
   timeZone: 'Asia/Riyadh',
 });
 
+const ID = '50000000-0000-4000-8000-000000000001';
+const PICTURE = { id: ID, alt: 'Our reception', width: 1600, height: 1200, widths: [480, 1600] };
+const FILE = `/api/v1/public/practices/al-noor/pictures/${ID}/1600`;
+
+describe('galleryOf', () => {
+  it('numbers the pictures in the digits of the practice', () => {
+    const arabic = practiceFormat('ar', {
+      numberingSystem: 'arab',
+      hourCycle: 'h23',
+      timeZone: 'Asia/Riyadh',
+    });
+    const pictures = [PICTURE, { ...PICTURE, alt: 'Our garden' }];
+    const gallery = galleryOf({ pictures }, { of: 'page', slug: 'al-noor' }, arabic);
+    expect(gallery.map(({ number, description }) => [number, description])).toEqual([
+      ['١', 'Our reception'],
+      ['٢', 'Our garden'],
+    ]);
+    expect(gallery[0]?.source.src).toBe(FILE);
+  });
+});
+
 describe('doctorsOf', () => {
   const member = {
     title: 'Dr.',
@@ -38,22 +61,29 @@ describe('doctorsOf', () => {
     specialty: null,
     position: null,
     languages: [],
-    photoUrl: null,
+    photo: null,
     hasPage: false,
   };
 
   it('offers who sees patients, by name and initials', () => {
-    expect(
-      doctorsOf(
-        [
-          { ...member, id: 'a', isProvider: true },
-          { ...member, id: 'b', isProvider: false, title: null, firstName: 'Sara' },
-        ],
-        'en',
-      ),
-    ).toEqual([
-      { id: 'a', name: 'Dr. Lina Mansour', initials: initialsOf('Lina', 'Mansour', 'en') },
+    const team = [
+      { ...member, id: 'a', isProvider: true },
+      { ...member, id: 'b', isProvider: false, title: null, firstName: 'Sara' },
+    ];
+    expect(doctorsOf({ slug: 'al-noor', team }, 'en')).toEqual([
+      {
+        id: 'a',
+        name: 'Dr. Lina Mansour',
+        initials: initialsOf('Lina', 'Mansour', 'en'),
+        photo: null,
+      },
     ]);
+  });
+
+  it('adds the photo a doctor agreed to (BR-24)', () => {
+    const photo = { id: ID, width: 1600, height: 1600, widths: [1600] };
+    const team = [{ ...member, id: 'a', isProvider: true, photo }];
+    expect(doctorsOf({ slug: 'al-noor', team }, 'en')[0]?.photo?.src).toBe(FILE);
   });
 });
 
@@ -90,7 +120,7 @@ describe('what the practice says about itself', () => {
       position: null,
       languages,
       isProvider: true,
-      photoUrl: null,
+      photo: null,
       hasPage: false,
     });
     expect(
@@ -311,6 +341,9 @@ describe('practiceJsonLd', () => {
     phone: null,
     email: null,
     address: null,
+    slug: 'al-noor',
+    theme: { logo: null },
+    pictures: [],
     openingHours: [{ weekday: 7, opensAt: '08:00', closesAt: '16:00' }],
   } as unknown as PublicPracticeDto;
 
@@ -352,6 +385,35 @@ describe('practiceJsonLd', () => {
       address: { '@type': 'PostalAddress', streetAddress: 'Street 1' },
     });
   });
+
+  it('names its pictures and its logo by their whole address', () => {
+    const own = { ...practice, pictures: [PICTURE], theme: { ...practice.theme, logo: PICTURE } };
+    expect(JSON.parse(practiceJsonLd(own, 'https://example.test/en'))).toMatchObject({
+      image: [`https://example.test${FILE}`],
+      logo: `https://example.test${FILE}`,
+    });
+  });
+});
+
+describe('picturesJsonLd', () => {
+  it('is a gallery about the practice, with what each picture shows', () => {
+    const urls = {
+      pictures: 'https://example.test/en/pictures',
+      practice: 'https://example.test/en',
+    };
+    const alt = '</script>Our reception';
+    const practice = { name: 'Al Noor', slug: 'al-noor', pictures: [{ ...PICTURE, alt }] };
+    const text = picturesJsonLd(practice, 'A look around', urls);
+    expect(text).not.toContain('<');
+    expect(JSON.parse(text)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'ImageGallery',
+      name: 'A look around',
+      url: urls.pictures,
+      about: { '@type': 'MedicalClinic', name: 'Al Noor', url: urls.practice },
+      image: [{ '@type': 'ImageObject', contentUrl: `https://example.test${FILE}`, caption: alt }],
+    });
+  });
 });
 
 describe('doctorJsonLd', () => {
@@ -364,13 +426,14 @@ describe('doctorJsonLd', () => {
     position: null,
     specialty: null,
     languages: ['ar', 'en'],
+    photo: { id: ID, width: 1600, height: 1600, widths: [1600] },
     about: null,
     focusAreas: [],
     career: [],
     locale: 'en',
   };
 
-  it('is a person who works at the practice, and leaves out what is unknown', () => {
+  it('is a person who works at the practice, without the photo and what is unknown', () => {
     const text = doctorJsonLd(doctor, { name: 'Al Noor' }, urls);
     expect(text).not.toContain('<');
     expect(JSON.parse(text)).toEqual({

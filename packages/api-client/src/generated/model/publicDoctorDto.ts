@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PictureDto } from './pictureDto';
 import type { PublicCareerStepDto } from './publicCareerStepDto';
 
 export interface PublicDoctorDto {
@@ -21,6 +22,8 @@ export interface PublicDoctorDto {
   lastName: string;
   /** The language of the texts, also in Content-Language */
   locale: string;
+  /** Only one the person agreed to, which is a consent of its own */
+  photo: PictureDto | null;
   /** @nullable */
   position: string | null;
   /** @nullable */

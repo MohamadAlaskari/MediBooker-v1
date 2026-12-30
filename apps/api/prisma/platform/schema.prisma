@@ -329,12 +329,14 @@ model PracticeAccess {
 }
 
 /// What a practice took back (ADR 0005 §1.1, §8), so that a restore of its database from before can
-/// take it back again: a membership ended, a consent withdrawn, a profile practice management hid.
+/// take it back again: a membership ended, a consent withdrawn, a profile practice management hid, a
+/// photo of a doctor.
 /// Later: a family link revoked, a note entered in error.
 enum RevocationKind {
   MEMBERSHIP_REMOVED
   CONSENT_WITHDRAWN
   PROFILE_HIDDEN
+  PHOTO_WITHDRAWN
 
   @@map("revocation_kind")
 }

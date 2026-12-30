@@ -8,13 +8,14 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { loadPublicPractice, practicePath, publicSiteUrl } from '@/lib/api.server';
 import { brandStyle } from '@/lib/brand-style';
+import { pictureSource } from '@/lib/picture-files';
 import { PracticePage } from './practice-page';
 import { descriptionOf, practiceJsonLd, takesBookings } from './practice-view';
 import { PracticeUnavailable } from './practice-unavailable';
 
 /** What search engines and a shared link show of a page a practice makes public. */
 export function publicMetadata(
-  practice: Pick<PublicPracticeDto, 'name' | 'slug' | 'supportedLocales'>,
+  practice: Pick<PublicPracticeDto, 'name' | 'pictures' | 'slug' | 'supportedLocales'>,
   locale: Locale,
   {
     title,
@@ -28,6 +29,8 @@ export function publicMetadata(
   },
 ): Metadata {
   const pathIn = (code: string): string => `${practicePath(code, practice.slug)}${behind}`;
+  // Always one of the practice, never the photo of a person: a shared link keeps it (BR-24).
+  const [picture] = practice.pictures;
   const languages = LOCALES.filter((code) => practice.supportedLocales.includes(code));
   return {
     metadataBase: new URL(publicSiteUrl()),
@@ -39,6 +42,16 @@ export function publicMetadata(
       description,
       url: pathIn(locale),
       ...(practice.name === null ? {} : { siteName: practice.name }),
+      ...(picture === undefined
+        ? {}
+        : {
+            images: {
+              url: pictureSource({ of: 'page', slug: practice.slug }, picture).src,
+              width: picture.width,
+              height: picture.height,
+              alt: picture.alt,
+            },
+          }),
     },
     // It names people who agreed (BR-24): search engines keep no copy that outlives a withdrawal.
     robots: { index: true, follow: true, noarchive: true },
@@ -118,7 +131,12 @@ export async function PracticeRoute({
       practice={practice}
       jsonLd={practiceJsonLd(practice, new URL(path, publicSiteUrl()).href)}
     >
-      <PracticePage practice={practice} locale={locale} base={path} />
+      <PracticePage
+        practice={practice}
+        locale={locale}
+        base={path}
+        files={{ of: 'page', slug: practice.slug }}
+      />
     </PublicPage>
   );
 }

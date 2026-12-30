@@ -26,7 +26,8 @@ import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
 import { DoctorPageForm } from './doctor-page-form';
 import { doctorPageIn, doctorPageTextsOf } from './doctor-page-view';
-import { doctorNameOf, languageNameIn, myListingOf } from './doctor-profile-view';
+import { agreedPhotoOf, doctorNameOf, languageNameIn, myListingOf } from './doctor-profile-view';
+import { MyPhoto } from './my-photo';
 import { languageName } from './setup-view';
 import { untranslatedIn, writtenLanguagesOf } from './written-texts';
 
@@ -64,17 +65,22 @@ function Specialty({ mine }: { readonly mine: MyPublicProfileDto }): ReactNode {
   );
 }
 
-/** What the practice's page would show of one's profile: name, specialty, languages. */
+/** What the practice's page would show of one's profile: photo, name, specialty, languages. */
 function Preview({ mine }: { readonly mine: MyPublicProfileDto }): ReactNode {
   const t = useTranslations('dashboard.publicProfile');
   const locale = useLocale();
+  const { practiceId } = useDesk();
   return (
     <section aria-labelledby="profile-preview" className={CARD}>
       <h2 id="profile-preview" className="mb-3 text-body-small text-text-secondary">
         {t('preview')}
       </h2>
       <div className="flex items-start gap-4">
-        <Avatar size="large" initials={initialsOf(mine.firstName, mine.lastName, locale)} />
+        <Avatar
+          size="large"
+          initials={initialsOf(mine.firstName, mine.lastName, locale)}
+          photo={agreedPhotoOf(practiceId, mine.photo)}
+        />
         <div className="min-w-0">
           <p className="text-heading-h3 wrap-anywhere text-text-primary">
             <bdi>{doctorNameOf(mine)}</bdi>
@@ -371,9 +377,9 @@ function ConsentText({
 }
 
 /**
- * One's own public profile (M03 part 2b, BR-24): what the practice's page shows of it, the page
- * about oneself (M01 part 2), whether they are public, and the consent, which only this person gives
- * and withdraws, effective at once.
+ * One's own public profile (M03 part 2b, BR-24): what the practice's page shows of it, the photo and
+ * the page about oneself (M01), whether they are public, and the consents, which only this person
+ * gives and withdraws, effective at once.
  */
 export function PublicProfilePage(): ReactNode {
   const t = useTranslations('dashboard.publicProfile');
@@ -417,6 +423,13 @@ export function PublicProfilePage(): ReactNode {
   }
   const profile = mine.data;
   const listing = myListingOf(profile);
+  const show = (change: Partial<MyPublicProfileDto>, said: string): void => {
+    queryClient.setQueryData<MyPublicProfileDto>(
+      getGetMyPublicProfileQueryKey(practiceId),
+      (current) => (current === undefined ? undefined : { ...current, ...change }),
+    );
+    setNews(said);
+  };
   const agree = (): void => {
     // The version of the text this page shows, the doctor and the words about them it showed: a
     // newer text on the server, another doctor or other words since then are refused, never agreed
@@ -451,16 +464,18 @@ export function PublicProfilePage(): ReactNode {
           {listing.renew ? <p className="mt-1">{t('renew')}</p> : null}
         </ToneAlert>
         <Preview mine={profile} />
+        <MyPhoto
+          mine={profile}
+          onChanged={(photo, said) => {
+            show({ photo }, said);
+          }}
+        />
         <OwnPage
           mine={profile}
           isPending={decide.isPending}
           onAgree={agree}
           onSaved={(page) => {
-            queryClient.setQueryData(getGetMyPublicProfileQueryKey(practiceId), {
-              ...profile,
-              page,
-            });
-            setNews(t('pageNews'));
+            show({ page }, t('pageNews'));
           }}
         />
         <ConsentText

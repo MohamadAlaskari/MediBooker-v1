@@ -5,6 +5,7 @@ export * from './desk/desk.zod';
 export * from './free-times/free-times.zod';
 export * from './me/me.zod';
 export * from './patients/patients.zod';
+export * from './practice-pictures/practice-pictures.zod';
 export * from './practice-settings/practice-settings.zod';
 export * from './practice-setup/practice-setup.zod';
 export * from './public-practice/public-practice.zod';

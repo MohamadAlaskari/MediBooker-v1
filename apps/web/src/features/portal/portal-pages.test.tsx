@@ -59,6 +59,7 @@ const PRACTICE = {
       firstName: 'Lina',
       lastName: 'Mansour',
       isProvider: true,
+      photo: null,
     },
   ],
 } as unknown as PublicPracticeDto;

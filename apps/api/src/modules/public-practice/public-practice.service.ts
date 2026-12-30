@@ -12,6 +12,8 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import { PublishedPractices } from '../../common/tenancy/published-practices.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbDateOf } from '../../common/time/convert.js';
+import { PICTURE_FILES } from '../pictures/picture.dto.js';
+import { GALLERY, GALLERY_ORDER, LOGO, PHOTO_OF_DOCTOR } from '../pictures/picture-columns.js';
 import { PUBLIC_PROVIDER } from '../scheduling/domain/public-profile.js';
 import { OPEN_NOW_HORIZON_DAYS } from './domain/open-now.js';
 import { negotiateLocale, textFor } from './domain/locale.js';
@@ -62,6 +64,7 @@ export class PublicPracticeService {
       select: { supportedLocales: true, defaultLocale: true },
     });
     const theme = await db.practiceTheme.findUniqueOrThrow({ where: { id: 1 } });
+    const logo = await db.picture.findFirst({ where: LOGO, select: PICTURE_FILES });
     const locale = negotiateLocale(acceptLanguage, supportedLocales, defaultLocale);
     const name = textFor(listing.name, locale, defaultLocale);
     return {
@@ -72,7 +75,7 @@ export class PublicPracticeService {
       locale,
       defaultLocale,
       supportedLocales,
-      theme: toPublicTheme(theme, name),
+      theme: toPublicTheme(theme, name, logo),
     };
   }
 
@@ -95,7 +98,10 @@ export class PublicPracticeService {
         select: { defaultLocale: true, supportedLocales: true },
       }),
       db.practicePage.findUniqueOrThrow({ where: { id: 1 }, select: { showTeam: true } }),
-      db.staffMember.findFirst({ where: { id: doctorId, ...PUBLIC_PROVIDER } }),
+      db.staffMember.findFirst({
+        where: { id: doctorId, ...PUBLIC_PROVIDER },
+        include: PHOTO_OF_DOCTOR,
+      }),
     ]);
     const doctor =
       page.showTeam && member !== null ? toPublicDoctor(member, settings, acceptLanguage) : null;
@@ -116,30 +122,37 @@ export class PublicPracticeService {
     const db = this.txHost.tx;
     const settings = await db.practiceSettings.findUniqueOrThrow({ where: { id: 1 } });
     const today = now.toZonedDateTimeISO(settings.timeZone).toPlainDate();
-    const [page, theme, openingHours, specialDays, services, team, reception] = await Promise.all([
-      db.practicePage.findUniqueOrThrow({ where: { id: 1 } }),
-      db.practiceTheme.findUniqueOrThrow({ where: { id: 1 } }),
-      db.openingHours.findMany(),
-      db.specialDay.findMany({
-        where: {
-          date: {
-            gte: dbDateOf(today),
-            lte: dbDateOf(today.add({ days: OPEN_NOW_HORIZON_DAYS })),
+    const [page, theme, openingHours, specialDays, services, team, reception, pictures, logo] =
+      await Promise.all([
+        db.practicePage.findUniqueOrThrow({ where: { id: 1 } }),
+        db.practiceTheme.findUniqueOrThrow({ where: { id: 1 } }),
+        db.openingHours.findMany(),
+        db.specialDay.findMany({
+          where: {
+            date: {
+              gte: dbDateOf(today),
+              lte: dbDateOf(today.add({ days: OPEN_NOW_HORIZON_DAYS })),
+            },
           },
-        },
-        orderBy: { date: 'asc' },
-      }),
-      db.service.findMany({
-        where: { active: true, isBookableOnline: true },
-        orderBy: { sortOrder: 'asc' },
-      }),
-      // Doctors only while D14 stays A: the reception is a card without names (P03 review).
-      db.staffMember.findMany({ where: PUBLIC_PROVIDER, select: TEAM_CARD }),
-      db.membership.findFirst({
-        where: { role: 'STAFF', status: 'ACTIVE' },
-        select: { id: true },
-      }),
-    ]);
+          orderBy: { date: 'asc' },
+        }),
+        db.service.findMany({
+          where: { active: true, isBookableOnline: true },
+          orderBy: { sortOrder: 'asc' },
+        }),
+        // Doctors only while D14 stays A: the reception is a card without names (P03 review).
+        db.staffMember.findMany({ where: PUBLIC_PROVIDER, select: TEAM_CARD }),
+        db.membership.findFirst({
+          where: { role: 'STAFF', status: 'ACTIVE' },
+          select: { id: true },
+        }),
+        db.picture.findMany({
+          where: GALLERY,
+          select: { ...PICTURE_FILES, alt: true },
+          orderBy: GALLERY_ORDER,
+        }),
+        db.picture.findFirst({ where: LOGO, select: PICTURE_FILES }),
+      ]);
     return toPublicPractice(
       {
         id: practice.id,
@@ -153,6 +166,8 @@ export class PublicPracticeService {
         services,
         team,
         receptionTeam: reception !== null,
+        pictures,
+        logo,
       },
       now,
       acceptLanguage,

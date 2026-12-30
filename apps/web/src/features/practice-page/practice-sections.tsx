@@ -1,14 +1,18 @@
 import type { PublicPracticeDto, PublicTeamMemberDto } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
-import { ChevronRight, Globe, Users } from 'lucide-react';
+import { ChevronRight, Globe, Image as ImageIcon, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { PageIcon } from '@/components/page-icon';
+import { PictureImage } from '@/components/picture-image';
+import { LinkButton } from '@/components/ui/button';
 import type { PracticeFormat } from '@/lib/format';
 import { initialsOf } from '@/lib/initials';
+import { pictureSource, type PictureFiles } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
+import { PictureTiles } from './picture-gallery';
 import { BookButton, SignInButton } from './practice-links';
-import { fullNameOf, paragraphsOf, telHref } from './practice-view';
+import { fullNameOf, galleryOf, hasAbout, paragraphsOf, telHref } from './practice-view';
 import { CARD_CLASS, IconBox, OwnWords, PageSection } from './section';
 
 interface SectionProps {
@@ -67,6 +71,39 @@ export function AboutSection({ practice }: Pick<SectionProps, 'practice'>): Reac
       <div className="max-w-[45rem]">
         <OwnWords paragraphs={paragraphsOf(about)} />
       </div>
+    </PageSection>
+  );
+}
+
+/**
+ * What it looks like here: the pictures after the first, which stands at the top of the page, and
+ * the way to the page of all of them.
+ */
+export function PicturesSection({
+  practice,
+  format,
+  files,
+  base,
+}: SectionProps & { readonly files: PictureFiles; readonly base: string }): ReactNode {
+  const t = useTranslations('practicePage.pictures');
+  const count = practice.pictures.length;
+  const all = (className: string): ReactNode => (
+    <LinkButton variant="outline" size="large" href={`${base}/pictures`} className={className}>
+      <ImageIcon aria-hidden data-icon="inline-start" />
+      {t('all', { count, total: format.number(count) })}
+    </LinkButton>
+  );
+  return (
+    <PageSection
+      id="pictures"
+      title={t('title')}
+      subtitle={t('subtitle')}
+      tone="surface"
+      continues={hasAbout(practice)}
+      action={all('hidden tablet:inline-flex')}
+    >
+      <PictureTiles pictures={galleryOf(practice, files, format)} title={t('title')} />
+      {all('mt-6 flex tablet:hidden')}
     </PageSection>
   );
 }
@@ -176,25 +213,36 @@ function TeamMember({
   member,
   locale,
   format,
+  files,
   pageHref,
 }: {
   readonly member: PublicTeamMemberDto;
   readonly locale: string;
   readonly format: PracticeFormat;
+  readonly files: PictureFiles;
   /** The page about the person, where they agreed to one. */
   readonly pageHref: string | undefined;
 }): ReactNode {
   const t = useTranslations('practicePage.team');
-  const { firstName, languages, lastName, position, specialty } = member;
+  const { firstName, languages, lastName, photo, position, specialty } = member;
   const name = fullNameOf(member);
   const job = specialty ?? position;
   return (
     <li className={cn(TEAM_CARD, pageHref !== undefined && 'hover:border-border-brand')}>
       <span
         aria-hidden
-        className="flex size-16 shrink-0 items-center justify-center rounded-full bg-bg-brand-muted text-heading-h3 text-text-brand"
+        className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg-brand-muted text-heading-h3 text-text-brand"
       >
-        {initialsOf(firstName, lastName, locale)}
+        {photo === null ? (
+          initialsOf(firstName, lastName, locale)
+        ) : (
+          <PictureImage
+            source={pictureSource(files, photo)}
+            alt=""
+            sizes="4rem"
+            className="size-full object-cover"
+          />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <h3 className="text-heading-h3 wrap-anywhere text-text-primary">
@@ -231,9 +279,11 @@ export function TeamSection({
   practice,
   locale,
   format,
+  files,
   base,
 }: SectionProps & {
   readonly locale: string;
+  readonly files: PictureFiles;
   /** The address of the practice's page: those about its doctors are behind it. */
   readonly base: string;
 }): ReactNode {
@@ -247,6 +297,7 @@ export function TeamSection({
             member={member}
             locale={locale}
             format={format}
+            files={files}
             pageHref={member.hasPage ? `${base}/team/${member.id}` : undefined}
           />
         ))}

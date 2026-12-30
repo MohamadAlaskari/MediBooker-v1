@@ -36,6 +36,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'mail',
   'medibooker',
   'patients',
+  'pictures',
   'practice',
   'practices',
   'privacy',

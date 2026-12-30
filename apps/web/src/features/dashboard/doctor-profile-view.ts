@@ -1,8 +1,10 @@
 import type {
+  DoctorPhotoDto,
   DoctorProfileDto,
   DoctorProfileInputDto,
   MyPublicProfileDto,
 } from '@medibooker/api-client';
+import { pictureSource, type PictureSource } from '@/lib/picture-files';
 
 /**
  * The languages a profile offers to tick (ISO 639 codes, named in the page's language), and any
@@ -55,6 +57,16 @@ export function doctorNameOf({
   lastName,
 }: Pick<DoctorProfileDto, 'title' | 'firstName' | 'lastName'>): string {
   return [title, firstName, lastName].filter((part) => part !== null && part !== '').join(' ');
+}
+
+/** A doctor's photo as patients see it: only once the doctor agreed to exactly this one (BR-24). */
+export function agreedPhotoOf(
+  practiceId: string,
+  { picture, state }: DoctorPhotoDto,
+): PictureSource | null {
+  return picture === null || state !== 'AGREED'
+    ? null
+    : pictureSource({ of: 'team', practiceId }, picture);
 }
 
 /** What the profile form holds. */

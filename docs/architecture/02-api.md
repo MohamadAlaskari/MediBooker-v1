@@ -52,7 +52,7 @@
 | `test:integration` | `vitest run --project integration`: Testcontainers, so Docker is needed (§12) | F04 |
 | `db:generate` | `prisma generate --config prisma.platform.config.ts && prisma generate --config prisma.practice.config.ts && node scripts/write-schema-versions.ts` (§9); needs no database variable | F04 |
 | `db:migrate:dev:platform` · `db:migrate:dev:practice` | `prisma migrate dev --create-only --config prisma.platform.config.ts` · `--config prisma.practice.config.ts`, against the local authoring databases (§9) | F04 |
-| `db:seed` | `tsx prisma/seed.ts`: provisions the two seed practices as `medibooker_provisioner`, registers their slugs and keeps `practice_template` current (§9); from P01 it also writes synthetic data | F04 |
+| `db:seed` | `tsx prisma/seed.ts`: provisions the two seed practices as `medibooker_provisioner`, registers their slugs and keeps `practice_template` current (§9); from P01 it also writes synthetic data, from M01 part 3 also pictures where a file storage is configured | F04 |
 | `generate` | `node dist/openapi/generate.js` | X02 |
 | `slots:generate` | slot generation for one practice and a date range | P04 |
 | `cli` | `node dist/cli/<name>.js`: operator commands that need the API's modules (`staff-role`, the first person with practice management of ADR 0016 and D17; `send-test-mail`; `check-storage`). A practice is created by `medibooker-db practice create` (§6), and its first manager comes from `staff-role`, so there is no `practice:invite-admin` | A04 |
@@ -66,7 +66,7 @@ apps/api/
   prisma/
     platform/schema.prisma · platform/migrations/
     practice/schema.prisma · practice/migrations/
-    seed.ts
+    seed.ts · seed-pictures/     the demo practices and the files of their pictures (M01 part 3)
   prisma.platform.config.ts · prisma.practice.config.ts
   scripts/write-schema-versions.ts
   openapi.json                   generated and committed (X02)
@@ -87,9 +87,9 @@ apps/api/
                                  forEachPractice), PracticeCache (F04); A01: PracticeAccessIndex,
                                  IntegrationRelay; P04: PracticeJobRuns
       security/                  @Public(), AuthenticationGuard; A01: @CurrentUser()
-      errors/                    error catalogue, DomainException, ProblemDetailsFilter (X01)
+      errors/                    error catalogue, DomainException, ProblemDetailsFilter, JsonOnlyMiddleware (X01)
       validation/                field decorators, validation exception factory (X01)
-      http/                      NoStoreInterceptor, @PublicCache(), JsonOnlyMiddleware, pagination
+      http/                      NoStoreInterceptor, @PublicCache(), @PublicRevalidated(), the picture routes, pagination
       logging/                   pino options, field allowlist, serializers, redaction, process handlers;
                                  UnknownExceptionFilter (F03, until X01); bindLogFields (F04)
       events/                    DomainEvents (emitAfterCommit)
@@ -140,10 +140,10 @@ request-context middleware (requestId; first, from configureApp)
 | `ThrottlerGuard` | F03 | Named throttlers: `default` (`RATE_LIMIT_PER_MINUTE`), the only one F03 registers; a public route sets its own limit on `default` with `@Throttle` (P02: 60 per minute, per route and address), which keeps the plain `Retry-After` header; later `join` (B01) and `invitation` (A04), each per account and per address. Counted per route and address: @nestjs/throttler 6.7.1 keys a bucket by controller, handler, throttler name and `req.ip`, so a limit applies to each route separately (staff of one practice often share one address). 429 with `Retry-After`. @nestjs/throttler names the header `Retry-After-<name>` for every throttler except `default`, so each item that adds a named throttler, first P02 with `public`, makes it answer with a plain `Retry-After` |
 | `AuthenticationGuard` | F03, body in A01 | Deny by default: a route without `@Public()` returns 401 until A01 verifies the access JWT and the session row in the platform database |
 | `PracticeContextInterceptor` | F04 (`@PracticeScoped('id')`: registry, status table, market check, schema guard), P02 (slug), A01 (index, membership and role) | For routes marked `@PracticeScoped(…)`, §5 |
-| `NoStoreInterceptor` | X02 | `Cache-Control: no-store`, unless the route is `@Public()`, carries `@PublicCache(seconds)` and lies under `/api/v1/public/`; a `@PublicCache()` anywhere else keeps `no-store` and logs an error |
+| `NoStoreInterceptor` | X02 | `Cache-Control: no-store`, unless the route is `@Public()`, carries `@PublicCache(seconds)` and lies under `/api/v1/public/`; a `@PublicCache()` anywhere else keeps `no-store` and logs an error. `@PublicRevalidated()` (M01 part 3) is for public files whose answer can change at any moment, the pictures: `private, no-cache`, so that a browser keeps the file but asks again before every use, under the same conditions |
 | `ValidationPipe` | X01 | `whitelist`, `forbidNonWhitelisted`, `transform`, `validationError: { target: false, value: false }`, custom `exceptionFactory` |
 | `ProblemDetailsFilter` | X01 | problem+json for every error ([05](05-errors-i18n-tokens.md)); logs an exception that no code path expected once, without its message (§8) |
-| `JsonOnlyMiddleware` | X01 | 415 for POST, PUT and PATCH without a JSON content type; mounted with `forRoutes('{*path}')` (path-to-regexp v8 syntax, no legacy-route warning) |
+| `JsonOnlyMiddleware` | X01 | 415 for POST, PUT and PATCH without a JSON content type. The four routes of `PICTURE_ROUTES` (`common/http/picture-upload.ts`, M01 part 3) take `image/jpeg`, `image/png` or `image/webp` instead, and JSON gets 415 there; a test compares the list with the contract. Mounted with `forRoutes('{*path}')` (path-to-regexp v8 syntax, no legacy-route warning) |
 
 Core abstractions:
 
@@ -504,7 +504,7 @@ Deterministic, synthetic, fixed UUIDs, idempotent (upserts):
 | `al-noor` (مركز النور الطبي) | `00000000-0000-4000-8000-000000000001` | `Asia/Riyadh` (no DST) | `SA` | Week starts Sunday, Friday/Saturday weekend, 2026-11-19 closed, Western digits |
 | `lindenhof` | `00000000-0000-4000-8000-000000000002` | `Europe/Berlin` (DST) | `DE` | Default locale `en` |
 
-The seed provisions both practices through `provisionPractice()` as `medibooker_provisioner` (the platform rows as `platform_owner`, `PLATFORM_MIGRATION_URL`), registers their current slugs in the platform database and keeps `practice_template` current (as the cluster superuser, `DATABASE_ADMIN_URL`). F04 seeds the ids, markets and slugs; names, time zones, locales and the practice data arrive with P01, which fills every practice table in both databases, so cross-practice HTTP tests always have real ids on both sides. A practice that is already `ACTIVE` at the newest practice migration is left alone, so a second run writes nothing, not even audit rows, and every row count stays the same; a practice behind it is provisioned again, which migrates it. The seed refuses to run outside `local` and `ci` and prints JSON lines only (a summary `{ command: "seed", … }`).
+The seed provisions both practices through `provisionPractice()` as `medibooker_provisioner` (the platform rows as `platform_owner`, `PLATFORM_MIGRATION_URL`), registers their current slugs in the platform database and keeps `practice_template` current (as the cluster superuser, `DATABASE_ADMIN_URL`). F04 seeds the ids, markets and slugs; names, time zones, locales and the practice data arrive with P01, which fills every practice table in both databases, so cross-practice HTTP tests always have real ids on both sides. A practice that is already `ACTIVE` at the newest practice migration is left alone, so a second run writes nothing, not even audit rows, and every row count stays the same; a practice behind it is provisioned again, which migrates it. The seed refuses to run outside `local` and `ci` and prints JSON lines only (a summary `{ command: "seed", … }`). Since M01 part 3 it also gives each practice pictures, al-noor a logo and two photos of doctors as well, through the encoder and the storage port of the API ([ADR 0018](../adr/0018-pictures.md)): only where `STORAGE_*` is set (otherwise the summary says `"pictures": null`), and only for a practice without a picture, so a second run adds none.
 
 ## 10. Health
 

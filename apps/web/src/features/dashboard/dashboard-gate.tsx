@@ -20,6 +20,7 @@ import { DeskContext, PracticeFrameContext } from './desk-context';
 import { IdleSignOut } from './idle-sign-out';
 import { NoAccess, Notice } from './notice';
 import { TwoFactorSetup } from './two-factor-setup';
+import { usePictureRecovery } from './use-picture-recovery';
 
 function Loading(): ReactNode {
   const t = useTranslations('auth.dashboard');
@@ -111,6 +112,7 @@ export function DashboardGate({
   const practice = known ?? (asked.data === undefined ? undefined : installationOf(asked.data));
   const practiceId = practice?.id;
   useSessionChangeElsewhere();
+  usePictureRecovery();
   const membership = useGetMyMembership(practiceId ?? '', {
     query: { enabled: practiceId !== undefined, retry: false },
   });

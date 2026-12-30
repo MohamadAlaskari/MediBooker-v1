@@ -6,11 +6,11 @@ import { dbInstantOf } from '../time/convert.js';
 
 /**
  * Something a practice took back (ADR 0005 §8): a membership removed, a consent withdrawn, a profile
- * hidden. Ids only, and no practice: its source names it, as for a change of access.
+ * hidden, a doctor's photo. Ids only, and no practice: its source names it, as for a change of access.
  */
 export interface Revocation {
   readonly kind: RevocationKind;
-  /** The row in the practice's database: the membership, the consent, the profile. */
+  /** The row in the practice's database: the membership, or the doctor the rest is about. */
   readonly subjectId: string;
   /** When the practice took it back, as an ISO instant. */
   readonly occurredAt: string;

@@ -17,7 +17,7 @@ import { DialogTrigger } from './ui/dialog';
 import { DRAWER_MOTION, OVERLAY_MOTION } from './ui/sheet';
 
 /** Whose page it is, by mark and name. */
-type Brand = Pick<Installation, 'name' | 'initials'> | undefined;
+type Brand = Pick<Installation, 'name' | 'initials' | 'logo'> | undefined;
 
 const ROW = 'flex items-center gap-1 px-4 py-2';
 

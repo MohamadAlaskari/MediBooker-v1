@@ -191,8 +191,45 @@ describe('toPublicPractice (BR-22, BR-24)', () => {
     expect(toPublicPractice({ ...rows, theme, name: {} }, NOW, 'ar').theme.initials).toBeNull();
   });
 
-  it('never returns a photo: R02 stores them, with their own consent', () => {
-    expect(toPublicPractice(publicPracticeRows(), NOW, undefined).team[0]?.photoUrl).toBeNull();
+  it('shows the logo beside the name, or that there is none (BR-23)', () => {
+    const rows = publicPracticeRows();
+    expect(toPublicPractice(rows, NOW, undefined).theme.logo).toEqual(rows.logo);
+    expect(toPublicPractice({ ...rows, logo: null }, NOW, undefined).theme.logo).toBeNull();
+  });
+
+  it('shows a picture only once it is described in the default language, in the practice’s order', () => {
+    const files = { width: 960, height: 640, widths: [480, 960] };
+    const pictures = [
+      { ...files, id: 'both', alt: { ar: 'الاستقبال', en: 'The reception' } },
+      { ...files, id: 'arabic', alt: { ar: 'المدخل' } },
+      // Whoever reads neither language would only learn that there is a picture.
+      { ...files, id: 'english', alt: { en: 'The entrance' } },
+      { ...files, id: 'none', alt: {} },
+    ];
+    const altsIn = (locale: string) =>
+      toPublicPractice(publicPracticeRows({ pictures }), NOW, locale).pictures.map(
+        ({ id, alt }) => [id, alt],
+      );
+    expect(altsIn('ar')).toEqual([
+      ['both', 'الاستقبال'],
+      ['arabic', 'المدخل'],
+    ]);
+    expect(altsIn('en')).toEqual([
+      ['both', 'The reception'],
+      ['arabic', 'المدخل'],
+    ]);
+  });
+
+  it.each([
+    ['nobody agreed to it', { consents: [] }],
+    ['the doctor agreed to another one', { consents: [{ pictureId: 'another' }] }],
+    ['there is none', { pictures: [] }],
+  ])('shows no photo when %s, on the page and on the one about the doctor (BR-24)', (_, change) => {
+    const rows = publicPracticeRows();
+    const member = { ...SARA, ...change };
+    const [listed] = toPublicPractice({ ...rows, team: [member] }, NOW, undefined).team;
+    expect(listed).toMatchObject({ id: SARA.id, photo: null });
+    expect(toPublicDoctor(member, rows.settings, undefined)).toMatchObject({ photo: null });
   });
 
   it('sorts the team by last name in the locale of the response', () => {

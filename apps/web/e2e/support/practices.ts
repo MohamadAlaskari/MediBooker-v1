@@ -3,6 +3,7 @@
  * its own. Typed by the generated client, so a change of the contract fails the type check here.
  */
 import type { PublicDoctorDto, PublicPracticeDto } from '@medibooker/api-client';
+import { LOGO, PORTRAIT, roomsIn } from './pictures.ts';
 
 function idOf(number: number): string {
   return `40000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
@@ -69,7 +70,7 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
       customColor: null,
       scale: [],
       adjusted: false,
-      logoUrl: null,
+      logo: null,
       initials: 'AN',
     },
     openNow: true,
@@ -106,7 +107,7 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
         position: null,
         languages: ['ar', 'en', 'fr'],
         isProvider: true,
-        photoUrl: null,
+        photo: null,
         hasPage: true,
       },
       {
@@ -118,11 +119,12 @@ function practice(overrides: Partial<PublicPracticeDto>): PublicPracticeDto {
         position: 'Nurse',
         languages: ['ar'],
         isProvider: false,
-        photoUrl: null,
+        photo: null,
         hasPage: false,
       },
     ],
     receptionTeam: true,
+    pictures: [],
     ...overrides,
   };
 }
@@ -218,6 +220,21 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
       name: language === 'ar' ? 'عيادة المحيط' : 'Ocean Family Clinic',
       theme: { ...THEME, preset: 'OCEAN' },
     }),
+  // Shows itself in pictures: its rooms, its logo and a doctor who agreed to a photo (M01 part 3).
+  'al-waha': (language) => {
+    const { team } = practice({});
+    return practice({
+      ...textOf(language),
+      id: idOf(19),
+      slug: 'al-waha',
+      name: language === 'ar' ? 'عيادة الواحة' : 'Al Waha Clinic',
+      theme: { ...THEME, logo: LOGO },
+      team: team.map((member) =>
+        member.id === DOCTOR_ID ? { ...member, photo: PORTRAIT } : member,
+      ),
+      pictures: roomsIn(language),
+    });
+  },
   // Takes insurance, and asks for neither a provider nor a number.
   'asks-little': (language) =>
     practice({
@@ -358,7 +375,7 @@ export const PRACTICES: Readonly<Record<string, (language: string) => PublicPrac
     practice({
       ...IN_GERMANY,
       ...(language === 'de' ? GERMAN_TEXT : {}),
-      theme: { ...THEME, preset: 'OCEAN', initials: 'PW' },
+      theme: { ...THEME, preset: 'OCEAN', initials: 'PW', logo: LOGO },
     }),
 };
 
@@ -370,6 +387,7 @@ const DOCTOR: PublicDoctorDto = {
   specialty: 'General practitioner',
   position: null,
   languages: ['ar', 'en', 'fr'],
+  photo: null,
   about: 'I listen first, and then explain each step.\n\nPrevention matters most to me.',
   focusAreas: ['Diabetes care', 'Vaccinations'],
   career: [

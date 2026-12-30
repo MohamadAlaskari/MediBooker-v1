@@ -33,7 +33,7 @@ Screens: 29 Notification settings (app), PW12 Settings – Notifications (portal
 
 ## 3. E-mail templates
 
-Width 600 px. Header: clinic logo and name. Footer: clinic address and phone, why the person gets the e-mail, links to notification settings and privacy policy (account e-mails only), "Sent with MediBooker".
+Width 600 px. Header: the clinic's initials on its colour and its name (never its logo: an e-mail loads no pictures). Footer: clinic address and phone, why the person gets the e-mail, links to notification settings and privacy policy (account e-mails only), "Sent with MediBooker".
 
 | ID | Sent when | To | Subject (English) | Subject (Arabic) | Button → opens | Type |
 |---|---|---|---|---|---|---|

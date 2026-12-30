@@ -13,6 +13,8 @@ function notConfigured(): Promise<never> {
 
 /** STORAGE_PROVIDER unset: the API runs, and everything that needs a file fails with NOT_CONFIGURED. */
 export class UnconfiguredObjectStorage extends ObjectStorage {
+  override readonly configured = false;
+
   describe(): ObjectStorageDescription {
     return { provider: 'none', place: 'not configured' };
   }

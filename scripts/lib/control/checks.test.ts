@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { allPassed, healthChecks, runChecks, smokeChecks, type Check } from './checks.ts';
-import { DEMO_SERVICE, STACKS } from './stacks.ts';
+import { DEMO_PICTURE, DEMO_SERVICE, STACKS } from './stacks.ts';
 
 interface Route {
   readonly status: number;
@@ -69,6 +69,7 @@ function limitCountingDown(): () => Route {
 }
 
 const AZURITE_PROBE = STACKS.dev.storageEmulator?.probeUrl ?? '';
+const PICTURE_URL = `${STACKS.dev.webUrl}/api/v1/public/practices/al-noor/pictures/${DEMO_PICTURE}`;
 
 /** Everything a healthy stack answers, by the URLs of its checks. */
 function healthyRoutes(mode: 'dev' | 'prod'): Routes {
@@ -121,6 +122,7 @@ function healthyRoutes(mode: 'dev' | 'prod'): Routes {
       ? {
           [`${apiProbeUrl}/api/docs`]: { status: 200 },
           [AZURITE_PROBE]: { status: 403 },
+          [PICTURE_URL]: { status: 200, headers: { 'content-type': 'image/webp' } },
         }
       : {
           [`${webUrl}/health/ready`]: { status: 404 },
@@ -302,6 +304,16 @@ describe('what the smoke test catches', () => {
     expect(smokeChecks(STACKS.prod, WITH_MAILPIT, RUN_ID).map(({ url }) => url)).not.toContain(
       AZURITE_PROBE,
     );
+  });
+
+  it('a picture that the web does not get out of the storage, where the stack has one', async () => {
+    expect(await failuresWith('dev', { [PICTURE_URL]: { status: 404 } })).toEqual([
+      'Status 404 statt 200',
+    ]);
+    const page = { status: 200, headers: { 'content-type': 'text/html' } };
+    expect(await failuresWith('dev', { [PICTURE_URL]: page })).toEqual(['Content-Type text/html']);
+    const urls = smokeChecks(STACKS.prod, WITH_MAILPIT, RUN_ID).map(({ url }) => url);
+    expect(urls.join(' ')).not.toContain('/pictures/');
   });
 
   it('a sign-up whose e-mail never arrives', async () => {

@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PictureDto } from './pictureDto';
 
 export interface PublicTeamMemberDto {
   firstName: string;
@@ -13,11 +14,8 @@ export interface PublicTeamMemberDto {
   isProvider: boolean;
   languages: string[];
   lastName: string;
-  /**
-     * Null until photos are stored, which also need their own consent
-     * @nullable
-     */
-  photoUrl: string | null;
+  /** Only one the person agreed to, which is a consent of its own (BR-24) */
+  photo: PictureDto | null;
   /** @nullable */
   position: string | null;
   /** @nullable */

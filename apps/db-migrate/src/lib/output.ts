@@ -30,6 +30,8 @@ export interface SummaryLine {
   /** `migrate platform`: the platform schema version before and after. */
   readonly from?: string | null;
   readonly to?: string | null;
+  /** `seed`: the demo pictures it added; null without a file storage to keep them in. */
+  readonly pictures?: number | null;
   /** `practice create`: the practice it created or completed, and its address name. */
   readonly practiceId?: string;
   readonly slug?: string;

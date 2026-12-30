@@ -31,9 +31,10 @@ const PRACTICE = {
   phone: '+966 11 000 0000',
   about: null,
   highlights: [],
+  pictures: [],
   legalNoticeUrl: null,
   privacyPolicyUrl: null,
-  theme: { preset: 'TEAL', customColor: null, scale: [], logoUrl: null, initials: 'AN' },
+  theme: { preset: 'TEAL', customColor: null, scale: [], logo: null, initials: 'AN' },
   services: [SERVICE],
   team: [],
 } as unknown as PublicPracticeDto;
@@ -46,6 +47,7 @@ const DOCTOR: PublicDoctorDto = {
   position: 'Head of the practice',
   specialty: 'General practice',
   languages: ['ar', 'en'],
+  photo: null,
   about: 'I listen first.\n\nThen I explain.',
   focusAreas: ['Diabetes care', 'Diabetes care'],
   career: [
@@ -66,6 +68,7 @@ function render(doctor: Partial<PublicDoctorDto> = {}, practice: Partial<PublicP
         doctor={{ ...DOCTOR, ...doctor }}
         locale="en"
         home="/en"
+        files={{ of: 'page', slug: 'al-noor' }}
       />
     </NextIntlClientProvider>,
   );
@@ -83,6 +86,13 @@ describe('DoctorPage (BR-24)', () => {
     expect(html.match(/Diabetes care/g)).toHaveLength(2);
     expect(html).toContain('2019 –');
     expect(html).toContain('Medical degree');
+  });
+
+  it('shows the photo the doctor agreed to, or the letters of their name', () => {
+    expect(render()).not.toContain('<img');
+    const id = '50000000-0000-4000-8000-000000000001';
+    const html = render({ photo: { id, width: 512, height: 512, widths: [96, 256, 512] } });
+    expect(html).toContain(`/api/v1/public/practices/al-noor/pictures/${id}/256 256w`);
   });
 
   it('leads back to the team, and to the other sections of the practice’s page', () => {

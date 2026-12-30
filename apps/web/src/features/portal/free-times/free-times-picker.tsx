@@ -14,11 +14,13 @@ import {
 } from 'react';
 import { Label } from 'react-aria-components';
 import { flushSync } from 'react-dom';
+import { PictureImage } from '@/components/picture-image';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { practiceFormat, type PracticeFormat, type PracticeFormatSettings } from '@/lib/format';
 import { DURATION_FAST, EASE_ENTER, gsap, useGSAP } from '@/lib/motion/gsap';
+import type { PictureSource } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
 import { telHref } from '../../practice-page/practice-view';
 import { partsOfDay, selectedDay, weeksFrom, type AvailabilityDay } from './free-times-view';
@@ -85,6 +87,8 @@ interface FreeTimesPickerProps {
     readonly id: string;
     readonly name: string;
     readonly initials: string;
+    /** Only one the doctor agreed to (BR-24). */
+    readonly photo: PictureSource | null;
   }[];
   readonly phone: string | null;
 }
@@ -100,7 +104,10 @@ function Doctors({
 }): ReactNode {
   const t = useTranslations('practicePage.freeTimes');
   const onKeyDown = useRovingFocus({ selectOnMove: true });
-  const options = [{ id: undefined, name: t('anyDoctor'), initials: undefined }, ...doctors];
+  const options = [
+    { id: undefined, name: t('anyDoctor'), initials: undefined, photo: null },
+    ...doctors,
+  ];
   return (
     <div>
       <p id="free-times-doctor" className="text-label-default text-text-primary">
@@ -112,7 +119,7 @@ function Doctors({
         className="mt-2 grid grid-cols-3 gap-2"
         {...ROVING_GROUP}
       >
-        {options.map(({ id, name, initials }) => {
+        {options.map(({ id, name, initials, photo }) => {
           const selected = id === value;
           return (
             <button
@@ -141,7 +148,16 @@ function Doctors({
                     : 'bg-bg-subtle text-text-secondary',
                 )}
               >
-                {initials ?? <Users className="size-6" />}
+                {photo === null ? (
+                  (initials ?? <Users className="size-6" />)
+                ) : (
+                  <PictureImage
+                    source={photo}
+                    alt=""
+                    sizes="4rem"
+                    className="size-full rounded-full object-cover"
+                  />
+                )}
                 {selected ? (
                   <span className="absolute -bottom-1 flex size-5 items-center justify-center rounded-full bg-bg-brand text-text-on-brand">
                     <Check className="size-3" />

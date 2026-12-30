@@ -75,7 +75,7 @@ export function subjectKindOf(action: string): AuditSubjectKind {
   if (action.startsWith('patient.') || action.startsWith('audit.')) return 'PATIENT';
   if (action.startsWith('appointment.')) return 'APPOINTMENT';
   if (action.startsWith('staff.invitation.')) return 'INVITATION';
-  if (/^staff\.(?:profile|page|consent)\./.test(action)) return 'DOCTOR';
+  if (/^staff\.(?:profile|page|photo|consent)\./.test(action)) return 'DOCTOR';
   if (action.startsWith('staff.')) return 'MEMBERSHIP';
   if (action.startsWith('service.')) return 'SERVICE';
   return 'OTHER';

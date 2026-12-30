@@ -106,6 +106,9 @@ catalog:
   rxjs: 7.8.2
   server-only: 0.0.1
   shadcn: 4.23.0
+  # Encodes every uploaded picture anew in the API (M01 part 3, ADR 0018). Next brings the same copy.
+  # No install script: the binaries are the optional @img packages of each platform.
+  sharp: 0.35.6
   supertest: 7.3.1
   tailwindcss: 4.3.4
   testcontainers: 12.2.1

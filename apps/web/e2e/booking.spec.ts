@@ -767,7 +767,10 @@ test.describe('booking on the web (08 B04)', () => {
         const csrf = document.cookie.split('; ').find((one) => one.startsWith('mb_csrf='));
         await fetch(`/api/v1/practices/${practiceId}/me/patients`, {
           method: 'POST',
-          headers: { 'x-csrf-token': csrf?.slice('mb_csrf='.length) ?? '' },
+          headers: {
+            'content-type': 'application/json',
+            'x-csrf-token': csrf?.slice('mb_csrf='.length) ?? '',
+          },
           body: JSON.stringify({
             firstName: 'Sami',
             lastName: 'Beispiel',

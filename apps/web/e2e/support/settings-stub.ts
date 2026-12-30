@@ -23,6 +23,7 @@ import { generateBrandScale } from '@medibooker/design-tokens';
 import { isLocale, LOCALES, negotiateLocale, practiceInitials } from '@medibooker/i18n';
 import { bodyOf, problem, respond, type FieldProblem } from './answers.ts';
 import type { DeskAccess } from './desk-stub.ts';
+import { describedPicturesOf, logoOf } from './picture-stub.ts';
 import { PRACTICES } from './practices.ts';
 import { textsOf } from './setup-stub.ts';
 
@@ -135,6 +136,7 @@ export function installationFor(
   const inLocale = practiceIn(slug, locale);
   const name = own === undefined ? inLocale.name : (own.general.name[locale] ?? null);
   const initials = own?.theme.initials ?? (own === undefined ? theme.initials : null);
+  const logo = person === undefined ? undefined : logoOf(person);
   return {
     id,
     slug,
@@ -146,6 +148,7 @@ export function installationFor(
     theme: {
       ...theme,
       ...(own === undefined ? {} : own.theme),
+      ...(logo === undefined ? {} : { logo }),
       initials: initials ?? practiceInitials(name ?? ''),
     },
   };
@@ -265,7 +268,7 @@ function themeAfter(
 }
 
 /** What a visitor would read, of what this person saved: public or not. */
-function previewOf({ page }: Settings, language: string): PublicPracticeDto {
+function previewOf({ page }: Settings, email: string, language: string): PublicPracticeDto {
   const items = (saved: readonly PageItemDto[]): PublicPracticeDto['highlights'] =>
     saved.map(({ icon, title, text }) => ({
       icon,
@@ -283,6 +286,7 @@ function previewOf({ page }: Settings, language: string): PublicPracticeDto {
     services: page.showServices ? practice.services : [],
     team: page.showTeam ? practice.team : [],
     receptionTeam: page.showTeam,
+    pictures: describedPicturesOf(email, language),
   };
 }
 
@@ -339,6 +343,7 @@ async function change(
 
 function read(
   settings: Settings,
+  email: string,
   part: string | undefined,
   language: string,
 ):
@@ -349,7 +354,7 @@ function read(
     case 'practice-page':
       return pageOf(settings);
     case 'practice-page/preview':
-      return previewOf(settings, language);
+      return previewOf(settings, email, language);
     case 'theme':
       return settings.theme;
     default:
@@ -374,7 +379,8 @@ export function handleSettings(
   }
   const settings = settingsOf(who.email);
   if (request.method === 'GET') {
-    const answer = read(settings, part, request.headers['accept-language'] ?? 'ar');
+    const language = request.headers['accept-language'] ?? 'ar';
+    const answer = read(settings, who.email, part, language);
     if (answer === undefined) problem(response, 'NOT_FOUND');
     else respond(response, 200, answer);
     return true;

@@ -30,7 +30,7 @@ const accessChange = z.object({
 });
 
 const revocation = z.object({
-  kind: z.enum(['MEMBERSHIP_REMOVED', 'CONSENT_WITHDRAWN', 'PROFILE_HIDDEN']),
+  kind: z.enum(['MEMBERSHIP_REMOVED', 'CONSENT_WITHDRAWN', 'PROFILE_HIDDEN', 'PHOTO_WITHDRAWN']),
   subjectId: z.uuid(),
   occurredAt: z.iso.datetime(),
 });

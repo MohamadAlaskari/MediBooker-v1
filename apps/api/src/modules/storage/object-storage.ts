@@ -82,6 +82,12 @@ function assertContentType(contentType: string): void {
 export abstract class ObjectStorage {
   constructor(protected readonly clock: Clock) {}
 
+  /**
+   * Whether files can be kept at all. A feature asks before it offers an upload, and never which
+   * provider it is.
+   */
+  readonly configured: boolean = true;
+
   /** For the check command and logs. */
   abstract describe(): ObjectStorageDescription;
 

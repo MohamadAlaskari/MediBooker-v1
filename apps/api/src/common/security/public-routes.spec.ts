@@ -390,12 +390,17 @@ function slugScopesOutsidePublicPaths(routes: readonly MappedRoute[]): string[] 
     .map(({ handler }) => handler);
 }
 
-/** The installation's scope reads no path: one public route has it, the frame of every page (M01). */
+/** What the frame of every page shows (M01): the installation's practice, and its logo. */
+const FRAME_PATHS: readonly string[] = [
+  '/api/v1/public/installation',
+  '/api/v1/public/installation/logo/:pictureId/:width',
+];
+
+/** The installation's scope reads no practice from the path: only the frame's routes have it. */
 function installationScopesElsewhere(routes: readonly MappedRoute[]): string[] {
   return routes
     .filter(
-      ({ path, practiceScope }) =>
-        practiceScope === 'installation' && path !== '/api/v1/public/installation',
+      ({ path, practiceScope }) => practiceScope === 'installation' && !FRAME_PATHS.includes(path),
     )
     .map(({ handler }) => handler);
 }
@@ -519,7 +524,7 @@ describe('the route rules (02 §11)', () => {
 });
 
 describe('public routes (02 §4)', () => {
-  it('are exactly sign-in and sign-up, the frame of an installation, the list of practices, the practice page, the page about a doctor and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
+  it('are exactly sign-in and sign-up, the frame of an installation and its logo, the list of practices, the practice page, its pictures, the page about a doctor and the two health probes (its free times only since B07 with a sign-in): a new public route is a reviewed change to this list', async () => {
     expect(await inventoryOf([AppModule.forRoot(parseEnv(TEST_ENV))])).toMatchObject({
       publicRoutes: [
         { handler: 'AuthController.login', method: 'POST', path: '/api/v1/auth/login' },
@@ -557,6 +562,11 @@ describe('public routes (02 §4)', () => {
           path: '/api/v1/public/installation',
         },
         {
+          handler: 'PublicPicturesController.getInstallationLogoFile',
+          method: 'GET',
+          path: '/api/v1/public/installation/logo/:pictureId/:width',
+        },
+        {
           handler: 'PublicPracticeController.listPublicPractices',
           method: 'GET',
           path: '/api/v1/public/practices',
@@ -565,6 +575,11 @@ describe('public routes (02 §4)', () => {
           handler: 'PublicPracticeController.getPublicPractice',
           method: 'GET',
           path: '/api/v1/public/practices/:slug',
+        },
+        {
+          handler: 'PublicPicturesController.getPublicPictureFile',
+          method: 'GET',
+          path: '/api/v1/public/practices/:slug/pictures/:pictureId/:width',
         },
         {
           handler: 'PublicPracticeController.getPublicDoctor',

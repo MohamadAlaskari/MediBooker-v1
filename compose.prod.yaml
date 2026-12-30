@@ -21,6 +21,12 @@ x-cluster-env: &cluster-env
   DEV_SECRET_SEED: ${DEV_SECRET_SEED:?run the control menu, it writes .env.prod}
   DATABASE_CLUSTER_ENDPOINTS: '{"local":"db:5432"}'
 
+# No file storage, unless .env.prod names an account (menu: "Azure-Speicher eintragen"). This stack
+# has no emulator: blank counts as unset, and the API runs without one.
+x-storage-env: &storage-env
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-}
+  STORAGE_AZURE_CONNECTION_STRING: ${STORAGE_AZURE_CONNECTION_STRING:-}
+
 services:
   db:
     # One image pin: Renovate moves it in compose.dev.yaml. No port: only this stack reaches it.
@@ -50,7 +56,8 @@ services:
         condition: service_healthy
 
   # The synthetic demo practices, only on request: the seed is a development tool, so this one
-  # service uses the development image.
+  # service uses the development image. Their pictures need a file storage, as for the API below, and
+  # edge is the way out to it.
   seed:
     image: medibooker-dev:local
     build:
@@ -59,9 +66,9 @@ services:
       target: dev
     profiles: [demo]
     command: ['pnpm', '--filter', '@medibooker/api', 'db:seed']
-    networks: [data]
+    networks: [edge, data]
     environment:
-      <<: *cluster-env
+      <<: [*cluster-env, *storage-env]
       NODE_ENV: development
       PLATFORM_MIGRATION_URL: postgresql://platform_owner:${PLATFORM_OWNER_PASSWORD}@db:5432/medibooker_platform
       PROVISIONER_DATABASE_URL: postgresql://medibooker_provisioner:${PROVISIONER_PASSWORD}@db:5432/postgres
@@ -96,10 +103,11 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       target: runtime
-    mem_limit: 512m
+    # Decoding one picture takes up to 200 MB of it (ADR 0018).
+    mem_limit: 768m
     networks: [edge, data]
     environment:
-      <<: *cluster-env
+      <<: [*cluster-env, *storage-env]
       HOST: 0.0.0.0
       PORT: 3001
       TRUST_PROXY_HOPS: 1
@@ -112,10 +120,6 @@ services:
       MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:-}
       OPENAPI_UI_ENABLED: ${OPENAPI_UI_ENABLED:-false}
       PLATFORM_DATABASE_URL: postgresql://platform_app:${PLATFORM_APP_PASSWORD}@db:5432/medibooker_platform
-      # No file storage, unless .env.prod names an account (menu: "Azure-Speicher eintragen"). This
-      # stack has no emulator: blank counts as unset, and the API runs without one.
-      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-}
-      STORAGE_AZURE_CONNECTION_STRING: ${STORAGE_AZURE_CONNECTION_STRING:-}
     # Past the proxy, for the health links and Swagger: only from this machine. Removed in OPS01.
     ports:
       - 127.0.0.1:8081:3001

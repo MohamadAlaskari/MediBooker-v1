@@ -12,4 +12,6 @@ export interface DoctorProfilesDto {
   doctors: DoctorProfileDto[];
   /** The languages the practice writes texts in */
   locales: string[];
+  /** Whether this installation can take files at all: false until it has a file storage */
+  uploads: boolean;
 }

@@ -26,6 +26,7 @@ import { textIn } from '../portal/appointment-view';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
 import { DoctorPageForm } from './doctor-page-form';
+import { DoctorPhotoButton } from './doctor-photo';
 import {
   doctorNameOf,
   fieldsOf,
@@ -457,8 +458,15 @@ function ProfileRow({
   return (
     <tr className="border-t border-border-subtle align-middle">
       <th scope="row" className="px-5 py-4 text-start font-normal">
-        <bdi className="text-label-default text-text-primary">{doctorNameOf(profile)}</bdi>
-        {about === '' ? null : <p className="mt-1 text-body-small text-text-secondary">{about}</p>}
+        <div className="flex items-center gap-3">
+          <DoctorPhotoButton profile={profile} list={list} />
+          <div className="min-w-0">
+            <bdi className="text-label-default text-text-primary">{doctorNameOf(profile)}</bdi>
+            {about === '' ? null : (
+              <p className="mt-1 text-body-small text-text-secondary">{about}</p>
+            )}
+          </div>
+        </div>
       </th>
       <td className="px-5 py-4 text-body-default">
         {account === undefined ? (
@@ -474,6 +482,9 @@ function ProfileRow({
         <p className="mt-1 text-body-small text-text-secondary">
           {t('ownPageState', { state: profile.page })}
         </p>
+        <p className="mt-1 text-body-small text-text-secondary">
+          {t('photoState', { state: profile.photo.state })}
+        </p>
       </td>
       <td className="px-5 py-4">
         <div className="flex justify-end gap-1">
@@ -488,8 +499,8 @@ function ProfileRow({
 
 /**
  * The doctors' profiles on the team page (W15, M03 part 2b): every doctor, the account linked to
- * it, whether the page lists it, and adding, correcting and hiding one; and the page about each
- * (M01 part 2), which waits for the doctor's agreement.
+ * it, whether the page lists it, and adding, correcting and hiding one; and the page about each and
+ * the photo (M01), which wait for the doctor's agreement.
  */
 export function DoctorProfilesPanel({
   list,

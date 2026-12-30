@@ -26,10 +26,11 @@ import { initialsOf } from '@/lib/initials';
 import { FormError } from '../../auth/form-parts';
 import { textIn } from '../../portal/appointment-view';
 import { useDesk, usePracticeFrame } from '../desk-context';
-import { doctorNameOf, listingOf } from '../doctor-profile-view';
+import { agreedPhotoOf, doctorNameOf, listingOf } from '../doctor-profile-view';
 import { useInvalidatePractice } from '../setup-parts';
 import { oneLine } from '../written-texts';
 import { PageItems } from './page-items';
+import { PracticePictures } from './practice-pictures';
 import { SaveBar } from './save-bar';
 import {
   LanguageTabs,
@@ -255,7 +256,10 @@ function TeamOnPage({ isTeamShown }: { readonly isTeamShown: boolean }): ReactNo
             const isShown = isTeamShown && listingOf(doctor) === 'LISTED';
             return (
               <li key={doctor.id} className="flex items-center gap-3">
-                <Avatar initials={initialsOf(doctor.firstName, doctor.lastName, locale)} />
+                <Avatar
+                  initials={initialsOf(doctor.firstName, doctor.lastName, locale)}
+                  photo={agreedPhotoOf(practiceId, doctor.photo)}
+                />
                 <span className="me-auto flex min-w-0 flex-col">
                   <span className="text-label-default wrap-anywhere text-text-primary">
                     <bdi>{doctorNameOf(doctor)}</bdi>
@@ -398,6 +402,7 @@ function PageForm({
               />
             </SettingsCard>
             <TeamOnPage isTeamShown={draft.showTeam} />
+            <PracticePictures />
           </>
         }
         end={
@@ -504,7 +509,7 @@ function PageForm({
 
 /**
  * Settings – Practice page (W20, M01): whether the page is public, what it shows and says, its legal
- * pages and which doctors agreed to be on it (BR-22, BR-24).
+ * pages, which doctors agreed to be on it, and its pictures (BR-22, BR-24).
  */
 export function PageSettings({
   address,

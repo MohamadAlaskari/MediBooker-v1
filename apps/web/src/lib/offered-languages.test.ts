@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as OfferedLanguages from './offered-languages';
 
+// The proxy asks on every request: what it loads for that stays small, without the API client.
+vi.mock('@medibooker/api-client', () => {
+  throw new Error('The proxy loads the API client.');
+});
+
 const ENVIRONMENT = { API_INTERNAL_URL: 'http://api:3001', PRACTICE_SLUG: 'al-noor' };
 const LANGUAGES = { supportedLocales: ['ar', 'en'], defaultLocale: 'en' };
 

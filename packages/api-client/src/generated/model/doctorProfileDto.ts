@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1
  */
 import type { DoctorPageState } from './doctorPageState';
+import type { DoctorPhotoDto } from './doctorPhotoDto';
 import type { DoctorProfileDtoSpecialty } from './doctorProfileDtoSpecialty';
 
 export interface DoctorProfileDto {
@@ -27,6 +28,7 @@ export interface DoctorProfileDto {
   membershipId: string | null;
   /** The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is */
   page: DoctorPageState;
+  photo: DoctorPhotoDto;
   /** Per language of the practice; a language without one is left out */
   specialty: DoctorProfileDtoSpecialty;
   /** @nullable */

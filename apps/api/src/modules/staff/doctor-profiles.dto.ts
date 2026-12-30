@@ -1,4 +1,4 @@
-import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
+import { DOCTOR_PHOTO_CONSENT_VERSION, PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { ApiProperty, type ApiPropertyOptions, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -16,6 +16,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { DoctorPhotoDto } from '../pictures/picture.dto.js';
 import { LINE_TEXT } from '../practice-setup/domain/practice-setup.rules.js';
 import { DoctorPageDto } from './doctor-page.dto.js';
 import { DOCTOR_PAGE_STATES, type DoctorPageState } from './domain/doctor-page.rules.js';
@@ -86,11 +87,20 @@ export class DoctorProfileDto {
       'The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is',
   })
   readonly page!: DoctorPageState;
+
+  @ApiProperty({ type: DoctorPhotoDto })
+  readonly photo!: DoctorPhotoDto;
 }
 
 export class DoctorProfilesDto {
   @ApiProperty({ type: [DoctorProfileDto] })
   readonly doctors!: readonly DoctorProfileDto[];
+
+  @ApiProperty({
+    description:
+      'Whether this installation can take files at all: false until it has a file storage',
+  })
+  readonly uploads!: boolean;
 
   @ApiProperty({ type: [String], description: 'The languages the practice writes texts in' })
   readonly locales!: readonly string[];
@@ -233,6 +243,21 @@ export class MyPublicProfileDto {
 
   @ApiProperty({ type: DoctorPageDto })
   readonly page!: DoctorPageDto;
+
+  @ApiProperty({ type: DoctorPhotoDto })
+  readonly photo!: DoctorPhotoDto;
+
+  @ApiProperty({
+    enum: [DOCTOR_PHOTO_CONSENT_VERSION],
+    description: 'The version of the text about the photo that is shown now',
+  })
+  readonly photoTextVersion!: string;
+
+  @ApiProperty({
+    description:
+      'Whether this installation can take files at all: false until it has a file storage',
+  })
+  readonly uploads!: boolean;
 
   @ApiProperty({ type: [String], description: 'The languages the practice writes texts in' })
   readonly locales!: readonly string[];

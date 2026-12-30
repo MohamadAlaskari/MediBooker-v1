@@ -4,6 +4,7 @@ import { SecurityModule } from '../../common/security/security.module.js';
 import { TenancyModule } from '../../common/tenancy/tenancy.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { ObjectStorageModule } from '../storage/object-storage.module.js';
 import { DoctorProfilesController, PublicProfileController } from './doctor-profiles.controller.js';
 import { DoctorPages } from './doctor-pages.service.js';
 import { DoctorProfiles } from './doctor-profiles.service.js';
@@ -22,7 +23,14 @@ import { Team } from './team.service.js';
  * and to the page about them (M01 part 2).
  */
 @Module({
-  imports: [AuthModule, PlatformDatabaseModule, SecurityModule, TenancyModule, NotificationsModule],
+  imports: [
+    AuthModule,
+    PlatformDatabaseModule,
+    SecurityModule,
+    TenancyModule,
+    NotificationsModule,
+    ObjectStorageModule,
+  ],
   controllers: [
     MembershipController,
     PublicProfileController,

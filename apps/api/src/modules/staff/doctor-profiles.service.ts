@@ -12,6 +12,7 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf } from '../../common/time/convert.js';
+import { doctorPhotoOf, PHOTO_OF_DOCTOR, type PhotoRows } from '../pictures/picture-columns.js';
 import {
   LINE_TEXT,
   storedTexts,
@@ -19,6 +20,7 @@ import {
   withOtherLanguages,
 } from '../practice-setup/domain/practice-setup.rules.js';
 import { validationFailed } from '../practice-setup/practice-setup.errors.js';
+import { ObjectStorage } from '../storage/object-storage.js';
 import {
   type DoctorPageColumns,
   type DoctorPageRevisions,
@@ -56,10 +58,12 @@ const PROFILE = {
   hiddenAt: true,
   ...DOCTOR_PAGE,
   membership: { select: { id: true, status: true } },
-  consents: { where: { type: 'PUBLIC_PROFILE', withdrawnAt: null }, select: { id: true } },
+  pictures: PHOTO_OF_DOCTOR.pictures,
+  // Both the person can give: to the listing and to the photo.
+  consents: { where: { withdrawnAt: null }, select: { type: true, pictureId: true } },
 } as const;
 
-interface ProfileRow extends DoctorPageColumns, DoctorPageRevisions {
+interface ProfileRow extends DoctorPageColumns, DoctorPageRevisions, PhotoRows {
   readonly id: string;
   readonly title: string | null;
   readonly firstName: string;
@@ -68,7 +72,7 @@ interface ProfileRow extends DoctorPageColumns, DoctorPageRevisions {
   readonly languages: readonly string[];
   readonly hiddenAt: Date | null;
   readonly membership: { readonly id: string; readonly status: string } | null;
-  readonly consents: readonly { readonly id: string }[];
+  readonly consents: readonly { readonly type: string; readonly pictureId: string | null }[];
 }
 
 function viewOf(row: ProfileRow): DoctorProfileDto {
@@ -80,10 +84,11 @@ function viewOf(row: ProfileRow): DoctorProfileDto {
     specialty: storedTexts(row.specialty),
     languages: [...row.languages],
     hidden: row.hiddenAt !== null,
-    consent: row.consents.length > 0,
+    consent: row.consents.some(({ type }) => type === 'PUBLIC_PROFILE'),
     // A deactivated member is no longer this doctor's account: its link went with it.
     membershipId: row.membership?.status === 'ACTIVE' ? row.membership.id : null,
     page: doctorPageStateOf(row),
+    photo: doctorPhotoOf(row),
   };
 }
 
@@ -100,6 +105,7 @@ export class DoctorProfiles {
     private readonly relay: IntegrationRelay,
     private readonly audit: PracticeAudit,
     private readonly clock: Clock,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async list(): Promise<DoctorProfilesDto> {
@@ -115,6 +121,7 @@ export class DoctorProfiles {
     });
     return {
       doctors: rows.map(viewOf),
+      uploads: this.storage.configured,
       locales: settings.supportedLocales,
       defaultLocale: settings.defaultLocale,
     };
@@ -226,7 +233,7 @@ export class DoctorProfiles {
           'name',
           (action) => record(action),
         );
-        if (ended !== undefined) revocations.push(ended);
+        revocations.push(...ended);
       }
       if (!hide) return revocations;
       await record(input.hidden ? PROFILE_AUDIT.hide : PROFILE_AUDIT.show);

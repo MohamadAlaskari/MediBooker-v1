@@ -2591,6 +2591,34 @@
         ],
         "type": "string"
       },
+      "DoctorPhotoDto": {
+        "properties": {
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null exactly without a photo"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoState"
+              }
+            ],
+            "description": "None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days"
+          }
+        },
+        "required": [
+          "state",
+          "picture"
+        ],
+        "type": "object"
+      },
       "DoctorProfileDto": {
         "properties": {
           "consent": {
@@ -2640,6 +2668,9 @@
             ],
             "description": "The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is"
           },
+          "photo": {
+            "$ref": "#/components/schemas/DoctorPhotoDto"
+          },
           "specialty": {
             "additionalProperties": {
               "type": "string"
@@ -2665,7 +2696,8 @@
           "hidden",
           "consent",
           "membershipId",
-          "page"
+          "page",
+          "photo"
         ],
         "type": "object"
       },
@@ -2779,10 +2811,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "uploads": {
+            "description": "Whether this installation can take files at all: false until it has a file storage",
+            "type": "boolean"
           }
         },
         "required": [
           "doctors",
+          "uploads",
           "locales",
           "defaultLocale"
         ],
@@ -2825,6 +2862,8 @@
           "ALREADY_INVITED",
           "INVITATION_LIMIT_REACHED",
           "DOCTOR_LIMIT_REACHED",
+          "DOCTOR_WITHOUT_ACCOUNT",
+          "PICTURE_LIMIT_REACHED",
           "PRACTICE_PAGE_INCOMPLETE",
           "AUDIT_EXPORT_TOO_LARGE",
           "SLOT_NOT_AVAILABLE",
@@ -2838,7 +2877,9 @@
           "INVALID_STATUS_TRANSITION",
           "IDEMPOTENCY_KEY_REUSED",
           "PAYLOAD_TOO_LARGE",
+          "PICTURE_TOO_LARGE",
           "UNSUPPORTED_MEDIA_TYPE",
+          "PICTURE_NOT_SUPPORTED",
           "RATE_LIMITED",
           "JOIN_LIMIT_REACHED",
           "INTERNAL_ERROR",
@@ -3171,6 +3212,16 @@
           "page": {
             "$ref": "#/components/schemas/DoctorPageDto"
           },
+          "photo": {
+            "$ref": "#/components/schemas/DoctorPhotoDto"
+          },
+          "photoTextVersion": {
+            "description": "The version of the text about the photo that is shown now",
+            "enum": [
+              "2026-12"
+            ],
+            "type": "string"
+          },
           "specialty": {
             "additionalProperties": {
               "type": "string"
@@ -3185,7 +3236,7 @@
           "textVersion": {
             "description": "The version of the text the page shows now: a consent is given to it",
             "enum": [
-              "2026-12"
+              "2026-12-30"
             ],
             "type": "string"
           },
@@ -3194,6 +3245,10 @@
               "string",
               "null"
             ]
+          },
+          "uploads": {
+            "description": "Whether this installation can take files at all: false until it has a file storage",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3207,6 +3262,9 @@
           "hidden",
           "teamShown",
           "page",
+          "photo",
+          "photoTextVersion",
+          "uploads",
           "locales",
           "defaultLocale",
           "textVersion"
@@ -3472,6 +3530,133 @@
         ],
         "type": "object"
       },
+      "PhotoAgreementDto": {
+        "properties": {
+          "pictureId": {
+            "description": "The photo the person saw; CONFLICT when it is another one by now",
+            "format": "uuid",
+            "type": "string"
+          },
+          "textVersion": {
+            "description": "The version of the text the person read, the current one",
+            "enum": [
+              "2026-12"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "pictureId",
+          "textVersion"
+        ],
+        "type": "object"
+      },
+      "PhotoState": {
+        "description": "None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days",
+        "enum": [
+          "NONE",
+          "WAITING",
+          "AGREED"
+        ],
+        "type": "string"
+      },
+      "PictureDescriptionDto": {
+        "properties": {
+          "alt": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the picture shows, per language, each at most 160 characters in one line; a language left out has none",
+            "example": {
+              "ar": "غرفة الانتظار",
+              "en": "The waiting room"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "alt"
+        ],
+        "type": "object"
+      },
+      "PictureDto": {
+        "properties": {
+          "height": {
+            "description": "Pixels of the largest file",
+            "example": 1280,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "Pixels of the largest file",
+            "example": 1920,
+            "type": "integer"
+          },
+          "widths": {
+            "description": "The width of each file, the smallest first; all have the same shape",
+            "example": [
+              480,
+              960,
+              1920
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "widths"
+        ],
+        "type": "object"
+      },
+      "PictureOrderDto": {
+        "properties": {
+          "pictureIds": {
+            "description": "Every picture of the page once, the first one at its top",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          }
+        },
+        "required": [
+          "pictureIds"
+        ],
+        "type": "object"
+      },
+      "PracticeLogoDto": {
+        "properties": {
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the letters of the theme stand beside the name"
+          },
+          "uploads": {
+            "description": "Whether this installation can take files at all: false until it has a file storage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "picture",
+          "uploads"
+        ],
+        "type": "object"
+      },
       "PracticePagePatchDto": {
         "properties": {
           "about": {
@@ -3657,6 +3842,94 @@
           "showDirections",
           "privacyPolicyUrl",
           "legalNoticeUrl",
+          "locales",
+          "defaultLocale"
+        ],
+        "type": "object"
+      },
+      "PracticePictureDto": {
+        "properties": {
+          "alt": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it shows, per language. It stands on the page only once it is described in the practice's default one",
+            "example": {
+              "ar": "غرفة الانتظار",
+              "en": "The waiting room"
+            },
+            "type": "object"
+          },
+          "height": {
+            "description": "Pixels of the largest file",
+            "example": 1280,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "Pixels of the largest file",
+            "example": 1920,
+            "type": "integer"
+          },
+          "widths": {
+            "description": "The width of each file, the smallest first; all have the same shape",
+            "example": [
+              480,
+              960,
+              1920
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "widths",
+          "alt"
+        ],
+        "type": "object"
+      },
+      "PracticePicturesDto": {
+        "properties": {
+          "defaultLocale": {
+            "description": "The language people of another one read until a text is translated",
+            "type": "string"
+          },
+          "locales": {
+            "description": "The languages the practice writes texts in",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "max": {
+            "description": "How many the page can have",
+            "example": 12,
+            "type": "integer"
+          },
+          "pictures": {
+            "description": "In the order of the page",
+            "items": {
+              "$ref": "#/components/schemas/PracticePictureDto"
+            },
+            "type": "array"
+          },
+          "uploads": {
+            "description": "Whether this installation can take files at all: false until it has a file storage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pictures",
+          "max",
+          "uploads",
           "locales",
           "defaultLocale"
         ],
@@ -4152,6 +4425,17 @@
             "description": "The language of the texts, also in Content-Language",
             "type": "string"
           },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only one the person agreed to, which is a consent of its own"
+          },
           "position": {
             "type": [
               "string",
@@ -4180,6 +4464,7 @@
           "position",
           "specialty",
           "languages",
+          "photo",
           "about",
           "focusAreas",
           "career",
@@ -4293,6 +4578,49 @@
           "icon",
           "title",
           "text"
+        ],
+        "type": "object"
+      },
+      "PublicPictureDto": {
+        "properties": {
+          "alt": {
+            "description": "What it shows, for people who cannot see it, and its caption",
+            "example": "The waiting room",
+            "type": "string"
+          },
+          "height": {
+            "description": "Pixels of the largest file",
+            "example": 1280,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "Pixels of the largest file",
+            "example": 1920,
+            "type": "integer"
+          },
+          "widths": {
+            "description": "The width of each file, the smallest first; all have the same shape",
+            "example": [
+              480,
+              960,
+              1920
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "width",
+          "height",
+          "widths",
+          "alt"
         ],
         "type": "object"
       },
@@ -4432,6 +4760,13 @@
               "null"
             ]
           },
+          "pictures": {
+            "description": "The pictures of the practice in its order; the first stands at the top of the page",
+            "items": {
+              "$ref": "#/components/schemas/PublicPictureDto"
+            },
+            "type": "array"
+          },
           "privacyPolicyUrl": {
             "type": [
               "string",
@@ -4545,6 +4880,7 @@
           "tagline",
           "about",
           "highlights",
+          "pictures",
           "directions",
           "visitNotes",
           "legalNoticeUrl",
@@ -4633,7 +4969,7 @@
           "textVersion": {
             "description": "With consent true: the version of the text the person read, the current one",
             "enum": [
-              "2026-12"
+              "2026-12-30"
             ],
             "type": "string"
           }
@@ -4759,12 +5095,16 @@
           "lastName": {
             "type": "string"
           },
-          "photoUrl": {
-            "description": "Null until photos are stored, which also need their own consent",
-            "type": [
-              "string",
-              "null"
-            ]
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only one the person agreed to, which is a consent of its own (BR-24)"
           },
           "position": {
             "type": [
@@ -4795,7 +5135,7 @@
           "specialty",
           "languages",
           "isProvider",
-          "photoUrl",
+          "photo",
           "hasPage"
         ],
         "type": "object"
@@ -4820,12 +5160,16 @@
               "null"
             ]
           },
-          "logoUrl": {
-            "description": "Null until logos are stored",
-            "type": [
-              "string",
-              "null"
-            ]
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The logo beside the name; null: its letters stand there"
           },
           "preset": {
             "example": "TEAL",
@@ -4844,7 +5188,7 @@
           "customColor",
           "scale",
           "adjusted",
-          "logoUrl",
+          "logo",
           "initials"
         ],
         "type": "object"
@@ -12005,6 +12349,366 @@
         ]
       }
     },
+    "/api/v1/practices/{practiceId}/me/public-profile/photo": {
+      "delete": {
+        "operationId": "removeMyPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorPhotoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraws one's agreement, if any: the photo leaves the page at once and is deleted",
+        "tags": [
+          "team"
+        ]
+      },
+      "patch": {
+        "operationId": "agreeToMyPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoAgreementDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorPhotoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agrees to exactly the photo one saw: the practice's page shows it from now on; CONFLICT when it is another one by now",
+        "tags": [
+          "team"
+        ]
+      },
+      "put": {
+        "operationId": "replaceMyPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The picture itself, at most 10 MB",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorPhotoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Uploads one's own photo in place of the one before; it waits for one's agreement like any other; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage",
+        "tags": [
+          "team"
+        ]
+      }
+    },
     "/api/v1/practices/{practiceId}/opening-hours": {
       "get": {
         "operationId": "getOpeningHours",
@@ -12230,6 +12934,135 @@
         "summary": "Replace the whole week; an overlap is the field error OVERLAPS_EXISTING",
         "tags": [
           "practice-setup"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/pictures/{pictureId}/{width}": {
+      "get": {
+        "operationId": "getPracticePictureFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pictureId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the widths of the picture",
+            "in": "path",
+            "name": "width",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One file of a picture; a photo that waits only for its doctor and practice management",
+        "tags": [
+          "practice-pictures"
         ]
       }
     },
@@ -13557,6 +14390,957 @@
         "summary": "Change them; the name is needed in every language offered; practice management only",
         "tags": [
           "practice-settings"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/settings/logo": {
+      "delete": {
+        "operationId": "removePracticeLogo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLogoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Removes the logo; the letters of the theme stand there again",
+        "tags": [
+          "practice-pictures"
+        ]
+      },
+      "get": {
+        "operationId": "getPracticeLogo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLogoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The practice's logo, or that it has none",
+        "tags": [
+          "practice-pictures"
+        ]
+      },
+      "put": {
+        "operationId": "replacePracticeLogo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The picture itself, at most 10 MB",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLogoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Uploads the logo in place of the one before; PICTURE_TOO_LARGE, or PICTURE_NOT_SUPPORTED, also for one that cannot be seen on a light ground; 503 without a file storage",
+        "tags": [
+          "practice-pictures"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/settings/pictures": {
+      "get": {
+        "operationId": "listPracticePictures",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticePicturesDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The pictures of the public page, in its order",
+        "tags": [
+          "practice-pictures"
+        ]
+      },
+      "post": {
+        "operationId": "addPracticePicture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The picture itself, at most 10 MB",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticePictureDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Adds a picture at the end; it is on the page once it is described; PICTURE_LIMIT_REACHED at 12, PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage",
+        "tags": [
+          "practice-pictures"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/settings/pictures/order": {
+      "put": {
+        "operationId": "orderPracticePictures",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureOrderDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticePicturesDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Puts the pictures in an order, the first at the top of the page; CONFLICT when one came or went since it was read",
+        "tags": [
+          "practice-pictures"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/settings/pictures/{pictureId}": {
+      "delete": {
+        "operationId": "removePracticePicture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pictureId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Takes a picture off the page at once and deletes its files",
+        "tags": [
+          "practice-pictures"
+        ]
+      },
+      "patch": {
+        "operationId": "describePracticePicture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pictureId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureDescriptionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticePictureDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Says what a picture shows, for people who cannot see it",
+        "tags": [
+          "practice-pictures"
         ]
       }
     },
@@ -16126,6 +17910,266 @@
         ]
       }
     },
+    "/api/v1/practices/{practiceId}/staff/doctors/{doctorId}/photo": {
+      "delete": {
+        "operationId": "removeDoctorPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doctorId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorPhotoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Removes a doctor's photo at once and deletes its files",
+        "tags": [
+          "team"
+        ]
+      },
+      "put": {
+        "operationId": "replaceDoctorPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doctorId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "The picture itself, at most 10 MB",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoctorPhotoDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Uploads a photo that waits for the doctor, in place of the one before; DOCTOR_WITHOUT_ACCOUNT when nobody could agree to it; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage",
+        "tags": [
+          "team"
+        ]
+      }
+    },
     "/api/v1/practices/{practiceId}/staff/{membershipId}/deactivate": {
       "post": {
         "operationId": "deactivateTeamMember",
@@ -16674,6 +18718,98 @@
         ]
       }
     },
+    "/api/v1/public/installation/logo/{pictureId}/{width}": {
+      "get": {
+        "operationId": "getInstallationLogoFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pictureId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the widths of the picture",
+            "in": "path",
+            "name": "width",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "summary": "One file of the logo of the practice served here",
+        "tags": [
+          "public-practice"
+        ]
+      }
+    },
     "/api/v1/public/practices": {
       "get": {
         "operationId": "listPublicPractices",
@@ -16833,6 +18969,107 @@
           }
         },
         "summary": "The public page of a published practice",
+        "tags": [
+          "public-practice"
+        ]
+      }
+    },
+    "/api/v1/public/practices/{slug}/pictures/{pictureId}/{width}": {
+      "get": {
+        "operationId": "getPublicPictureFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pictureId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of the widths of the picture",
+            "in": "path",
+            "name": "width",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "example": "al-noor",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "summary": "One file of a picture on the public page of a practice",
         "tags": [
           "public-practice"
         ]

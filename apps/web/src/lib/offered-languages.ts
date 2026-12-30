@@ -1,5 +1,5 @@
 import type { OfferedLocales } from '@medibooker/i18n';
-import { offeredLocalesOf } from './installation';
+import { offeredLocalesOf } from './offered-locales';
 import type { ServerEnv } from './server-env';
 
 /** The public route that names the installation's practice, its colours and languages (M01). */

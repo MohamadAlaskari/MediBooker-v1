@@ -17,6 +17,7 @@ import {
   dropPractice,
   ensurePracticeTemplate,
   loadWorkspaceEnv,
+  openPractice,
   provisionPractice,
   seedPracticeFixture,
   type ProvisionedPractice,
@@ -119,6 +120,30 @@ describe('@medibooker/db-migrate/testing (02 §6)', () => {
     } finally {
       prismaRoot.dispose();
     }
+  });
+
+  it('02 §6 openPractice opens a practice as it is, and refuses one that is not there', async () => {
+    const { practiceId, databaseName } = databases.practiceA;
+    const options = {
+      practiceId,
+      appEnv: 'ci' as const,
+      platformUrl: databases.platformOwnerUrl,
+      secretStore: databases.secretStore,
+    };
+    const practice = await openPractice(options);
+    expect(practice).toMatchObject({ practiceId, databaseName });
+    const owner = await practice.connectAsOwner();
+    try {
+      const { rows } = await owner.query<Row>(
+        'SELECT practice_id AS "practiceId", current_user AS "owner" FROM practice_identity',
+      );
+      expect(rows).toEqual([{ practiceId, owner: practiceNames(practiceId).ownerRole }]);
+    } finally {
+      await owner.end();
+    }
+    await expect(openPractice({ ...options, practiceId: randomUUID() })).rejects.toThrow(
+      'PRACTICE_NOT_FOUND',
+    );
   });
 
   it('02 §6 seedPracticeFixture writes the rows of a fixture as the owner in one transaction', async () => {

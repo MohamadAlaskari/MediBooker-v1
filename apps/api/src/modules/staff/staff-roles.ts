@@ -72,8 +72,8 @@ interface Written {
   readonly managesPractice: boolean;
   /** A membership ended: the revocation journal's entry after the commit (ADR 0005 §8). */
   readonly revoked?: { readonly version: bigint; readonly taken: Revocation };
-  /** The consent of a doctor this account stopped being, ended (BR-24). */
-  readonly ended?: Revoked;
+  /** The consents of a doctor this account stopped being, ended (BR-24). */
+  readonly ended: readonly Revoked[];
 }
 
 /**
@@ -128,8 +128,8 @@ export class StaffRoles {
           if (done?.revoked !== undefined) {
             await this.relay.journalNow(practiceId, done.revoked.version, done.revoked.taken);
           }
-          if (done?.ended !== undefined) {
-            await this.relay.journalNow(practiceId, done.ended.version, done.ended.taken);
+          for (const { version, taken } of done?.ended ?? []) {
+            await this.relay.journalNow(practiceId, version, taken);
           }
           return done;
         },
@@ -249,10 +249,10 @@ export class StaffRoles {
             'link',
             (action, subjectId) => this.audit.recordOperator({ operator, action, subjectId }),
           )
-        : undefined;
+        : [];
     const version = await this.relay.recordAccessChange(change);
     if (role !== null) {
-      return { version, managesPractice: managesAfter, ...(ended === undefined ? {} : { ended }) };
+      return { version, managesPractice: managesAfter, ended };
     }
     // For a restore of the practice's database from before now (ADR 0005 §8).
     const taken: Revocation = {
@@ -264,7 +264,7 @@ export class StaffRoles {
       version,
       managesPractice: managesAfter,
       revoked: { version: await this.relay.recordRevocation(taken), taken },
-      ...(ended === undefined ? {} : { ended }),
+      ended,
     };
   }
 

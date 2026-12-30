@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1
  */
 import type { DoctorPageDto } from './doctorPageDto';
+import type { DoctorPhotoDto } from './doctorPhotoDto';
+import type { MyPublicProfileDtoPhotoTextVersion } from './myPublicProfileDtoPhotoTextVersion';
 import type { MyPublicProfileDtoSpecialty } from './myPublicProfileDtoSpecialty';
 import type { MyPublicProfileDtoTextVersion } from './myPublicProfileDtoTextVersion';
 import type { PublicProfileConsentDto } from './publicProfileConsentDto';
@@ -27,6 +29,9 @@ export interface MyPublicProfileDto {
   /** The languages the practice writes texts in */
   locales: string[];
   page: DoctorPageDto;
+  photo: DoctorPhotoDto;
+  /** The version of the text about the photo that is shown now */
+  photoTextVersion: MyPublicProfileDtoPhotoTextVersion;
   /** Per language of the practice */
   specialty: MyPublicProfileDtoSpecialty;
   /** The practice's page shows its team at all */
@@ -35,4 +40,6 @@ export interface MyPublicProfileDto {
   textVersion: MyPublicProfileDtoTextVersion;
   /** @nullable */
   title: string | null;
+  /** Whether this installation can take files at all: false until it has a file storage */
+  uploads: boolean;
 }

@@ -180,7 +180,7 @@ function databaseActions(stack: Stack): readonly Action[] {
     {
       id: 'seed',
       group: GROUP_DATABASE,
-      label: 'Demo-Daten einspielen (Praxen, Verwaltung, Ärzte, Leistungen; synthetisch)',
+      label: 'Demo-Daten einspielen (Praxen, Verwaltung, Ärzte, Leistungen, Bilder; synthetisch)',
       failureHint: 'Läuft der Betrieb? Erst "Starten", dann noch einmal.',
       steps: [
         { kind: 'compose', profiles: seedProfiles, args: ['run', '--rm', 'seed'] },

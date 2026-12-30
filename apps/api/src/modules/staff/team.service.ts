@@ -196,7 +196,7 @@ export class Team {
     if (input.role !== 'DOCTOR' && typeof input.providerId === 'string') throw providerProblem();
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     let changed: Member | undefined;
-    let ended: Revoked | undefined;
+    let ended: readonly Revoked[];
     try {
       ({ changed, ended } = await this.practiceTx.withTransaction(async () => {
         const member = await this.lockedMember(membershipId);
@@ -214,7 +214,7 @@ export class Team {
           member.role === input.role &&
           member.managesPractice === input.managesPractice &&
           member.staffMemberId === link;
-        if (same) return { changed: undefined, ended: undefined };
+        if (same) return { changed: undefined, ended: [] };
         await this.practiceTx.tx.membership.update({
           where: { id: member.id },
           data: { role: input.role, managesPractice: input.managesPractice, staffMemberId: link },
@@ -233,7 +233,7 @@ export class Team {
         const gone =
           member.staffMemberId !== null && member.staffMemberId !== link
             ? await endConsentOf(this.consents(), member.staffMemberId, 'link', record)
-            : undefined;
+            : [];
         return { changed: member, ended: gone };
       }));
     } catch (error) {
@@ -243,8 +243,8 @@ export class Team {
       }
       throw error;
     }
-    if (ended !== undefined) {
-      await this.relay.journalNow(practice.id, ended.version, ended.taken);
+    for (const { version, taken } of ended) {
+      await this.relay.journalNow(practice.id, version, taken);
     }
     if (changed !== undefined && changed.userId !== actor.userId) {
       await this.tell(changed, 'TEAM_ROLE_CHANGED');
@@ -267,7 +267,11 @@ export class Team {
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     const event = await this.practiceTx.withTransaction(
       async (): Promise<
-        (AccessEvent & { readonly revoked: RevocationEvent; readonly ended?: Revoked }) | undefined
+        | (AccessEvent & {
+            readonly revoked: RevocationEvent;
+            readonly ended: readonly Revoked[];
+          })
+        | undefined
       > => {
         const member = await this.lockedMember(membershipId);
         if (member.userId === actor.userId) throw new DomainException('NOT_ON_YOURSELF');
@@ -285,7 +289,7 @@ export class Team {
         });
         const record = (action: string, subjectId: string): Promise<void> =>
           this.audit.record({ userId: actor.userId, action, subjectId, ipHash });
-        let ended: Revoked | undefined;
+        let ended: readonly Revoked[] = [];
         if (member.staffMemberId !== null) {
           await record(TEAM_AUDIT.unlink, member.staffMemberId);
           // A consent is the person's: a doctor who leaves is listed no longer.
@@ -304,15 +308,15 @@ export class Team {
           version,
           change,
           revoked: { version: await this.relay.recordRevocation(taken), taken },
-          ...(ended === undefined ? {} : { ended }),
+          ended,
         };
       },
     );
     if (event !== undefined) {
       await this.relay.applyNow(practice.id, event.version, event.change);
       await this.relay.journalNow(practice.id, event.revoked.version, event.revoked.taken);
-      if (event.ended !== undefined) {
-        await this.relay.journalNow(practice.id, event.ended.version, event.ended.taken);
+      for (const { version, taken } of event.ended) {
+        await this.relay.journalNow(practice.id, version, taken);
       }
       await this.endSessions(actor, event.member);
     }

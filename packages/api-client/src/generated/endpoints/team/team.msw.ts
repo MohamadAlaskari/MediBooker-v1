@@ -18,7 +18,8 @@ import type {
 } from 'msw';
 
 import {
-  DoctorPageState
+  DoctorPageState,
+  PhotoState
 } from '../../model';
 import type {
   AcceptStaffInvitationDto,
@@ -26,12 +27,14 @@ import type {
   CreateStaffInvitationDto,
   DoctorPageDto,
   DoctorPageInputDto,
+  DoctorPhotoDto,
   DoctorProfileDto,
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
   DoctorProfilesDto,
   MembershipDto,
   MyPublicProfileDto,
+  PhotoAgreementDto,
   PublicProfileDecisionDto,
   StaffInvitationDto,
   StaffInvitationsDto,
@@ -46,9 +49,9 @@ export const getGetMyPublicProfileResponseMock = (overrideResponse: Partial<Extr
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), focusAreas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState))}, specialty: {
+      })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState))}, photo: {picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState))}, photoTextVersion: faker.helpers.arrayElement(['2026-12'] as const), specialty: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, teamShown: faker.datatype.boolean(), textVersion: faker.helpers.arrayElement(['2026-12'] as const), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+      }, teamShown: faker.datatype.boolean(), textVersion: faker.helpers.arrayElement(['2026-12-30'] as const), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), uploads: faker.datatype.boolean(), ...overrideResponse})
 
 export const getDecideMyPublicProfileResponseMock = (overrideResponse: Partial<Extract<MyPublicProfileDto, object>> = {}): MyPublicProfileDto => ({consent: faker.helpers.arrayElement([{givenAt: faker.date.past().toISOString().slice(0, 19) + 'Z', textVersion: faker.string.alpha({length: {min: 10, max: 20}})},null,]), defaultLocale: faker.string.alpha({length: {min: 10, max: 20}}), doctorId: faker.string.uuid(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), page: {about: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
@@ -56,9 +59,9 @@ export const getDecideMyPublicProfileResponseMock = (overrideResponse: Partial<E
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }})), focusAreas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState))}, specialty: {
+      })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState))}, photo: {picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState))}, photoTextVersion: faker.helpers.arrayElement(['2026-12'] as const), specialty: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, teamShown: faker.datatype.boolean(), textVersion: faker.helpers.arrayElement(['2026-12'] as const), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
+      }, teamShown: faker.datatype.boolean(), textVersion: faker.helpers.arrayElement(['2026-12-30'] as const), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), uploads: faker.datatype.boolean(), ...overrideResponse})
 
 export const getReplaceMyPageResponseMock = (overrideResponse: Partial<Extract<DoctorPageDto, object>> = {}): DoctorPageDto => ({about: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
@@ -67,6 +70,12 @@ export const getReplaceMyPageResponseMock = (overrideResponse: Partial<Extract<D
       }})), focusAreas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState)), ...overrideResponse})
+
+export const getRemoveMyPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
+
+export const getAgreeToMyPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
+
+export const getReplaceMyPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
 
 export const getListTeamResponseMock = (overrideResponse: Partial<Extract<TeamDto, object>> = {}): TeamDto => ({doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})})), members: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean()})), ...overrideResponse})
 
@@ -78,15 +87,15 @@ export const getAcceptStaffInvitationResponseMock = (overrideResponse: Partial<E
 
 export const getResendStaffInvitationResponseMock = (overrideResponse: Partial<Extract<StaffInvitationDto, object>> = {}): StaffInvitationDto => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','de','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
 
-export const getListDoctorProfilesResponseMock = (overrideResponse: Partial<Extract<DoctorProfilesDto, object>> = {}): DoctorProfilesDto => ({defaultLocale: faker.string.alpha({length: {min: 10, max: 20}}), doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), specialty: {
+export const getListDoctorProfilesResponseMock = (overrideResponse: Partial<Extract<DoctorProfilesDto, object>> = {}): DoctorProfilesDto => ({defaultLocale: faker.string.alpha({length: {min: 10, max: 20}}), doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), photo: {picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState))}, specialty: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
-      }, title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), ...overrideResponse})
+      }, title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])})), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), uploads: faker.datatype.boolean(), ...overrideResponse})
 
-export const getCreateDoctorProfileResponseMock = (overrideResponse: Partial<Extract<DoctorProfileDto, object>> = {}): DoctorProfileDto => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), specialty: {
+export const getCreateDoctorProfileResponseMock = (overrideResponse: Partial<Extract<DoctorProfileDto, object>> = {}): DoctorProfileDto => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), photo: {picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState))}, specialty: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
-export const getUpdateDoctorProfileResponseMock = (overrideResponse: Partial<Extract<DoctorProfileDto, object>> = {}): DoctorProfileDto => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), specialty: {
+export const getUpdateDoctorProfileResponseMock = (overrideResponse: Partial<Extract<DoctorProfileDto, object>> = {}): DoctorProfileDto => ({consent: faker.datatype.boolean(), firstName: faker.string.alpha({length: {min: 10, max: 20}}), hidden: faker.datatype.boolean(), id: faker.string.uuid(), languages: Array.from({ length: faker.number.int({min: 1, max: 12}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), lastName: faker.string.alpha({length: {min: 10, max: 20}}), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), page: faker.helpers.arrayElement(Object.values(DoctorPageState)), photo: {picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState))}, specialty: {
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 
@@ -105,6 +114,10 @@ export const getReplaceDoctorPageResponseMock = (overrideResponse: Partial<Extra
       }})), focusAreas: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       })), revision: faker.number.int({min: 0}), state: faker.helpers.arrayElement(Object.values(DoctorPageState)), ...overrideResponse})
+
+export const getRemoveDoctorPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
+
+export const getReplaceDoctorPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
 
 export const getDeactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
 
@@ -146,6 +159,42 @@ export const getReplaceMyPageMockHandler = (overrideResponse?: DoctorPageDto | (
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getReplaceMyPageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveMyPhotoMockHandler = (overrideResponse?: DoctorPhotoDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<DoctorPhotoDto> | DoctorPhotoDto), options?: RequestHandlerOptions) => {
+  return http.delete<{ practiceId: string }>('*/api/v1/practices/:practiceId/me/public-profile/photo', async (info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRemoveMyPhotoResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAgreeToMyPhotoMockHandler = (overrideResponse?: DoctorPhotoDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, PhotoAgreementDto>>[0]) => Promise<DoctorPhotoDto> | DoctorPhotoDto), options?: RequestHandlerOptions) => {
+  return http.patch<{ practiceId: string }, PhotoAgreementDto>('*/api/v1/practices/:practiceId/me/public-profile/photo', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, PhotoAgreementDto>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAgreeToMyPhotoResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceMyPhotoMockHandler = (overrideResponse?: DoctorPhotoDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, Blob>>[0]) => Promise<DoctorPhotoDto> | DoctorPhotoDto), options?: RequestHandlerOptions) => {
+  return http.put<{ practiceId: string }, Blob>('*/api/v1/practices/:practiceId/me/public-profile/photo', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceMyPhotoResponseMock(),
       { status: 200
       })
   }, options)
@@ -281,6 +330,30 @@ export const getReplaceDoctorPageMockHandler = (overrideResponse?: DoctorPageDto
   }, options)
 }
 
+export const getRemoveDoctorPhotoMockHandler = (overrideResponse?: DoctorPhotoDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; doctorId: string }>>[0]) => Promise<DoctorPhotoDto> | DoctorPhotoDto), options?: RequestHandlerOptions) => {
+  return http.delete<{ practiceId: string; doctorId: string }>('*/api/v1/practices/:practiceId/staff/doctors/:doctorId/photo', async (info: Parameters<HttpResponseResolver<{ practiceId: string; doctorId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRemoveDoctorPhotoResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReplaceDoctorPhotoMockHandler = (overrideResponse?: DoctorPhotoDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; doctorId: string }, Blob>>[0]) => Promise<DoctorPhotoDto> | DoctorPhotoDto), options?: RequestHandlerOptions) => {
+  return http.put<{ practiceId: string; doctorId: string }, Blob>('*/api/v1/practices/:practiceId/staff/doctors/:doctorId/photo', async (info: Parameters<HttpResponseResolver<{ practiceId: string; doctorId: string }, Blob>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReplaceDoctorPhotoResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getDeactivateTeamMemberMockHandler = (overrideResponse?: TeamMemberDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; membershipId: string }>>[0]) => Promise<TeamMemberDto> | TeamMemberDto), options?: RequestHandlerOptions) => {
   return http.post<{ practiceId: string; membershipId: string }>('*/api/v1/practices/:practiceId/staff/:membershipId/deactivate', async (info: Parameters<HttpResponseResolver<{ practiceId: string; membershipId: string }>>[0]) => {
 
@@ -332,6 +405,9 @@ export const getTeamMock = () => [
   getGetMyPublicProfileMockHandler(),
   getDecideMyPublicProfileMockHandler(),
   getReplaceMyPageMockHandler(),
+  getRemoveMyPhotoMockHandler(),
+  getAgreeToMyPhotoMockHandler(),
+  getReplaceMyPhotoMockHandler(),
   getListTeamMockHandler(),
   getListStaffInvitationsMockHandler(),
   getCreateStaffInvitationMockHandler(),
@@ -343,6 +419,8 @@ export const getTeamMock = () => [
   getUpdateDoctorProfileMockHandler(),
   getGetDoctorPageMockHandler(),
   getReplaceDoctorPageMockHandler(),
+  getRemoveDoctorPhotoMockHandler(),
+  getReplaceDoctorPhotoMockHandler(),
   getDeactivateTeamMemberMockHandler(),
   getReactivateTeamMemberMockHandler(),
   getChangeTeamRoleMockHandler(),

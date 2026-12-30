@@ -37,8 +37,8 @@ Foundation codes (X01):
 | `FORBIDDEN` | 403 | a caller with access to the practice but without the required role or capacity |
 | `NOT_FOUND` | 404 | unknown routes; another user's or another practice's resource; an unknown, unpublished or offboarded practice |
 | `CONFLICT` | 409 | unmapped unique or foreign-key violations, exhausted serialization retries |
-| `PAYLOAD_TOO_LARGE` | 413 | body over 100 kB |
-| `UNSUPPORTED_MEDIA_TYPE` | 415 | non-JSON body on POST, PUT, PATCH |
+| `PAYLOAD_TOO_LARGE` | 413 | body over 100 kB (a picture has its own code and limit, below) |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | non-JSON body on POST, PUT, PATCH; on the four routes that take a picture, a body that says it is neither JPEG nor PNG nor WebP |
 | `RATE_LIMITED` | 429 | with `Retry-After` |
 | `INTERNAL_ERROR` | 500 | everything unexpected, including practice data access without a resolved practice |
 | `SERVICE_UNAVAILABLE` | 503 | readiness and shutdown; a practice that is suspended, being moved or under restore review, whose database is unreachable or behind the code's schema, or whose market the deployment does not serve (with `Retry-After`, for that practice only; ADR 0005 §5) |
@@ -53,9 +53,9 @@ Feature codes from `api-contract` enter the catalogue in the commit that first t
 | 401 | Authentication | `INVALID_CREDENTIALS`, `MFA_REQUIRED` |
 | 403 | Account or permission state | `EMAIL_NOT_VERIFIED`, `ACCOUNT_LOCKED` |
 | 404 | Hidden ownership | `NOT_A_MANAGED_PATIENT` |
-| 409 | Business rule or state conflict | `ALREADY_JOINED`, `PATIENT_MAY_EXIST`, `PATIENT_HAS_ACCOUNT`, `SLOT_NOT_AVAILABLE`, `APPOINTMENT_OVERLAP`, `BOOKING_LIMIT_REACHED`, `OUTSIDE_BOOKING_WINDOW`, `SERVICE_NOT_BOOKABLE`, `PATIENT_PROFILE_INCOMPLETE`, `CANCELLATION_DEADLINE_PASSED`, `INVALID_STATUS_TRANSITION`, `SLOT_HAS_APPOINTMENT`, `IDEMPOTENCY_KEY_REUSED`, `PRACTICE_PAGE_INCOMPLETE`, `CONSENT_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCKED`, `PHONE_NOT_VERIFIED`, `SMS_NOT_ENABLED`, `NOTE_NOT_EDITABLE`, `FILE_NOT_READY`, `FILE_REJECTED` |
+| 409 | Business rule or state conflict | `ALREADY_JOINED`, `PATIENT_MAY_EXIST`, `PATIENT_HAS_ACCOUNT`, `SLOT_NOT_AVAILABLE`, `APPOINTMENT_OVERLAP`, `BOOKING_LIMIT_REACHED`, `OUTSIDE_BOOKING_WINDOW`, `SERVICE_NOT_BOOKABLE`, `PATIENT_PROFILE_INCOMPLETE`, `CANCELLATION_DEADLINE_PASSED`, `INVALID_STATUS_TRANSITION`, `SLOT_HAS_APPOINTMENT`, `IDEMPOTENCY_KEY_REUSED`, `PRACTICE_PAGE_INCOMPLETE`, `CONSENT_REQUIRED`, `NOTIFICATION_PREFERENCE_LOCKED`, `PHONE_NOT_VERIFIED`, `SMS_NOT_ENABLED`, `NOTE_NOT_EDITABLE`, `FILE_NOT_READY`, `FILE_REJECTED`, `PICTURE_LIMIT_REACHED`, `DOCTOR_WITHOUT_ACCOUNT` |
 | 410 | Expired | `INVITATION_EXPIRED` |
-| 413 · 415 | File limits | `FILE_TOO_LARGE` · `FILE_TYPE_NOT_ALLOWED` |
+| 413 · 415 | File limits | `FILE_TOO_LARGE`, `PICTURE_TOO_LARGE` (`params.reason`: `BYTES` or `PIXELS`) · `FILE_TYPE_NOT_ALLOWED`, `PICTURE_NOT_SUPPORTED` (`params.reason`: `NOT_VISIBLE` for a logo nobody would see, otherwise none) |
 | 429 | A limit whose wait a person should be told, with the real `Retry-After` | `JOIN_LIMIT_REACHED` |
 
 422 is not used; clients branch on `code`. A code is never reused with another meaning.
@@ -127,7 +127,7 @@ A `practiceId` field in a request body is therefore always `UNKNOWN_FIELD`: the 
 | problem+json response | the server's `code` |
 | any other non-2xx body | `UNEXPECTED_RESPONSE` |
 | rejected fetch | `NETWORK_ERROR` |
-| abort after `timeoutMs` (default 20 s) | `TIMEOUT` |
+| abort after `timeoutMs` (default 20 s; a request can bring its own, as the upload of a picture does with two minutes) | `TIMEOUT` |
 
 - `isApiError(error, code?)` narrows.
 - `errorMessageKey(error)` returns `errors.<CODE>` for a known code. An unknown code from a newer server falls back by status (401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `CONFLICT`, 429 `RATE_LIMITED`, 5xx `INTERNAL_ERROR`, otherwise `UNEXPECTED_RESPONSE`), so released apps survive new codes.

@@ -6,7 +6,7 @@ import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import type { Client } from 'pg';
 import type { PageIconName } from '../src/modules/practice-setup/domain/page-icons.js';
 
-type LocaleText = Readonly<Record<string, string>>;
+export type LocaleText = Readonly<Record<string, string>>;
 
 /** An icon, a title and a sentence (M01 part 2). */
 interface SeedPageItem {
@@ -110,7 +110,7 @@ export interface SeedPracticeData {
 }
 
 /** A fixed id: the practice's number, the kind of row and a running number. */
-function rowId(practice: number, kind: number, row: number): string {
+export function rowId(practice: number, kind: number, row: number): string {
   return `0000000${String(practice)}-0000-4000-8${String(kind)}00-${String(row).padStart(12, '0')}`;
 }
 
@@ -118,12 +118,13 @@ const SERVICE = 1;
 const OPENING_HOURS = 2;
 const SPECIAL_DAY = 3;
 const STAFF = 4;
-const CONSENT = 5;
+export const CONSENT = 5;
 const RULE = 6;
 const EXCEPTION = 7;
 const SLOT = 8;
+export const PICTURE = 9;
 
-/** The id of staff row `row` of seed practice `practice`: what an account of it is (seed-accounts.ts). */
+/** The id of staff row `row` of seed practice `practice`: whom an account or a photo belongs to. */
 export function seedStaffId(practice: number, row: number): string {
   return rowId(practice, STAFF, row);
 }

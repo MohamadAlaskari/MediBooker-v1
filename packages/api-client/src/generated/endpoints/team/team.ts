@@ -29,12 +29,14 @@ import type {
   CreateStaffInvitationDto,
   DoctorPageDto,
   DoctorPageInputDto,
+  DoctorPhotoDto,
   DoctorProfileDto,
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
   DoctorProfilesDto,
   MembershipDto,
   MyPublicProfileDto,
+  PhotoAgreementDto,
   ProblemDetailsDto,
   PublicProfileDecisionDto,
   StaffInvitationDto,
@@ -341,6 +343,255 @@ export const useReplaceMyPage = <TError = ErrorType<ProblemDetailsDto>,
         TContext
       > => {
       return useMutation(getReplaceMyPageMutationOptions(options), queryClient);
+    }
+    export const getRemoveMyPhotoUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/me/public-profile/photo`
+}
+
+/**
+ * @summary Withdraws one's agreement, if any: the photo leaves the page at once and is deleted
+ */
+export const removeMyPhoto = async (practiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorPhotoDto> => {
+
+  return apiFetch<DoctorPhotoDto>(getRemoveMyPhotoUrl(practiceId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveMyPhotoMutationKey = () => ['removeMyPhoto'] as const;
+
+export const getRemoveMyPhotoMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMyPhoto>>, TError,RemoveMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeMyPhoto>>, TError,RemoveMyPhotoMutationVariables, TContext> => {
+
+const mutationKey = getRemoveMyPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeMyPhoto>>, RemoveMyPhotoMutationVariables> = (props) => {
+          const {practiceId} = props ?? {};
+
+          return  removeMyPhoto(practiceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveMyPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof removeMyPhoto>>>
+
+    export type RemoveMyPhotoMutationError = ErrorType<ProblemDetailsDto>
+    export type RemoveMyPhotoMutationVariables = {practiceId: string}
+
+    /**
+ * @summary Withdraws one's agreement, if any: the photo leaves the page at once and is deleted
+ */
+export const useRemoveMyPhoto = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMyPhoto>>, TError,RemoveMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeMyPhoto>>,
+        TError,
+        RemoveMyPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveMyPhotoMutationOptions(options), queryClient);
+    }
+    export const getAgreeToMyPhotoUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/me/public-profile/photo`
+}
+
+/**
+ * @summary Agrees to exactly the photo one saw: the practice's page shows it from now on; CONFLICT when it is another one by now
+ */
+export const agreeToMyPhoto = async (practiceId: string,
+    photoAgreementDto: PhotoAgreementDto, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorPhotoDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DoctorPhotoDto>(getAgreeToMyPhotoUrl(practiceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(photoAgreementDto)
+  }
+);}
+
+
+
+
+
+export const getAgreeToMyPhotoMutationKey = () => ['agreeToMyPhoto'] as const;
+
+export const getAgreeToMyPhotoMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agreeToMyPhoto>>, TError,AgreeToMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof agreeToMyPhoto>>, TError,AgreeToMyPhotoMutationVariables, TContext> => {
+
+const mutationKey = getAgreeToMyPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agreeToMyPhoto>>, AgreeToMyPhotoMutationVariables> = (props) => {
+          const {practiceId,data} = props ?? {};
+
+          return  agreeToMyPhoto(practiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgreeToMyPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof agreeToMyPhoto>>>
+    export type AgreeToMyPhotoMutationBody = PhotoAgreementDto
+    export type AgreeToMyPhotoMutationError = ErrorType<ProblemDetailsDto>
+    export type AgreeToMyPhotoMutationVariables = {practiceId: string;data: PhotoAgreementDto}
+
+    /**
+ * @summary Agrees to exactly the photo one saw: the practice's page shows it from now on; CONFLICT when it is another one by now
+ */
+export const useAgreeToMyPhoto = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agreeToMyPhoto>>, TError,AgreeToMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof agreeToMyPhoto>>,
+        TError,
+        AgreeToMyPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAgreeToMyPhotoMutationOptions(options), queryClient);
+    }
+    export const getReplaceMyPhotoUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/me/public-profile/photo`
+}
+
+/**
+ * @summary Uploads one's own photo in place of the one before; it waits for one's agreement like any other; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const replaceMyPhoto = async (practiceId: string,
+    replaceMyPhotoBody: Blob, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorPhotoDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DoctorPhotoDto>(getReplaceMyPhotoUrl(practiceId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', ...getHeaders(options?.headers) },
+    body: replaceMyPhotoBody
+  }
+);}
+
+
+
+
+
+export const getReplaceMyPhotoMutationKey = () => ['replaceMyPhoto'] as const;
+
+export const getReplaceMyPhotoMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceMyPhoto>>, TError,ReplaceMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceMyPhoto>>, TError,ReplaceMyPhotoMutationVariables, TContext> => {
+
+const mutationKey = getReplaceMyPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceMyPhoto>>, ReplaceMyPhotoMutationVariables> = (props) => {
+          const {practiceId,data} = props ?? {};
+
+          return  replaceMyPhoto(practiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceMyPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof replaceMyPhoto>>>
+    export type ReplaceMyPhotoMutationBody = Blob
+    export type ReplaceMyPhotoMutationError = ErrorType<ProblemDetailsDto>
+    export type ReplaceMyPhotoMutationVariables = {practiceId: string;data: Blob}
+
+    /**
+ * @summary Uploads one's own photo in place of the one before; it waits for one's agreement like any other; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const useReplaceMyPhoto = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceMyPhoto>>, TError,ReplaceMyPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceMyPhoto>>,
+        TError,
+        ReplaceMyPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceMyPhotoMutationOptions(options), queryClient);
     }
     export const getListTeamUrl = (practiceId: string,) => {
 
@@ -1343,6 +1594,171 @@ export const useReplaceDoctorPage = <TError = ErrorType<ProblemDetailsDto>,
         TContext
       > => {
       return useMutation(getReplaceDoctorPageMutationOptions(options), queryClient);
+    }
+    export const getRemoveDoctorPhotoUrl = (practiceId: string,
+    doctorId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/staff/doctors/${doctorId}/photo`
+}
+
+/**
+ * @summary Removes a doctor's photo at once and deletes its files
+ */
+export const removeDoctorPhoto = async (practiceId: string,
+    doctorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorPhotoDto> => {
+
+  return apiFetch<DoctorPhotoDto>(getRemoveDoctorPhotoUrl(practiceId,doctorId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveDoctorPhotoMutationKey = () => ['removeDoctorPhoto'] as const;
+
+export const getRemoveDoctorPhotoMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDoctorPhoto>>, TError,RemoveDoctorPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeDoctorPhoto>>, TError,RemoveDoctorPhotoMutationVariables, TContext> => {
+
+const mutationKey = getRemoveDoctorPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeDoctorPhoto>>, RemoveDoctorPhotoMutationVariables> = (props) => {
+          const {practiceId,doctorId} = props ?? {};
+
+          return  removeDoctorPhoto(practiceId,doctorId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveDoctorPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof removeDoctorPhoto>>>
+
+    export type RemoveDoctorPhotoMutationError = ErrorType<ProblemDetailsDto>
+    export type RemoveDoctorPhotoMutationVariables = {practiceId: string;doctorId: string}
+
+    /**
+ * @summary Removes a doctor's photo at once and deletes its files
+ */
+export const useRemoveDoctorPhoto = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeDoctorPhoto>>, TError,RemoveDoctorPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeDoctorPhoto>>,
+        TError,
+        RemoveDoctorPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveDoctorPhotoMutationOptions(options), queryClient);
+    }
+    export const getReplaceDoctorPhotoUrl = (practiceId: string,
+    doctorId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/staff/doctors/${doctorId}/photo`
+}
+
+/**
+ * @summary Uploads a photo that waits for the doctor, in place of the one before; DOCTOR_WITHOUT_ACCOUNT when nobody could agree to it; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const replaceDoctorPhoto = async (practiceId: string,
+    doctorId: string,
+    replaceDoctorPhotoBody: Blob, options?: Parameters<typeof apiFetch>[1]): Promise<DoctorPhotoDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DoctorPhotoDto>(getReplaceDoctorPhotoUrl(practiceId,doctorId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', ...getHeaders(options?.headers) },
+    body: replaceDoctorPhotoBody
+  }
+);}
+
+
+
+
+
+export const getReplaceDoctorPhotoMutationKey = () => ['replaceDoctorPhoto'] as const;
+
+export const getReplaceDoctorPhotoMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceDoctorPhoto>>, TError,ReplaceDoctorPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceDoctorPhoto>>, TError,ReplaceDoctorPhotoMutationVariables, TContext> => {
+
+const mutationKey = getReplaceDoctorPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceDoctorPhoto>>, ReplaceDoctorPhotoMutationVariables> = (props) => {
+          const {practiceId,doctorId,data} = props ?? {};
+
+          return  replaceDoctorPhoto(practiceId,doctorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceDoctorPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof replaceDoctorPhoto>>>
+    export type ReplaceDoctorPhotoMutationBody = Blob
+    export type ReplaceDoctorPhotoMutationError = ErrorType<ProblemDetailsDto>
+    export type ReplaceDoctorPhotoMutationVariables = {practiceId: string;doctorId: string;data: Blob}
+
+    /**
+ * @summary Uploads a photo that waits for the doctor, in place of the one before; DOCTOR_WITHOUT_ACCOUNT when nobody could agree to it; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const useReplaceDoctorPhoto = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceDoctorPhoto>>, TError,ReplaceDoctorPhotoMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof replaceDoctorPhoto>>,
+        TError,
+        ReplaceDoctorPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceDoctorPhotoMutationOptions(options), queryClient);
     }
     export const getDeactivateTeamMemberUrl = (practiceId: string,
     membershipId: string,) => {

@@ -8,19 +8,23 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   DoctorPageDto,
   DoctorPageInputDto,
+  DoctorPhotoDto,
   DoctorProfileDto,
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
   MyPublicProfileDto,
+  PhotoAgreementDto,
   PublicProfileDecisionDto,
 } from '@medibooker/api-client';
-import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
+import { DOCTOR_PHOTO_CONSENT_VERSION, PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { bodyOf, problem, respond, type FieldProblem } from './answers.ts';
 import { PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
+import { dropPicture, hasStorage, takePicture } from './picture-stub.ts';
+import { DOCTOR_PICTURE } from './pictures.ts';
 import { textsOf } from './setup-stub.ts';
 
-const DOCTORS = /^\/api\/v1\/practices\/[^/]+\/staff\/doctors(?:\/([^/]+)(\/page)?)?$/;
-const MINE = /^\/api\/v1\/practices\/[^/]+\/me\/public-profile(\/page)?$/;
+const DOCTORS = /^\/api\/v1\/practices\/[^/]+\/staff\/doctors(?:\/([^/]+)(\/page|\/photo)?)?$/;
+const MINE = /^\/api\/v1\/practices\/[^/]+\/me\/public-profile(\/page|\/photo)?$/;
 const LANGUAGE = /^[a-z]{2,3}$/;
 const LOCALES = ['ar', 'en'];
 const DEFAULT_LOCALE = 'ar';
@@ -40,6 +44,7 @@ interface Profile {
   consent: { readonly textVersion: string; readonly givenAt: string } | null;
   readonly membershipId: string | null;
   page: Page;
+  photo: DoctorPhotoDto;
 }
 
 /** The page about a doctor, and the revision the doctor agreed to. */
@@ -48,6 +53,7 @@ interface Page extends Omit<DoctorPageDto, 'state'> {
 }
 
 const NO_PAGE: Page = { about: {}, focusAreas: [], career: [], revision: 0, agreedRevision: null };
+const NO_PHOTO: DoctorPhotoDto = { picture: null, state: 'NONE' };
 
 const practices = new Map<string, Profile[]>();
 let created = 0;
@@ -75,6 +81,7 @@ function profilesOf(who: Member): Profile[] {
         revision: 1,
         agreedRevision: who.providerId === PROVIDER_ID ? null : 1,
       },
+      photo: NO_PHOTO,
     },
     {
       id: '70000000-0000-4000-8000-000000000002',
@@ -87,6 +94,7 @@ function profilesOf(who: Member): Profile[] {
       consent: null,
       membershipId: null,
       page: NO_PAGE,
+      photo: NO_PHOTO,
     },
   ];
   practices.set(who.email, profiles);
@@ -162,6 +170,7 @@ async function changeProfiles(
       consent: null,
       membershipId: null,
       page: NO_PAGE,
+      photo: NO_PHOTO,
     };
     profiles.push(profile);
     respond(response, 201, dtoOf(profile));
@@ -249,7 +258,45 @@ async function replacePage(
   respond(response, 200, pageDtoOf(page));
 }
 
-function mineOf(profile: Profile): MyPublicProfileDto {
+/**
+ * The photo of a doctor (BR-24): whoever adds one, it waits for the doctor's own yes to exactly that
+ * one, and taking the yes back takes the photo along.
+ */
+async function changePhoto(
+  profile: Profile,
+  byDoctor: boolean,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const before = profile.photo.picture;
+  if (request.method === 'DELETE') {
+    profile.photo = NO_PHOTO;
+    dropPicture(before);
+  } else if (request.method === 'PUT') {
+    if (profile.membershipId === null) {
+      problem(response, 'DOCTOR_WITHOUT_ACCOUNT');
+      return;
+    }
+    const picture = await takePicture(request, response, DOCTOR_PICTURE);
+    if (picture === undefined) return;
+    profile.photo = { picture, state: 'WAITING' };
+    dropPicture(before);
+  } else if (request.method === 'PATCH' && byDoctor) {
+    // The photo the person saw. The contract itself only knows the text that applies now.
+    const { pictureId } = await bodyOf<PhotoAgreementDto>(request);
+    if (pictureId !== before?.id) {
+      problem(response, 'CONFLICT');
+      return;
+    }
+    profile.photo = { ...profile.photo, state: 'AGREED' };
+  } else {
+    problem(response, 'NOT_FOUND');
+    return;
+  }
+  respond(response, 200, profile.photo);
+}
+
+function mineOf(profile: Profile, uploads: boolean): MyPublicProfileDto {
   return {
     doctorId: profile.id,
     title: profile.title,
@@ -262,6 +309,9 @@ function mineOf(profile: Profile): MyPublicProfileDto {
     teamShown: true,
     textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
     page: pageDtoOf(profile.page),
+    photo: profile.photo,
+    photoTextVersion: DOCTOR_PHOTO_CONSENT_VERSION,
+    uploads,
     locales: LOCALES,
     defaultLocale: DEFAULT_LOCALE,
   };
@@ -269,6 +319,7 @@ function mineOf(profile: Profile): MyPublicProfileDto {
 
 async function decide(
   profile: Profile,
+  uploads: boolean,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -302,7 +353,7 @@ async function decide(
     profile.consent = null;
     profile.page = { ...profile.page, agreedRevision: null };
   }
-  respond(response, 200, mineOf(profile));
+  respond(response, 200, mineOf(profile, uploads));
 }
 
 /** Takes the requests about the doctors' profiles and one's own, and answers whether it did. */
@@ -321,14 +372,16 @@ export function handleProfiles(
     return true;
   }
   const profiles = profilesOf(who);
+  const uploads = hasStorage(who.email);
   if (mine !== null) {
     const own = profiles.find(({ id }) => id === who.providerId);
     if (own === undefined) problem(response, 'NOT_FOUND');
+    else if (mine[1] === '/photo') void changePhoto(own, true, request, response);
     else if (mine[1] !== undefined) {
       if (request.method === 'PUT') void replacePage(own, true, request, response);
       else problem(response, 'NOT_FOUND');
-    } else if (request.method === 'GET') respond(response, 200, mineOf(own));
-    else if (request.method === 'PATCH') void decide(own, request, response);
+    } else if (request.method === 'GET') respond(response, 200, mineOf(own, uploads));
+    else if (request.method === 'PATCH') void decide(own, uploads, request, response);
     else problem(response, 'NOT_FOUND');
     return true;
   }
@@ -340,12 +393,14 @@ export function handleProfiles(
   if (doctors?.[2] !== undefined) {
     const doctor = profiles.find(({ id }) => id === doctorId);
     if (doctor === undefined) problem(response, 'NOT_FOUND');
+    else if (doctors[2] === '/photo') void changePhoto(doctor, false, request, response);
     else if (request.method === 'GET') respond(response, 200, pageDtoOf(doctor.page));
     else if (request.method === 'PUT') void replacePage(doctor, false, request, response);
     else problem(response, 'NOT_FOUND');
   } else if (doctorId === undefined && request.method === 'GET') {
     respond(response, 200, {
       doctors: profiles.map(dtoOf),
+      uploads,
       locales: LOCALES,
       defaultLocale: DEFAULT_LOCALE,
     });

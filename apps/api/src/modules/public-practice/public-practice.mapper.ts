@@ -13,6 +13,9 @@ import {
   INSURANCE_TYPES,
   type InsuranceTypeName,
 } from '../account-profile/domain/profile.rules.js';
+import { isDescribed } from '../pictures/domain/picture.rules.js';
+import { type PictureColumns, pictureOf } from '../pictures/picture.dto.js';
+import { agreedPhotoOf, PHOTO_OF_DOCTOR, type PhotoRows } from '../pictures/picture-columns.js';
 import { DEFAULT_SERVICE_ICON, pageIconOf } from '../practice-setup/domain/page-icons.js';
 import { storedPageItems } from '../practice-setup/domain/page-items.js';
 import {
@@ -25,12 +28,12 @@ import { computeOpenNow } from './domain/open-now.js';
 import type {
   PublicDoctorDto,
   PublicPageItemDto,
+  PublicPictureDto,
   PublicPracticeDto,
   PublicThemeDto,
 } from './public-practice.dto.js';
 
-/** What the card of a doctor needs: not the texts of the page, which only that page shows. */
-export const TEAM_CARD = {
+const TEAM_COLUMNS = {
   id: true,
   title: true,
   firstName: true,
@@ -42,6 +45,9 @@ export const TEAM_CARD = {
   pageRevision: true,
   pageAgreedRevision: true,
 } as const;
+
+/** What the card of a doctor needs: not the texts of the page, which only that page shows. */
+export const TEAM_CARD = { ...TEAM_COLUMNS, ...PHOTO_OF_DOCTOR } as const;
 
 /** What the database and the registry say about a practice, as the service read it. */
 export interface PublicPracticeRows {
@@ -55,9 +61,12 @@ export interface PublicPracticeRows {
   readonly specialDays: readonly SpecialDay[];
   readonly services: readonly Service[];
   /** Filtered by the query: an active public-profile consent, not hidden (BR-24). */
-  readonly team: readonly Pick<StaffMember, keyof typeof TEAM_CARD>[];
+  readonly team: readonly (Pick<StaffMember, keyof typeof TEAM_COLUMNS> & PhotoRows)[];
   /** Whether the practice has an active member of its reception (D14). */
   readonly receptionTeam: boolean;
+  /** In the order of the page, also those that do not say yet what they show. */
+  readonly pictures: readonly (PictureColumns & { readonly alt: unknown })[];
+  readonly logo: PictureColumns | null;
 }
 
 /** Minutes after local midnight as a wall-clock time; 1440 is 24:00. */
@@ -76,17 +85,21 @@ function insuranceTypesOf(stored: readonly string[]): readonly InsuranceTypeName
 }
 
 /**
- * The practice's colours and letters: its own, or the first letters of its name (W19), so that the
- * mark beside the name is never empty.
+ * The practice's colours, its logo and its letters: its own, or the first letters of its name (W19),
+ * so that the mark beside the name is never empty.
  */
-export function toPublicTheme(theme: PracticeTheme, name: string | null): PublicThemeDto {
+export function toPublicTheme(
+  theme: PracticeTheme,
+  name: string | null,
+  logo: PictureColumns | null,
+): PublicThemeDto {
   const ofName = practiceInitials(name ?? '');
   return {
     preset: theme.preset,
     customColor: theme.customColor,
     scale: theme.scale,
     adjusted: theme.adjusted,
-    logoUrl: null,
+    logo: logo === null ? null : pictureOf(logo),
     initials: theme.initials ?? (ofName === '' ? null : ofName),
   };
 }
@@ -108,7 +121,7 @@ function pageItemsIn(stored: unknown, locale: string, defaultLocale: string): Pu
  * now (BR-24). The query already left out everyone the practice's page does not list.
  */
 export function toPublicDoctor(
-  member: StaffMember,
+  member: StaffMember & PhotoRows,
   { defaultLocale, supportedLocales }: Pick<PracticeSettings, 'defaultLocale' | 'supportedLocales'>,
   acceptLanguage: string | undefined,
 ): PublicDoctorDto | null {
@@ -124,6 +137,7 @@ export function toPublicDoctor(
     position: text(member.position),
     specialty: text(member.specialty),
     languages: member.languages,
+    photo: agreedPhotoOf(member),
     about: text(about),
     focusAreas: focusAreas.flatMap((area) => text(area) ?? []),
     career: career.flatMap(({ period, title }) => {
@@ -148,6 +162,11 @@ export function toPublicPractice(
   const { defaultLocale, supportedLocales, timeZone } = settings;
   const locale = negotiateLocale(acceptLanguage, supportedLocales, defaultLocale);
   const text = (value: unknown): string | null => textFor(value, locale, defaultLocale);
+  const pictures = rows.pictures.flatMap((picture): PublicPictureDto[] => {
+    const alt = text(picture.alt);
+    if (alt === null || !isDescribed(picture.alt, defaultLocale)) return [];
+    return [{ ...pictureOf(picture), alt }];
+  });
   const name = text(rows.name);
   const specialDays = rows.specialDays.map((day) => ({
     ...day,
@@ -188,11 +207,12 @@ export function toPublicPractice(
     tagline: text(page.tagline),
     about: text(page.about),
     highlights: pageItemsIn(page.highlights, locale, defaultLocale),
+    pictures,
     directions: page.showDirections ? text(page.directions) : null,
     visitNotes: page.showDirections ? pageItemsIn(page.visitNotes, locale, defaultLocale) : [],
     legalNoticeUrl: page.legalNoticeUrl,
     privacyPolicyUrl: page.privacyPolicyUrl,
-    theme: toPublicTheme(theme, name),
+    theme: toPublicTheme(theme, name, rows.logo),
     openNow: open === null ? null : open.openNow,
     nextChangeAt: open?.nextChangeAt?.toString() ?? null,
     openingHours: page.showOpeningHours
@@ -235,7 +255,7 @@ export function toPublicPractice(
             specialty: text(member.specialty),
             languages: member.languages,
             isProvider: member.isProvider,
-            photoUrl: null,
+            photo: agreedPhotoOf(member),
             hasPage: isPageAgreed(member),
           }))
       : [],

@@ -20,8 +20,10 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { SwitchTrack } from '@/components/ui/switch';
 import { TextField } from '@/components/ui/text-field';
+import type { PictureSource } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
 import { useDesk, usePracticeFrame } from '../desk-context';
+import { PracticeLogo } from './practice-logo';
 import { SaveBar } from './save-bar';
 import {
   ManagementOnly,
@@ -157,10 +159,12 @@ function PreviewPanel({
   mode,
   name,
   initials,
+  logo,
 }: {
   readonly mode: 'light' | 'dark';
   readonly name: string;
   readonly initials: string;
+  readonly logo: PictureSource | null;
 }): ReactNode {
   const t = useTranslations('dashboard.appearance');
   const slot = 'flex min-h-12 items-center justify-center gap-1 rounded-md text-label-large';
@@ -171,7 +175,7 @@ function PreviewPanel({
     >
       <span className="text-label-small text-text-secondary">{t(mode)}</span>
       <span className="flex items-center gap-2">
-        <PracticeMark initials={initials} />
+        <PracticeMark initials={initials} logo={logo} />
         <bdi className="min-w-0 text-label-default wrap-anywhere text-text-primary">{name}</bdi>
       </span>
       <span className={buttonVariants()}>
@@ -293,7 +297,7 @@ function AppearanceForm({ saved }: { readonly saved: PracticeThemeDto }): ReactN
             </SettingsCard>
             <SettingsCard title={t('initialsTitle')} description={t('initialsBody')}>
               <div className="flex items-center gap-4">
-                <PracticeMark initials={initials} size="large" />
+                <PracticeMark initials={initials} logo={null} size="large" />
                 <TextField
                   label={t('initials')}
                   hint={t('initialsHint')}
@@ -311,12 +315,15 @@ function AppearanceForm({ saved }: { readonly saved: PracticeThemeDto }): ReactN
           </>
         }
         end={
-          <SettingsCard title={t('previewTitle')} description={t('previewBody')}>
-            <div aria-hidden className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
-              <PreviewPanel mode="light" name={name} initials={initials} />
-              <PreviewPanel mode="dark" name={name} initials={initials} />
-            </div>
-          </SettingsCard>
+          <>
+            <SettingsCard title={t('previewTitle')} description={t('previewBody')}>
+              <div aria-hidden className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
+                <PreviewPanel mode="light" name={name} initials={initials} logo={practice.logo} />
+                <PreviewPanel mode="dark" name={name} initials={initials} logo={practice.logo} />
+              </div>
+            </SettingsCard>
+            <PracticeLogo />
+          </>
         }
       />
       <SaveBar {...bar} />
@@ -326,7 +333,7 @@ function AppearanceForm({ saved }: { readonly saved: PracticeThemeDto }): ReactN
 
 /**
  * Settings – Appearance (W19, M01): the practice's colour, which every page and e-mail follows, and
- * the letters beside its name (BR-23). An unreadable colour is made darker, never refused.
+ * the logo or the letters beside its name (BR-23). An unreadable colour is made darker, never refused.
  */
 export function AppearanceSettings(): ReactNode {
   const { practiceId, managesPractice } = useDesk();

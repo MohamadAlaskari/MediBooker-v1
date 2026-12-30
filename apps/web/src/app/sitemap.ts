@@ -2,7 +2,7 @@ import { DEFAULT_LOCALE } from '@medibooker/i18n';
 import type { MetadataRoute } from 'next';
 import { sitemapEntries } from '@/features/practice-page/practice-sitemap';
 import { loadInstallation, practicePath, publicSiteUrl } from '@/lib/api.server';
-import { offeredLocalesOf } from '@/lib/installation';
+import { offeredLocalesOf } from '@/lib/offered-locales';
 
 /** At run time: one image serves every installation, each with its own practice (RT-30). */
 export const dynamic = 'force-dynamic';

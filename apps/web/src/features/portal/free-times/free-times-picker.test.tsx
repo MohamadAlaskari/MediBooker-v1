@@ -33,7 +33,7 @@ function render(
           today={FREE_DAY.date}
           weekStart={7}
           services={[{ id: SERVICE, label: 'Check-up' }]}
-          doctors={[{ id: LINA, name: 'Dr. Lina', initials: 'LM' }]}
+          doctors={[{ id: LINA, name: 'Dr. Lina', initials: 'LM', photo: null }]}
           phone={PHONE}
           action={{ href: '/en/book/al-noor', onChoose: () => undefined }}
           {...props}

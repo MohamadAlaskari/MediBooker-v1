@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { PRIVACY_NOTICE_VERSION } from '../../../packages/i18n/src/legal.ts';
-import { DEMO_PRACTICE, DEMO_SERVICE, type Stack } from './stacks.ts';
+import { DEMO_PICTURE, DEMO_PRACTICE, DEMO_SERVICE, type Stack } from './stacks.ts';
 
 // A development server compiles a page on its first request.
 const TIMEOUT_MS = 30_000;
@@ -193,6 +193,27 @@ function practicePageCheck(stack: Stack): Check {
       return answer.text.includes('application/ld+json') ? undefined : 'Keine Suchdaten';
     },
   };
+}
+
+/**
+ * The whole way of a picture (08 M01 part 3): the seed encoded and stored it, and the web hands on
+ * what the API reads from the file storage. Only where the stack has a storage of its own.
+ */
+function demoPictureChecks(stack: Stack): readonly Check[] {
+  if (stack.storageEmulator === undefined) return [];
+  return [
+    {
+      name: 'Bild der Praxisseite aus dem Datei-Speicher',
+      url: `${stack.webUrl}/api/v1/public/practices/${DEMO_PRACTICE}/pictures/${DEMO_PICTURE}`,
+      hint: SEED_HINT,
+      verify: (answer) => {
+        const problem = hasStatus(200)(answer);
+        if (problem !== undefined) return problem;
+        const type = answer.headers.get('content-type') ?? '';
+        return type === 'image/webp' ? undefined : `Content-Type ${type}`;
+      },
+    },
+  ];
 }
 
 /** A route of the demo practice that only a signed-in account reaches (B07). */
@@ -494,6 +515,7 @@ export function smokeChecks(
     rootRedirectCheck(stack),
     pageCheck(stack, 'ar', 'rtl'),
     practicePageCheck(stack),
+    ...demoPictureChecks(stack),
     sitemapCheck(stack),
     pageCheck(stack, 'en', 'ltr'),
     problemCheck(stack),

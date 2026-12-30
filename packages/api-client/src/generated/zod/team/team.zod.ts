@@ -44,10 +44,21 @@ export const GetMyPublicProfileResponse = zod.object({
   "revision": zod.int().min(getMyPublicProfileResponsePageRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
   "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
 }),
+  "photo": zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+}),
+  "photoTextVersion": zod.enum(['2026-12']).describe('The version of the text about the photo that is shown now'),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
   "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
-  "textVersion": zod.enum(['2026-12']).describe('The version of the text the page shows now: a consent is given to it'),
-  "title": zod.string().nullable()
+  "textVersion": zod.enum(['2026-12-30']).describe('The version of the text the page shows now: a consent is given to it'),
+  "title": zod.string().nullable(),
+  "uploads": zod.boolean().describe('Whether this installation can take files at all: false until it has a file storage')
 })
 
 /**
@@ -65,7 +76,7 @@ export const DecideMyPublicProfileBody = zod.object({
   "consent": zod.boolean().describe('True: the page may list the profile; false: it no longer does'),
   "doctorId": zod.uuid().describe('The doctor whose profile the person saw (MyPublicProfileDto.doctorId); CONFLICT when the account is another doctor by now. Never who decides: that is the token'),
   "pageRevision": zod.int().min(decideMyPublicProfileBodyPageRevisionMin).optional().describe('With consent true: the revision of the page about oneself the person read (DoctorPageDto.revision); CONFLICT when somebody changed it, or the name, since'),
-  "textVersion": zod.enum(['2026-12']).optional().describe('With consent true: the version of the text the person read, the current one')
+  "textVersion": zod.enum(['2026-12-30']).optional().describe('With consent true: the version of the text the person read, the current one')
 })
 
 export const decideMyPublicProfileResponseLanguagesMax = 12;
@@ -98,10 +109,21 @@ export const DecideMyPublicProfileResponse = zod.object({
   "revision": zod.int().min(decideMyPublicProfileResponsePageRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
   "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
 }),
+  "photo": zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+}),
+  "photoTextVersion": zod.enum(['2026-12']).describe('The version of the text about the photo that is shown now'),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice'),
   "teamShown": zod.boolean().describe('The practice\'s page shows its team at all'),
-  "textVersion": zod.enum(['2026-12']).describe('The version of the text the page shows now: a consent is given to it'),
-  "title": zod.string().nullable()
+  "textVersion": zod.enum(['2026-12-30']).describe('The version of the text the page shows now: a consent is given to it'),
+  "title": zod.string().nullable(),
+  "uploads": zod.boolean().describe('Whether this installation can take files at all: false until it has a file storage')
 })
 
 /**
@@ -146,6 +168,62 @@ export const ReplaceMyPageResponse = zod.object({
   "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
   "revision": zod.int().min(replaceMyPageResponseRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
   "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
+})
+
+/**
+ * @summary Withdraws one's agreement, if any: the photo leaves the page at once and is deleted
+ */
+export const RemoveMyPhotoParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const RemoveMyPhotoResponse = zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+})
+
+/**
+ * @summary Agrees to exactly the photo one saw: the practice's page shows it from now on; CONFLICT when it is another one by now
+ */
+export const AgreeToMyPhotoParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const AgreeToMyPhotoBody = zod.object({
+  "pictureId": zod.uuid().describe('The photo the person saw; CONFLICT when it is another one by now'),
+  "textVersion": zod.enum(['2026-12']).describe('The version of the text the person read, the current one')
+})
+
+export const AgreeToMyPhotoResponse = zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+})
+
+/**
+ * @summary Uploads one's own photo in place of the one before; it waits for one's agreement like any other; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const ReplaceMyPhotoParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const ReplaceMyPhotoResponse = zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
 })
 
 /**
@@ -327,10 +405,20 @@ export const ListDoctorProfilesResponse = zod.object({
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
   "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
+  "photo": zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+}),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
 })),
-  "locales": zod.array(zod.string()).describe('The languages the practice writes texts in')
+  "locales": zod.array(zod.string()).describe('The languages the practice writes texts in'),
+  "uploads": zod.boolean().describe('Whether this installation can take files at all: false until it has a file storage')
 })
 
 /**
@@ -371,6 +459,15 @@ export const CreateDoctorProfileResponse = zod.object({
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
   "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
+  "photo": zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+}),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
 })
@@ -415,6 +512,15 @@ export const UpdateDoctorProfileResponse = zod.object({
   "lastName": zod.string(),
   "membershipId": zod.uuid().nullable().describe('The membership whose account is this doctor; null when none is'),
   "page": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('The page about the doctor: none, one the doctor has yet to agree to, or one the doctor agreed to as it is'),
+  "photo": zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+}),
   "specialty": zod.record(zod.string(), zod.string()).describe('Per language of the practice; a language without one is left out'),
   "title": zod.string().nullable()
 })
@@ -487,6 +593,42 @@ export const ReplaceDoctorPageResponse = zod.object({
   "focusAreas": zod.array(zod.record(zod.string(), zod.string())).describe('Focus areas, each per language'),
   "revision": zod.int().min(replaceDoctorPageResponseRevisionMin).describe('Counts the changes of the page and of the doctor\'s name; a change or an agreement names the one it saw'),
   "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('NONE: nothing written; WAITING: not public until the doctor agrees to it').describe('NONE: nothing written; WAITING: not public until the doctor agrees to it')
+})
+
+/**
+ * @summary Removes a doctor's photo at once and deletes its files
+ */
+export const RemoveDoctorPhotoParams = zod.object({
+  "doctorId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const RemoveDoctorPhotoResponse = zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
+})
+
+/**
+ * @summary Uploads a photo that waits for the doctor, in place of the one before; DOCTOR_WITHOUT_ACCOUNT when nobody could agree to it; PICTURE_TOO_LARGE, PICTURE_NOT_SUPPORTED; 503 without a file storage
+ */
+export const ReplaceDoctorPhotoParams = zod.object({
+  "doctorId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const ReplaceDoctorPhotoResponse = zod.object({
+  "picture": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Null exactly without a photo'),
+  "state": zod.enum(['NONE', 'WAITING', 'AGREED']).describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days').describe('None, one the doctor has yet to agree to, or one the doctor agreed to. A photo nobody agrees to is deleted after 30 days')
 })
 
 /**

@@ -1,4 +1,4 @@
-import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
+import { DOCTOR_PHOTO_CONSENT_VERSION, PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { ClsServiceManager } from 'nestjs-cls';
 import { describe, expect, it, vi } from 'vitest';
 import type { RequestContext } from '../../common/context/request-context.js';
@@ -6,6 +6,7 @@ import type { IntegrationRelay } from '../../common/tenancy/integration-relay.js
 import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
+import type { ObjectStorage } from '../storage/object-storage.js';
 import { CONSENT_AUDIT, PublicProfiles } from './public-profiles.service.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
@@ -14,6 +15,7 @@ const MEMBER = '00000000-0000-4000-8000-000000000002';
 const LINA = '70000000-0000-4000-8000-000000000001';
 const ACTOR = { userId: `user-${MEMBER}`, sessionId: 's', amr: ['pwd', 'otp'] };
 const GIVEN = new Date('2026-11-20T08:00:00Z');
+const PHOTO = { id: 'photo-lina', width: 512, height: 512, widths: [96, 256, 512] };
 
 interface Consent {
   readonly id: string;
@@ -31,6 +33,7 @@ function setUp({
   showTeam = true,
   page = { revision: 0, agreed: null },
   words = (page?.revision ?? 0) > 0,
+  photo,
 }: {
   readonly consent?: string;
   readonly member?: { readonly doctor: string | null; readonly active: boolean } | null;
@@ -40,6 +43,8 @@ function setUp({
   readonly page?: { readonly revision: number; agreed: number | null } | null;
   /** Whether anything is written on it: a new name counts its revision up as well. */
   readonly words?: boolean;
+  /** A photo of the doctor, and whether the doctor agreed to it. */
+  readonly photo?: 'WAITING' | 'AGREED';
 } = {}) {
   const pageColumns = () => ({
     about: words ? { en: 'About me' } : {},
@@ -107,7 +112,18 @@ function setUp({
                 languages: ['ar', 'en'],
                 hiddenAt: hidden ? new Date('2026-11-21T00:00:00Z') : null,
                 ...pageColumns(),
-                consents: active().map(({ textVersion, givenAt }) => ({ textVersion, givenAt })),
+                pictures: photo === undefined ? [] : [PHOTO],
+                consents: [
+                  ...(photo === 'AGREED'
+                    ? [{ type: 'PHOTO', pictureId: PHOTO.id, textVersion: '2020-01', givenAt: NOW }]
+                    : []),
+                  ...active().map(({ textVersion, givenAt }) => ({
+                    type: 'PUBLIC_PROFILE',
+                    pictureId: null,
+                    textVersion,
+                    givenAt,
+                  })),
+                ],
               },
         ),
       ),
@@ -140,6 +156,7 @@ function setUp({
     relay as unknown as IntegrationRelay,
     audit as unknown as PracticeAudit,
     new FixedClock(NOW),
+    { configured: false } as ObjectStorage,
   );
   /** As a request of the member, linked to LINA when it began unless another doctor is named. */
   const inPractice = <T>(work: () => Promise<T>, providerId: string | null = LINA) =>
@@ -169,6 +186,9 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
       hidden: false,
       teamShown: true,
       page: { about: {}, focusAreas: [], career: [], revision: 0, state: 'NONE' },
+      photo: { state: 'NONE', picture: null },
+      photoTextVersion: DOCTOR_PHOTO_CONSENT_VERSION,
+      uploads: false,
       locales: ['ar', 'en'],
       defaultLocale: 'ar',
       textVersion: PUBLIC_PROFILE_CONSENT_VERSION,
@@ -183,6 +203,17 @@ describe('PublicProfiles (M03 part 2b, BR-24)', () => {
       teamShown: false,
     });
   });
+
+  it.each(['WAITING', 'AGREED'] as const)(
+    'tells a photo that is %s apart from the listing: agreeing to it lists nobody',
+    async (state) => {
+      const { profiles, inPractice } = setUp({ photo: state });
+      await expect(inPractice(() => profiles.mine())).resolves.toMatchObject({
+        consent: null,
+        photo: { state, picture: PHOTO },
+      });
+    },
+  );
 
   it('answers 404 to a member who is no doctor, and to a doctor gone meanwhile', async () => {
     const { profiles, inPractice } = setUp();

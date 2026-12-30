@@ -54,6 +54,7 @@
     "db:seed": {
       "cache": false,
       "passThroughEnv": [
+        "STORAGE_*",
         "PLATFORM_DATABASE_URL",
         "PLATFORM_MIGRATION_URL",
         "PRACTICE_MIGRATION_URL",

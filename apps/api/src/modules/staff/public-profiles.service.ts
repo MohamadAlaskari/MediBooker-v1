@@ -1,4 +1,4 @@
-import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
+import { DOCTOR_PHOTO_CONSENT_VERSION, PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { InjectTransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
@@ -12,7 +12,9 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
+import { doctorPhotoOf, PHOTO_OF_DOCTOR } from '../pictures/picture-columns.js';
 import { storedTexts } from '../practice-setup/domain/practice-setup.rules.js';
+import { ObjectStorage } from '../storage/object-storage.js';
 import {
   type DoctorPageColumns,
   type DoctorPageRevisions,
@@ -50,6 +52,7 @@ export class PublicProfiles {
     private readonly relay: IntegrationRelay,
     private readonly audit: PracticeAudit,
     private readonly clock: Clock,
+    private readonly storage: ObjectStorage,
   ) {}
 
   /** 404 for an account that is no doctor of the practice: it has no profile to decide on. */
@@ -159,9 +162,10 @@ export class PublicProfiles {
         languages: true,
         hiddenAt: true,
         ...DOCTOR_PAGE,
+        pictures: PHOTO_OF_DOCTOR.pictures,
         consents: {
-          where: { type: 'PUBLIC_PROFILE', withdrawnAt: null },
-          select: { textVersion: true, givenAt: true },
+          where: { withdrawnAt: null },
+          select: { type: true, pictureId: true, textVersion: true, givenAt: true },
         },
       },
     });
@@ -171,7 +175,7 @@ export class PublicProfiles {
       where: { id: 1 },
       select: { supportedLocales: true, defaultLocale: true },
     });
-    const consent = doctor.consents[0];
+    const consent = doctor.consents.find(({ type }) => type === 'PUBLIC_PROFILE');
     return {
       doctorId,
       title: doctor.title,
@@ -186,6 +190,9 @@ export class PublicProfiles {
       hidden: doctor.hiddenAt !== null,
       teamShown: page?.showTeam ?? false,
       page: doctorPageDtoOf(doctor),
+      photo: doctorPhotoOf(doctor),
+      photoTextVersion: DOCTOR_PHOTO_CONSENT_VERSION,
+      uploads: this.storage.configured,
       locales: supportedLocales,
       defaultLocale,
       textVersion: PUBLIC_PROFILE_CONSENT_VERSION,

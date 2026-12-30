@@ -1,10 +1,18 @@
 import type { StaffMember } from '../../src/generated/practice/client.js';
+import type { PhotoRows } from '../../src/modules/pictures/picture-columns.js';
 import type { PublicPracticeRows } from '../../src/modules/public-practice/public-practice.mapper.js';
 
 const AT = new Date('2026-10-01T08:00:00.000Z');
 
-/** A synthetic doctor who agreed to the page about her as it is. */
-export const SARA: StaffMember = {
+const SARA_PHOTO = {
+  id: '00000000-0000-4000-8500-000000000001',
+  width: 512,
+  height: 512,
+  widths: [96, 256, 512],
+};
+
+/** A synthetic doctor who agreed to the page about them as it is, and to their photo. */
+export const SARA: StaffMember & PhotoRows = {
   id: '00000000-0000-4000-8400-000000000001',
   title: 'د.',
   firstName: 'سارة',
@@ -21,6 +29,8 @@ export const SARA: StaffMember = {
   hiddenAt: null,
   createdAt: AT,
   updatedAt: AT,
+  pictures: [SARA_PHOTO],
+  consents: [{ pictureId: SARA_PHOTO.id }],
 };
 
 /** A synthetic practice as the service reads it: Sunday to Thursday, 09:00 to 13:00, in Riyadh. */
@@ -124,6 +134,16 @@ export function publicPracticeRows(
     ],
     team: [SARA],
     receptionTeam: true,
+    pictures: [
+      {
+        id: '00000000-0000-4000-8600-000000000001',
+        width: 1920,
+        height: 1280,
+        widths: [480, 960, 1920],
+        alt: { ar: 'غرفة الانتظار', en: 'The waiting room' },
+      },
+    ],
+    logo: { id: '00000000-0000-4000-8700-000000000001', width: 300, height: 120, widths: [300] },
     ...overrides,
   };
 }
@@ -171,6 +191,12 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'openingHours[].opensAt',
   'openingHours[].weekday',
   'phone',
+  'pictures',
+  'pictures[].alt',
+  'pictures[].height',
+  'pictures[].id',
+  'pictures[].width',
+  'pictures[].widths',
   'privacyPolicyUrl',
   'receptionTeam',
   'services',
@@ -196,7 +222,11 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'team[].isProvider',
   'team[].languages',
   'team[].lastName',
-  'team[].photoUrl',
+  'team[].photo',
+  'team[].photo.height',
+  'team[].photo.id',
+  'team[].photo.width',
+  'team[].photo.widths',
   'team[].position',
   'team[].specialty',
   'team[].title',
@@ -204,7 +234,11 @@ export const PUBLIC_PRACTICE_KEY_PATHS = [
   'theme.adjusted',
   'theme.customColor',
   'theme.initials',
-  'theme.logoUrl',
+  'theme.logo',
+  'theme.logo.height',
+  'theme.logo.id',
+  'theme.logo.width',
+  'theme.logo.widths',
   'theme.preset',
   'theme.scale',
   'timeZone',
@@ -229,6 +263,11 @@ export const PUBLIC_DOCTOR_KEY_PATHS = [
   'languages',
   'lastName',
   'locale',
+  'photo',
+  'photo.height',
+  'photo.id',
+  'photo.width',
+  'photo.widths',
   'position',
   'specialty',
   'title',

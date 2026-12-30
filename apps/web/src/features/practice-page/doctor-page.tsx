@@ -3,8 +3,10 @@ import { isolate } from '@medibooker/i18n';
 import { ArrowLeft, Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { PictureImage } from '@/components/picture-image';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
 import { initialsOf } from '@/lib/initials';
+import { pictureSource, sizesOf, type PictureFiles } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
 import { BookingBar } from './booking-bar';
 import { PracticeFooter } from './practice-footer';
@@ -19,6 +21,8 @@ interface DoctorPageProps {
   readonly locale: string;
   /** Where the page of the practice is. */
   readonly home: string;
+  /** Where the files of its pictures are. */
+  readonly files: PictureFiles;
 }
 
 function Intro({
@@ -26,6 +30,7 @@ function Intro({
   doctor,
   locale,
   home,
+  files,
   format,
 }: DoctorPageProps & { readonly format: PracticeFormat }): ReactNode {
   const t = useTranslations('practicePage');
@@ -43,9 +48,20 @@ function Intro({
         <div className="flex flex-col gap-6 tablet:flex-row tablet:items-center tablet:gap-8">
           <span
             aria-hidden
-            className="flex size-[7.5rem] shrink-0 items-center justify-center rounded-full bg-bg-surface text-display text-text-brand desktop:size-[10rem] desktop:text-display-large"
+            className="flex size-[7.5rem] shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg-surface text-display text-text-brand desktop:size-[10rem] desktop:text-display-large"
           >
-            {initialsOf(doctor.firstName, doctor.lastName, locale)}
+            {doctor.photo === null ? (
+              initialsOf(doctor.firstName, doctor.lastName, locale)
+            ) : (
+              <PictureImage
+                source={pictureSource(files, doctor.photo)}
+                alt=""
+                sizes={sizesOf({ phone: '7.5rem', desktop: '10rem' })}
+                loading="eager"
+                fetchPriority="high"
+                className="size-full object-cover"
+              />
+            )}
           </span>
           <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
             <h1 className="text-display text-balance wrap-anywhere text-text-primary desktop:text-display-large">
@@ -154,7 +170,7 @@ function Career({ steps }: { readonly steps: PublicDoctorDto['career'] }): React
  * The page about a doctor who agreed to it (BR-24): their words, what they focus on and where they
  * learned it. What they did not write is not there, and a booking starts as from the practice's page.
  */
-export function DoctorPage({ practice, doctor, locale, home }: DoctorPageProps): ReactNode {
+export function DoctorPage({ practice, doctor, locale, home, files }: DoctorPageProps): ReactNode {
   const t = useTranslations('practicePage.doctor');
   const format = practiceFormat(locale, practice);
   const { about, career, focusAreas } = doctor;
@@ -162,9 +178,16 @@ export function DoctorPage({ practice, doctor, locale, home }: DoctorPageProps):
   const hasCareer = career.length > 0;
   return (
     <div className="flex min-h-screen flex-col bg-bg-surface">
-      <PracticeHeader practice={practice} locale={locale} home={home} />
+      <PracticeHeader practice={practice} locale={locale} files={files} home={home} />
       <main id="main" tabIndex={-1} className="flex-1">
-        <Intro practice={practice} doctor={doctor} locale={locale} home={home} format={format} />
+        <Intro
+          practice={practice}
+          doctor={doctor}
+          locale={locale}
+          home={home}
+          files={files}
+          format={format}
+        />
         <div
           className={cn(
             'mx-auto grid max-w-page items-start gap-10 px-4 py-10 desktop:gap-x-16 desktop:py-12',

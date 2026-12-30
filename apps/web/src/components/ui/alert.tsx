@@ -1,4 +1,4 @@
-import { CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { CircleCheck, CircleX, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +45,7 @@ const TONES: Readonly<
   info: { Icon: Info, surface: 'bg-bg-info-subtle', icon: 'text-icon-info' },
   success: { Icon: CircleCheck, surface: 'bg-bg-success-subtle', icon: 'text-icon-success' },
   warning: { Icon: TriangleAlert, surface: 'bg-bg-warning-subtle', icon: 'text-icon-warning' },
-  danger: { Icon: TriangleAlert, surface: 'bg-bg-danger-subtle', icon: 'text-icon-danger' },
+  danger: { Icon: CircleX, surface: 'bg-bg-danger-subtle', icon: 'text-icon-danger' },
 };
 
 /** The Alert of Figma: the icon of its tone, a title and what it says. */

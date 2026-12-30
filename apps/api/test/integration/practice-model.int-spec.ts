@@ -219,16 +219,20 @@ describe('the practice model (08 P01)', () => {
       `INSERT INTO staff_members (id, first_name, last_name) VALUES ($1, 'Test', 'Member')`,
       [memberId],
     );
-    const consent = (type: string): Promise<Outcome> =>
+    const consent = (type: string, pictureId: string | null = null): Promise<Outcome> =>
       statementOutcome(
         owner,
-        `INSERT INTO staff_consents (staff_member_id, type, text_version, given_at)
-         VALUES ($1, $2::staff_consent_type, 'v1', now())`,
-        [memberId, type],
+        `INSERT INTO staff_consents (staff_member_id, type, picture_id, text_version, given_at)
+         VALUES ($1, $2::staff_consent_type, $3, 'v1', now())`,
+        [memberId, type, pictureId],
       );
     expect(await consent('PUBLIC_PROFILE')).toBe('succeeded');
     expect(codeOf(await consent('PUBLIC_PROFILE'))).toBe(UNIQUE_VIOLATION);
-    expect(await consent('PHOTO')).toBe('succeeded');
+    // A yes to a photo names it, and no other yes does.
+    expect(codeOf(await consent('PHOTO'))).toBe(CHECK_VIOLATION);
+    expect(codeOf(await consent('PUBLIC_PROFILE', randomUUID()))).toBe(CHECK_VIOLATION);
+    expect(await consent('PHOTO', randomUUID())).toBe('succeeded');
+    expect(codeOf(await consent('PHOTO', randomUUID()))).toBe(UNIQUE_VIOLATION);
     await owner.query(
       `UPDATE staff_consents SET withdrawn_at = now()
        WHERE staff_member_id = $1 AND type = 'PUBLIC_PROFILE'`,
@@ -238,6 +242,75 @@ describe('the practice model (08 P01)', () => {
     expect(
       codeOf(await statementOutcome(owner, 'DELETE FROM staff_members WHERE id = $1', [memberId])),
     ).toBe(RESTRICT_VIOLATION);
+  });
+
+  it('keeps one logo and one photo of a doctor, whatever is still being stored or removed', async () => {
+    const doctorId = randomUUID();
+    await owner.query(
+      `INSERT INTO staff_members (id, first_name, last_name) VALUES ($1, 'Test', 'Photo')`,
+      [doctorId],
+    );
+    const add = (
+      kind: string,
+      { stored = true, removed = false, member = null as string | null } = {},
+    ): Promise<Outcome> =>
+      statementOutcome(
+        owner,
+        `INSERT INTO pictures
+           (kind, staff_member_id, width, height, widths, created_at, stored_at, removed_at)
+         VALUES ($1::picture_kind, $2, 96, 96, '{96}', now(),
+           CASE WHEN $3 THEN now() END, CASE WHEN $4 THEN now() END)`,
+        [kind, member, stored, removed],
+      );
+    for (const [kind, member] of [
+      ['LOGO', null],
+      ['DOCTOR_PHOTO', doctorId],
+    ] as const) {
+      expect(await add(kind, { member })).toBe('succeeded');
+      expect(codeOf(await add(kind, { member }))).toBe(UNIQUE_VIOLATION);
+      expect(await add(kind, { member, stored: false })).toBe('succeeded');
+      expect(await add(kind, { member, removed: true })).toBe('succeeded');
+    }
+    expect(await add('GALLERY')).toBe('succeeded');
+    expect(await add('GALLERY')).toBe('succeeded');
+    // A photo is of a doctor, and nothing else is.
+    expect(codeOf(await add('DOCTOR_PHOTO'))).toBe(CHECK_VIOLATION);
+    expect(codeOf(await add('LOGO', { member: doctorId }))).toBe(CHECK_VIOLATION);
+  });
+
+  it.each([
+    // The widths are the names of the files.
+    ['no file', { widths: null }],
+    ['an empty list of files', { widths: '{}' }],
+    ['a width that is null', { widths: '{96,NULL}' }],
+    ['more than four files', { widths: '{1,2,3,4,96}' }],
+    ['a largest file of another width', { widths: '{48,95}' }],
+    ['a file wider than the picture', { widths: '{96,97}' }],
+    ['no height', { height: 0 }],
+    ['a height no file has', { height: 4097 }],
+    ['a description that is no object', { alt: '"The entrance"' }],
+    ['a description of a logo', { kind: 'LOGO', alt: '{"en":"The logo"}' }],
+    ['a description of a removed picture', { alt: '{"en":"The entrance"}', removed: true }],
+  ])('rejects a picture with %s', async (_case, given) => {
+    const { kind, widths, height, alt, removed } = {
+      kind: 'GALLERY',
+      widths: '{48,96}',
+      height: 96,
+      alt: '{}',
+      removed: false,
+      ...given,
+    };
+    expect(
+      codeOf(
+        await statementOutcome(
+          owner,
+          `INSERT INTO pictures (kind, width, height, widths, alt, created_at, removed_at)
+           VALUES ($1::picture_kind, 96, $2, $3::int[], $4::jsonb, now(),
+             CASE WHEN $5 THEN now() END)`,
+          [kind, height, widths, alt, removed],
+        ),
+      ),
+    ).toBe(CHECK_VIOLATION);
   });
 
   it('gives the app role access to the new tables and keeps its identity read-only', async () => {

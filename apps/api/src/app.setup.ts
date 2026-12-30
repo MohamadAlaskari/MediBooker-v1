@@ -84,8 +84,9 @@ export function configureApp(app: NestExpressApplication, env: Env): void {
     });
   }
 
-  // 7. JSON bodies up to 100 kB and nothing else; the urlencoded parser stays off. Keys and depths
-  // that the validation pipe's copy cannot take are 400 here (json-guards.ts).
+  // 7. JSON bodies up to 100 kB and nothing else; the urlencoded parser stays off. Only the four
+  // routes that take a picture read their own body, after the guards (picture-upload.ts). Keys and
+  // depths that the validation pipe's copy cannot take are 400 here (json-guards.ts).
   app.use(jsonOnly);
   app.useBodyParser('json', {
     limit: '100kb',

@@ -4,6 +4,7 @@
  * MediBooker API
  * OpenAPI spec version: 1
  */
+import type { PictureDto } from './pictureDto';
 
 export interface PublicThemeDto {
   adjusted: boolean;
@@ -14,11 +15,8 @@ export interface PublicThemeDto {
      * @nullable
      */
   initials: string | null;
-  /**
-     * Null until logos are stored
-     * @nullable
-     */
-  logoUrl: string | null;
+  /** The logo beside the name; null: its letters stand there */
+  logo: PictureDto | null;
   preset: string;
   /** Empty, or 11 steps with a custom colour */
   scale: string[];

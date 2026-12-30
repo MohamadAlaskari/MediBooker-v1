@@ -263,6 +263,13 @@ export const PreviewPracticePageResponse = zod.object({
   "weekday": zod.number().describe('ISO weekday: 1 Monday to 7 Sunday')
 })),
   "phone": zod.string().nullable(),
+  "pictures": zod.array(zod.object({
+  "alt": zod.string().describe('What it shows, for people who cannot see it, and its caption'),
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+})).describe('The pictures of the practice in its order; the first stands at the top of the page'),
   "privacyPolicyUrl": zod.string().nullable(),
   "receptionTeam": zod.boolean().describe('Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk'),
   "services": zod.array(zod.object({
@@ -290,7 +297,12 @@ export const PreviewPracticePageResponse = zod.object({
   "isProvider": zod.boolean(),
   "languages": zod.array(zod.string()),
   "lastName": zod.string(),
-  "photoUrl": zod.string().nullable().describe('Null until photos are stored, which also need their own consent'),
+  "photo": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('Only one the person agreed to, which is a consent of its own (BR-24)'),
   "position": zod.string().nullable(),
   "specialty": zod.string().nullable(),
   "title": zod.string().nullable()
@@ -299,7 +311,12 @@ export const PreviewPracticePageResponse = zod.object({
   "adjusted": zod.boolean(),
   "customColor": zod.string().nullable(),
   "initials": zod.string().nullable().describe('The practice\'s own letters, or the first ones of its name (W19)'),
-  "logoUrl": zod.string().nullable().describe('Null until logos are stored'),
+  "logo": zod.union([zod.object({
+  "height": zod.int().describe('Pixels of the largest file'),
+  "id": zod.uuid(),
+  "width": zod.int().describe('Pixels of the largest file'),
+  "widths": zod.array(zod.int()).describe('The width of each file, the smallest first; all have the same shape')
+}),zod.null()]).describe('The logo beside the name; null: its letters stand there'),
   "preset": zod.string(),
   "scale": zod.array(zod.string()).describe('Empty, or 11 steps with a custom colour')
 }),

@@ -1,5 +1,6 @@
 import type {
   PageIcon,
+  PictureDto,
   PublicDoctorDto,
   PublicOpeningHoursDto,
   PublicPracticeDto,
@@ -7,8 +8,10 @@ import type {
   PublicTeamMemberDto,
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
+import type { LightboxPicture } from '@/components/lightbox';
 import type { PracticeFormat } from '@/lib/format';
 import { initialsOf } from '@/lib/initials';
+import { pictureSource, type PictureFiles, type PictureSource } from '@/lib/picture-files';
 
 /** Whether patients book online here: a practice that hides its services takes no booking (M01). */
 export function takesBookings({ services }: Pick<PublicPracticeDto, 'services'>): boolean {
@@ -31,7 +34,21 @@ export function paragraphsOf(text: string): readonly string[] {
     .filter((paragraph) => paragraph !== '');
 }
 
-/** What the pictures of the first screen show, besides the practice's own. */
+/** The pictures of the practice as the page shows them, large and small. */
+export function galleryOf(
+  { pictures }: Pick<PublicPracticeDto, 'pictures'>,
+  files: PictureFiles,
+  format: PracticeFormat,
+): readonly LightboxPicture[] {
+  return pictures.map((picture, index) => ({
+    id: picture.id,
+    number: format.number(index + 1),
+    description: picture.alt,
+    source: pictureSource(files, picture),
+  }));
+}
+
+/** What the icons of the first screen show, besides the practice's own. */
 const COMMON_ICONS: readonly PageIcon[] = [
   'stethoscope',
   'heart-pulse',
@@ -43,7 +60,7 @@ const COMMON_ICONS: readonly PageIcon[] = [
   'heart-handshake',
 ];
 
-/** Eight different pictures for the first screen: of its services, of what it stands for, and common ones. */
+/** Eight different icons for the first screen: of its services, of what it stands for, and common ones. */
 export function heroIconsOf({
   services,
   highlights,
@@ -181,12 +198,13 @@ export function fullNameOf(
 
 /** Whom a person can choose in a picker of free times. */
 export function doctorsOf(
-  team: readonly PublicTeamMemberDto[],
+  { slug, team }: Pick<PublicPracticeDto, 'slug' | 'team'>,
   locale: string,
 ): readonly {
   readonly id: string;
   readonly name: string;
   readonly initials: string;
+  readonly photo: PictureSource | null;
 }[] {
   return team
     .filter(({ isProvider }) => isProvider)
@@ -194,6 +212,7 @@ export function doctorsOf(
       id: member.id,
       name: fullNameOf(member),
       initials: initialsOf(member.firstName, member.lastName, locale),
+      photo: member.photo === null ? null : pictureSource({ of: 'page', slug }, member.photo),
     }));
 }
 
@@ -249,14 +268,24 @@ function jsonLd(data: Readonly<Record<string, unknown>>): string {
 
 const SCHEMA_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+/** The address of a picture's largest file on the practice's public page. */
+function publicFileOf(slug: string, picture: PictureDto, url: string): string {
+  return new URL(pictureSource({ of: 'page', slug }, picture).src, url).href;
+}
+
 /** Structured data for search engines. */
 export function practiceJsonLd(practice: PublicPracticeDto, url: string): string {
   const description = descriptionOf(practice);
+  const { pictures, slug, theme } = practice;
   return jsonLd({
     '@type': 'MedicalClinic',
     name: practice.name,
     url,
     ...(description === undefined ? {} : { description }),
+    ...(theme.logo === null ? {} : { logo: publicFileOf(slug, theme.logo, url) }),
+    ...(pictures.length === 0
+      ? {}
+      : { image: pictures.map((picture) => publicFileOf(slug, picture, url)) }),
     ...(practice.phone === null ? {} : { telephone: practice.phone }),
     ...(practice.email === null ? {} : { email: practice.email }),
     ...(practice.address === null
@@ -271,7 +300,29 @@ export function practiceJsonLd(practice: PublicPracticeDto, url: string): string
   });
 }
 
-/** The same for the page about a doctor: a person who works at the practice. */
+/** The same for the page of its pictures. */
+export function picturesJsonLd(
+  practice: Pick<PublicPracticeDto, 'name' | 'pictures' | 'slug'>,
+  title: string,
+  urls: { readonly pictures: string; readonly practice: string },
+): string {
+  return jsonLd({
+    '@type': 'ImageGallery',
+    name: title,
+    url: urls.pictures,
+    about: { '@type': 'MedicalClinic', name: practice.name, url: urls.practice },
+    image: practice.pictures.map((picture) => ({
+      '@type': 'ImageObject',
+      contentUrl: publicFileOf(practice.slug, picture, urls.pictures),
+      caption: picture.alt,
+    })),
+  });
+}
+
+/**
+ * The same for the page about a doctor: a person who works at the practice. Without the photo, which
+ * search engines are asked not to keep (BR-24).
+ */
 export function doctorJsonLd(
   doctor: PublicDoctorDto,
   practice: Pick<PublicPracticeDto, 'name'>,

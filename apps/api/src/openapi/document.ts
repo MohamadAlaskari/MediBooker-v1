@@ -34,7 +34,8 @@ const PROBLEM_RESPONSE = {
 /** The statuses every operation can answer, by what its path says about it (05 §1.5). */
 function errorStatusesOf(path: string): string[] {
   const isPublic = path.startsWith(PUBLIC_PATH_PREFIX);
-  const isPracticeScoped = path.includes('{practiceId}') || (isPublic && path.includes('{slug}'));
+  // What a public path names is in the database of a practice: `{slug}` or a picture of the logo.
+  const isPracticeScoped = path.includes(isPublic ? '{' : '{practiceId}');
   return [
     '400',
     '429',

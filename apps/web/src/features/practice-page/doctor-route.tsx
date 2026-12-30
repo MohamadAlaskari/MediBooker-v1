@@ -75,7 +75,13 @@ export async function DoctorRoute(props: DoctorRouteProps): Promise<ReactNode> {
         practice: new URL(home, site).href,
       })}
     >
-      <DoctorPage practice={practice} doctor={doctor} locale={locale} home={home} />
+      <DoctorPage
+        practice={practice}
+        doctor={doctor}
+        locale={locale}
+        home={home}
+        files={{ of: 'page', slug: practice.slug }}
+      />
     </PublicPage>
   );
 }

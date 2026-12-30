@@ -6,6 +6,7 @@
  */
 import type { PublicOpeningHoursDto } from './publicOpeningHoursDto';
 import type { PublicPageItemDto } from './publicPageItemDto';
+import type { PublicPictureDto } from './publicPictureDto';
 import type { PublicPracticeDtoInsuranceNumberTypesItem } from './publicPracticeDtoInsuranceNumberTypesItem';
 import type { PublicPracticeDtoInsuranceProviderTypesItem } from './publicPracticeDtoInsuranceProviderTypesItem';
 import type { PublicPracticeDtoInsuranceTypesItem } from './publicPracticeDtoInsuranceTypesItem';
@@ -63,6 +64,8 @@ export interface PublicPracticeDto {
   openingHours: PublicOpeningHoursDto[];
   /** @nullable */
   phone: string | null;
+  /** The pictures of the practice in its order; the first stands at the top of the page */
+  pictures: PublicPictureDto[];
   /** @nullable */
   privacyPolicyUrl: string | null;
   /** Whether the page names its reception as a team, never its people (D14): the practice shows its team and someone works at the desk */

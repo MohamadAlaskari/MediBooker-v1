@@ -352,7 +352,7 @@ export function ReschedulePage({ practiceId, appointmentId }: RescheduleProps): 
         today={today}
         weekStart={weekStart}
         services={[{ id: details.serviceId, label: textIn(details.serviceName, locale) }]}
-        doctors={doctorsOf(team, locale)}
+        doctors={doctorsOf(page.data, locale)}
         phone={phone}
         hint={t('reschedule.hint')}
         // Without a word of the person, a move stays with the doctor it has.

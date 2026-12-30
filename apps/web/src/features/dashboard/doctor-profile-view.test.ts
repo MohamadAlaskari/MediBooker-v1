@@ -1,6 +1,7 @@
 import { PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { describe, expect, it } from 'vitest';
 import {
+  agreedPhotoOf,
   doctorNameOf,
   fieldsOf,
   languageNameIn,
@@ -23,6 +24,7 @@ const LINA = {
   consent: true,
   membershipId: null,
   page: 'NONE' as const,
+  photo: { picture: null, state: 'NONE' as const },
 };
 
 describe('the doctors’ profiles (M03 part 2b)', () => {
@@ -43,6 +45,20 @@ describe('the doctors’ profiles (M03 part 2b)', () => {
     expect(doctorNameOf({ title: null, firstName: 'Omar', lastName: 'Example' })).toBe(
       'Omar Example',
     );
+  });
+
+  it('shows a photo as patients see it only once its doctor agreed (BR-24)', () => {
+    const picture = {
+      id: '60000000-0000-4000-8000-000000000001',
+      width: 512,
+      height: 512,
+      widths: [96, 256, 512],
+    };
+    const photoIn = (state: 'WAITING' | 'AGREED') =>
+      agreedPhotoOf('practice', { picture, state })?.src;
+    expect(agreedPhotoOf('practice', LINA.photo)).toBeNull();
+    expect(photoIn('WAITING')).toBeUndefined();
+    expect(photoIn('AGREED')).toBe(`/api/v1/practices/practice/pictures/${picture.id}/512`);
   });
 
   it('fills the form from a profile, or empty for a new one', () => {

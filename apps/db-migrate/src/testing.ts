@@ -218,6 +218,44 @@ export async function provisionPractice(
   return result.practice;
 }
 
+export interface OpenPracticeOptions {
+  readonly practiceId: string;
+  readonly appEnv: AppEnv;
+  /** PLATFORM_MIGRATION_URL: the platform database as platform_owner. */
+  readonly platformUrl: string;
+  readonly secretStore: SecretStore;
+  readonly clusterEndpoints?: ClusterEndpoints;
+}
+
+/**
+ * A practice that is there already, as provisionPractice returns a new one. It changes nothing and
+ * writes no audit row, so the seed can look into a practice it leaves as it is.
+ */
+export async function openPractice(options: OpenPracticeOptions): Promise<ProvisionedPractice> {
+  const { appEnv, secretStore } = options;
+  requireLocal(appEnv);
+  const names = practiceNames(options.practiceId);
+  const cluster = await withConnection(
+    urlConnectionConfig(options.platformUrl),
+    async (platform) => {
+      const practice = await readPractice(platform, names.practiceId);
+      if (practice === undefined) throw new ToolError('PRACTICE_NOT_FOUND');
+      if (practice.clusterId === null) throw new ToolError('CLUSTER_NOT_FOUND');
+      return chooseCluster(platform, practice.clusterId, {
+        appEnv,
+        clusterId: undefined,
+        provisionerUrl: undefined,
+      });
+    },
+  );
+  const access = await resolveClusterAccess(cluster, {
+    appEnv,
+    endpoints: options.clusterEndpoints ?? new Map(),
+    secretStore,
+  });
+  return provisionedPractice(names, access, await secretStore.get(names.ownerSecretRef));
+}
+
 export interface DropPracticeOptions {
   readonly practiceId: string;
   readonly appEnv: AppEnv;

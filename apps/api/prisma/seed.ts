@@ -2,7 +2,8 @@
  * `pnpm db:seed` (02 §9, 07 §2): provisions the two seed practices with the real provisioning
  * code, as medibooker_provisioner and never as the superuser, fills their databases, adds their
  * demo accounts (management, doctors, practice team; seed-accounts.ts), registers and publishes
- * them, and keeps a migrated practice_template for the test copies. Only on request: an
+ * them, adds their pictures where there is a file storage to keep them in (seed-pictures.ts), and
+ * keeps a migrated practice_template for the test copies. Only on request: an
  * installation starts empty, and the menu's "Demo-Daten einspielen" runs it (2026-12-01). Deterministic,
  * synthetic, fixed ids: a second run changes no row count. Local and CI only; run by tsx after
  * `pnpm db:migrate`.
@@ -31,10 +32,16 @@ import {
 import {
   ensurePracticeTemplate,
   loadWorkspaceEnv,
+  openPractice,
   provisionPractice,
 } from '@medibooker/db-migrate/testing';
 import { Client } from 'pg';
+import { SystemClock } from '../src/common/time/system-clock.js';
+import { parseEnv } from '../src/config/env.schema.js';
+import { objectStorageFor } from '../src/modules/storage/object-storage.factory.js';
+import { type ObjectStorage, ObjectStorageError } from '../src/modules/storage/object-storage.js';
 import { fillAccounts, hasAccounts, SEED_ACCOUNTS } from './seed-accounts.js';
+import { fillPictures, SEED_PICTURES } from './seed-pictures.js';
 import { fillPractice, SEED_PRACTICES } from './seed-practices.js';
 
 export { SEED_PRACTICES } from './seed-practices.js';
@@ -51,6 +58,8 @@ export interface SeedOptions {
   /** DATABASE_ADMIN_URL: the cluster superuser, only for practice_template. */
   readonly adminUrl: string;
   readonly secretStore: SecretStore;
+  /** Where the pictures go; without one, or with one that keeps nothing, the practices have none. */
+  readonly storage?: ObjectStorage;
   readonly prismaRoot?: string;
   readonly clusterEndpoints?: ClusterEndpoints;
   readonly connectionLimits?: ConnectionLimits;
@@ -62,6 +71,8 @@ export interface SeedOptions {
 export interface SeedResult {
   /** Practices this run provisioned; 0 when both were already current. */
   readonly provisioned: number;
+  /** Pictures this run added; null without a file storage. */
+  readonly pictures: number | null;
   readonly templateRefreshed: boolean;
 }
 
@@ -125,14 +136,18 @@ async function publishPractice(
  * Seeds one cluster with explicit connections, so the integration harness can run it against
  * its own cluster. A practice that is ACTIVE at the newest migration, published and with its demo
  * accounts is left alone, so a second run writes nothing, not even audit rows; any other practice
- * is provisioned and filled again, which migrates it and adds what is missing.
+ * is provisioned and filled again, which migrates it and adds what is missing. Pictures come last
+ * and on their own: a practice of before there were any gets them too, and one whose files cannot be
+ * stored is complete without them.
  */
 export async function seed(options: SeedOptions): Promise<SeedResult> {
   if (!isLocalOrCi(options.appEnv)) throw new ToolError('LOCAL_ONLY');
   const prismaRoot = options.prismaRoot ?? DEFAULT_PRISMA_ROOT;
   const migrationTimeoutMs = options.migrationTimeoutMs ?? DEFAULT_MIGRATION_TIMEOUT_MS;
   const newest = newestMigration(prismaRoot, 'practice');
+  const storage = options.storage?.configured === true ? options.storage : undefined;
   let provisioned = 0;
+  let pictures = 0;
   for (const practice of SEED_PRACTICES) {
     const accounts = SEED_ACCOUNTS[practice.slug] ?? [];
     const current =
@@ -140,35 +155,45 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
       (await withPlatform(options.platformUrl, (platform) =>
         hasAccounts(platform, practice.id, accounts),
       ));
-    if (!current) {
-      const provisionedPractice = await provisionPractice({
-        practiceId: practice.id,
-        market: practice.market,
-        timeZone: practice.timeZone,
-        defaultLocale: practice.defaultLocale,
-        supportedLocales: practice.supportedLocales,
-        appEnv: options.appEnv,
-        platformUrl: options.platformUrl,
-        provisionerUrl: options.provisionerUrl,
-        secretStore: options.secretStore,
-        prismaRoot,
-        clusterEndpoints: options.clusterEndpoints ?? new Map(),
-        connectionLimits: options.connectionLimits ?? DEFAULT_CONNECTION_LIMITS,
-        migrationTimeoutMs,
-        ...(options.output === undefined ? {} : { output: options.output }),
-      });
-      const owner = await provisionedPractice.connectAsOwner();
-      try {
+    if (current && storage === undefined) continue;
+    const place = {
+      practiceId: practice.id,
+      appEnv: options.appEnv,
+      platformUrl: options.platformUrl,
+      secretStore: options.secretStore,
+      clusterEndpoints: options.clusterEndpoints ?? new Map(),
+    };
+    const { connectAsOwner } = current
+      ? await openPractice(place)
+      : await provisionPractice({
+          ...place,
+          market: practice.market,
+          timeZone: practice.timeZone,
+          defaultLocale: practice.defaultLocale,
+          supportedLocales: practice.supportedLocales,
+          provisionerUrl: options.provisionerUrl,
+          prismaRoot,
+          connectionLimits: options.connectionLimits ?? DEFAULT_CONNECTION_LIMITS,
+          migrationTimeoutMs,
+          ...(options.output === undefined ? {} : { output: options.output }),
+        });
+    const owner = await connectAsOwner();
+    try {
+      if (!current) {
         await fillPractice(owner, practice.data);
         await withPlatform(options.platformUrl, (platform) =>
           fillAccounts(platform, owner, practice.id, accounts, options.secretStore),
         );
-      } finally {
-        await owner.end().catch(() => undefined);
+        await registerSlug(options.platformUrl, practice.id, practice.slug);
+        await publishPractice(options.platformUrl, practice.id, practice.name);
+        provisioned += 1;
       }
-      await registerSlug(options.platformUrl, practice.id, practice.slug);
-      await publishPractice(options.platformUrl, practice.id, practice.name);
-      provisioned += 1;
+      if (storage !== undefined) {
+        const examples = SEED_PICTURES[practice.slug] ?? [];
+        pictures += await fillPictures(owner, practice.id, examples, storage);
+      }
+    } finally {
+      await owner.end().catch(() => undefined);
     }
   }
   const template = await ensurePracticeTemplate({
@@ -177,7 +202,31 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
     prismaRoot,
     migrationTimeoutMs,
   });
-  return { provisioned, templateRefreshed: template.refreshed };
+  return {
+    provisioned,
+    pictures: storage === undefined ? null : pictures,
+    templateRefreshed: template.refreshed,
+  };
+}
+
+/**
+ * The file storage as the API reads it from the same environment. Nothing else of the environment is
+ * checked, so a mistake elsewhere does not stop the demo data; one in STORAGE_* ends the run as it
+ * ends the start of the API, with the names of the keys alone.
+ */
+function storageOf(appEnv: AppEnv, platformUrl: string): ObjectStorage {
+  const settings = Object.entries(process.env).filter(([key]) => key.startsWith('STORAGE_'));
+  const env = parseEnv({
+    ...Object.fromEntries(settings),
+    APP_ENV: appEnv,
+    PLATFORM_DATABASE_URL: platformUrl,
+  });
+  return objectStorageFor(env, new SystemClock());
+}
+
+/** Why a run failed: only the code, never the error itself, whose message could name a host or a role. */
+function codeOf(error: unknown): ErrorCode {
+  return error instanceof ObjectStorageError ? 'STORAGE_FAILED' : toErrorCode(error);
 }
 
 /** `tsx prisma/seed.ts`: the root .env and the environment, then one summary line. */
@@ -189,7 +238,7 @@ async function main(): Promise<number> {
   const summary = (
     errorCode: ErrorCode | null,
     practices: number,
-    invalidKeys?: readonly string[],
+    more: { readonly pictures?: number | null; readonly invalidKeys?: readonly string[] } = {},
   ): number => {
     output.write({
       command: 'seed',
@@ -197,14 +246,14 @@ async function main(): Promise<number> {
       failed: errorCode === null ? 0 : 1,
       durationMs: Math.round(performance.now() - start),
       errorCode,
-      ...(invalidKeys === undefined ? {} : { invalidKeys }),
+      ...more,
     });
     return errorCode === null ? 0 : 1;
   };
   try {
     loadWorkspaceEnv();
     const parsed = parseToolEnvironment(process.env);
-    if (!parsed.ok) return summary('ENVIRONMENT_INVALID', 0, parsed.invalidKeys);
+    if (!parsed.ok) return summary('ENVIRONMENT_INVALID', 0, { invalidKeys: parsed.invalidKeys });
     const env = parsed.value;
     if (!isLocalOrCi(env.appEnv)) return summary('LOCAL_ONLY', 0);
     const { platformUrl, provisionerUrl, adminUrl } = env;
@@ -220,7 +269,7 @@ async function main(): Promise<number> {
         adminUrl === undefined ? 'DATABASE_ADMIN_URL' : '',
         env.secretStore === 'dev' ? '' : 'SECRET_STORE',
       ].filter((key) => key !== '');
-      return summary('ENVIRONMENT_INVALID', 0, missing);
+      return summary('ENVIRONMENT_INVALID', 0, { invalidKeys: missing });
     }
     const result = await seed({
       appEnv: env.appEnv,
@@ -232,16 +281,16 @@ async function main(): Promise<number> {
         seed: env.devSecretSeed,
         environment: process.env,
       }),
+      storage: storageOf(env.appEnv, platformUrl),
       prismaRoot: env.prismaRoot,
       clusterEndpoints: env.clusterEndpoints,
       connectionLimits: env.connectionLimits,
       migrationTimeoutMs: env.migrationTimeoutMs,
       output,
     });
-    return summary(null, result.provisioned);
+    return summary(null, result.provisioned, { pictures: result.pictures });
   } catch (error) {
-    // Only the code, never the error itself: its message could name a host or a role.
-    return summary(toErrorCode(error), 0);
+    return summary(codeOf(error), 0);
   }
 }
 

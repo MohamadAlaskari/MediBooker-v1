@@ -2,6 +2,7 @@
  * GET /api/v1/public/practices/:slug against real databases (08 P02): two practices, each with its
  * own data in its own database. The registry is changed as platform_owner, as medibooker-db does.
  */
+import type { ProvisionedPractice } from '@medibooker/db-migrate/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -68,6 +69,32 @@ describe('GET /api/v1/public/practices/:slug on real databases (08 P02)', () => 
     ]);
   };
 
+  /** One picture of each kind, so that the page answers with every field it has (M01 part 3). */
+  const showPictures = async (practice: ProvisionedPractice): Promise<void> => {
+    const owner = await practice.connectAsOwner();
+    const doctorId = AL_NOOR.data.staff[0]?.id;
+    const add = async (kind: string, staffMemberId?: string, alt: object = {}): Promise<string> => {
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO pictures
+           (kind, staff_member_id, alt, width, height, widths, created_at, stored_at)
+         VALUES ($1::picture_kind, $2, $3, 96, 96, '{96}', now(), now()) RETURNING id`,
+        [kind, staffMemberId, alt],
+      );
+      return rows[0]?.id ?? '';
+    };
+    try {
+      await add('GALLERY', undefined, { ar: 'المدخل', en: 'The entrance' });
+      await add('LOGO');
+      await owner.query(
+        `INSERT INTO staff_consents (staff_member_id, type, picture_id, text_version, given_at)
+         VALUES ($1, 'PHOTO', $2, 'v1', now())`,
+        [doctorId, await add('DOCTOR_PHOTO', doctorId)],
+      );
+    } finally {
+      await owner.end();
+    }
+  };
+
   const get = (slug: string, language = 'en'): request.Test =>
     request(app.getHttpServer()).get(`${PATH}/${slug}`).set('Accept-Language', language);
 
@@ -90,6 +117,7 @@ describe('GET /api/v1/public/practices/:slug on real databases (08 P02)', () => 
       const owner = await practice.connectAsOwner();
       await fillPractice(owner, data).finally(() => owner.end());
     }
+    await showPictures(alNoor);
     await publish(alNoor.practiceId, AL_NOOR.slug, AL_NOOR.name);
     await publish(lindenhof.practiceId, LINDENHOF.slug, LINDENHOF.name);
     app = await createTestApp({ env: databases.apiEnv, clock });
