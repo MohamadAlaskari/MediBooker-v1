@@ -5,8 +5,12 @@
  * OpenAPI spec version: 1
  */
 import type { MembershipDtoRole } from './membershipDtoRole';
+import type { StaffCapability } from './staffCapability';
+import type { SupportStandingDto } from './supportStandingDto';
 
 export interface MembershipDto {
+  /** What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log */
+  capabilities: StaffCapability[];
   /** Practice management (D17): services, the team, settings, exports, the audit log */
   managesPractice: boolean;
   /**
@@ -16,4 +20,6 @@ export interface MembershipDto {
   providerId: string | null;
   /** The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill */
   role: MembershipDtoRole;
+  /** Only for someone from support whom practice management let in for a time */
+  support: SupportStandingDto | null;
 }

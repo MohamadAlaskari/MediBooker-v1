@@ -10,6 +10,7 @@ import type { IntegrationRelay } from '../../common/tenancy/integration-relay.js
 import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
+import type { Env } from '../../config/env.schema.js';
 import type { AccountNotifications } from '../notifications/account-notifications.js';
 import { CONSENT_END_AUDIT, PHOTO_END_AUDIT } from './consent-end.js';
 import { TEAM_AUDIT, Team } from './team.service.js';
@@ -25,6 +26,7 @@ const GONE = '00000000-0000-4000-8000-000000000004';
 const LINA = '70000000-0000-4000-8000-000000000001';
 const OMAR = '70000000-0000-4000-8000-000000000002';
 const UNKNOWN = '00000000-0000-4000-8000-0000000000ff';
+const SUPPORT = '00000000-0000-4000-8000-000000000005';
 
 const ACTOR = { userId: `user-${MANAGER}`, sessionId: 's', amr: ['pwd', 'otp'] };
 
@@ -35,6 +37,23 @@ interface Row {
   managesPractice: boolean;
   status: 'ACTIVE' | 'DISABLED';
   staffMemberId: string | null;
+  kind: 'MEMBER' | 'SUPPORT';
+  expiresAt: Date | null;
+}
+
+/** The parts of the list's condition this fake understands. */
+interface RowFilter {
+  readonly kind: Row['kind'];
+  readonly status?: Row['status'];
+  readonly expiresAt?: { readonly gt: Date };
+}
+
+function matches(row: Row, { kind, status, expiresAt }: RowFilter): boolean {
+  return (
+    row.kind === kind &&
+    (status === undefined || row.status === status) &&
+    (expiresAt === undefined || (row.expiresAt !== null && row.expiresAt > expiresAt.gt))
+  );
 }
 
 function rowOf(id: string, place: Partial<Row> = {}): Row {
@@ -45,6 +64,8 @@ function rowOf(id: string, place: Partial<Row> = {}): Row {
     managesPractice: false,
     status: 'ACTIVE',
     staffMemberId: null,
+    kind: 'MEMBER',
+    expiresAt: null,
     ...place,
   };
 }
@@ -52,7 +73,12 @@ function rowOf(id: string, place: Partial<Row> = {}): Row {
 function setUp({
   confirmed = true,
   secondFactor = true,
-}: { readonly confirmed?: boolean; readonly secondFactor?: boolean } = {}) {
+  supportEnabled = true,
+}: {
+  readonly confirmed?: boolean;
+  readonly secondFactor?: boolean;
+  readonly supportEnabled?: boolean;
+} = {}) {
   /** Accounts deleted meanwhile: their memberships wait for PR01. */
   const gone = new Set<string>();
   const rows: Row[] = [
@@ -76,10 +102,16 @@ function setUp({
       );
     }),
     membership: {
-      findMany: vi.fn(() => Promise.resolve(rows.map((row) => ({ ...row })))),
-      findUnique: vi.fn(({ where }: { where: { id: string } }) => {
+      findMany: vi.fn(({ where }: { where: { OR: readonly RowFilter[] } }) =>
+        Promise.resolve(
+          rows
+            .filter((row) => where.OR.some((filter) => matches(row, filter)))
+            .map((row) => ({ ...row })),
+        ),
+      ),
+      findUnique: vi.fn(({ where }: { where: { id: string; kind: Row['kind'] } }) => {
         const row = byId(where.id);
-        return Promise.resolve(row === undefined ? null : { ...row });
+        return Promise.resolve(row?.kind === where.kind ? { ...row } : null);
       }),
       update: vi.fn(({ where, data }: { where: { id: string }; data: Partial<Row> }) => {
         const row = byId(where.id);
@@ -207,6 +239,7 @@ function setUp({
     new FixedClock(NOW),
     cls,
     logger as unknown as PinoLogger,
+    { SUPPORT_ACCESS_ENABLED: supportEnabled } as Env,
   );
   /** As a request of the caller's membership, MANAGER unless another is named. */
   const inPractice = <T>(work: () => Promise<T>, membershipId = MANAGER) =>
@@ -214,7 +247,13 @@ function setUp({
       cls.set('practice', {
         practice: { id: 'practice-a', market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId, role: 'STAFF', managesPractice: true, providerId: null },
+        staff: {
+          membershipId,
+          role: 'STAFF',
+          managesPractice: true,
+          providerId: null,
+          support: null,
+        },
       });
       return work();
     });
@@ -264,6 +303,49 @@ describe('Team.list', () => {
     gone.add(`user-${UNKNOWN}`);
     const ids = (await team.list(ACTOR)).members.map(({ id }) => id);
     expect(ids).toEqual([MANAGER, DOCTOR, RECEPTION, GONE]);
+  });
+});
+
+describe('someone from support (M03 part 3b)', () => {
+  const inForADay = (): Row =>
+    rowOf(SUPPORT, { kind: 'SUPPORT', expiresAt: new Date('2026-11-14T09:00:00Z') });
+  const idsOf = async (team: Team): Promise<string[]> =>
+    (await team.list(ACTOR)).members.map(({ id }) => id);
+
+  it('stands in the list with the end of the access, as long as it runs', async () => {
+    const { team, rows } = setUp();
+    rows.push(inForADay());
+    const { members } = await team.list(ACTOR);
+    expect(members.at(-1)).toMatchObject({ id: SUPPORT, supportEndsAt: '2026-11-14T09:00:00Z' });
+    expect(members[0]).toMatchObject({ id: MANAGER, supportEndsAt: null });
+    for (const over of [
+      { status: 'DISABLED' as const },
+      { expiresAt: new Date('2026-11-13T09:00:00Z') },
+    ]) {
+      rows.splice(-1, 1, { ...inForADay(), ...over });
+      await expect(idsOf(team)).resolves.not.toContain(SUPPORT);
+    }
+  });
+
+  it('is not in the list where the installation allows no support access', async () => {
+    const { team, rows } = setUp({ supportEnabled: false });
+    rows.push(inForADay());
+    await expect(idsOf(team)).resolves.toEqual([MANAGER, DOCTOR, RECEPTION, GONE]);
+  });
+
+  it('has no role to change, and nothing a manager does for a member', async () => {
+    const { team, inPractice, rows, practiceDb, platformWork } = setUp();
+    rows.push(inForADay());
+    for (const change of [
+      () => team.changeRole(ACTOR, SUPPORT, { role: 'STAFF', managesPractice: true }, undefined),
+      () => team.deactivate(ACTOR, SUPPORT, undefined),
+      () => team.reactivate(ACTOR, SUPPORT, undefined),
+      () => team.resetSecondFactor(ACTOR, SUPPORT, undefined),
+    ]) {
+      await expect(inPractice<unknown>(change)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect(practiceDb.membership.update).not.toHaveBeenCalled();
+    expect(platformWork).not.toHaveBeenCalled();
   });
 });
 

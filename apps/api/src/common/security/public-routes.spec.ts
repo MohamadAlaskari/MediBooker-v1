@@ -32,6 +32,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { STAFF_ROUTES } from '../../../test/support/staff-routes.js';
 import { TEST_ENV } from '../../../test/support/test-env.js';
 import { AppModule } from '../../app.module.js';
 import { API_VERSIONING } from '../../app.setup.js';
@@ -40,7 +41,9 @@ import {
   PracticeScoped,
   practiceAccessOf,
   practiceScopeOf,
+  practiceStaffCapabilityOf,
 } from '../tenancy/practice-scoped.decorator.js';
+import { STAFF_CAPABILITIES } from '../tenancy/staff-capability.js';
 import { ClsService } from 'nestjs-cls';
 import { Authenticator } from './actor.js';
 import { AuthenticationGuard } from './authentication.guard.js';
@@ -56,10 +59,12 @@ interface PublicRoute {
 /** Any route, with what the architecture rules read about it. */
 interface MappedRoute {
   handler: string;
+  method: string;
   path: string;
   isPublic: boolean;
   practiceScope: string | undefined;
   practiceAccess: string | undefined;
+  staffCapability: string | undefined;
   hasUnvalidatedInput: boolean;
 }
 
@@ -211,10 +216,12 @@ async function inventoryOf(imports: Imports): Promise<Inventory> {
             for (const path of servedPathsOf(methodVersion, controllerVersion, route)) {
               inventory.routes.push({
                 handler: label,
+                method: httpMethod,
                 path,
                 isPublic,
                 practiceScope,
                 practiceAccess: practiceAccessOf(handler),
+                staffCapability: practiceStaffCapabilityOf(handler),
                 hasUnvalidatedInput: hasUnvalidatedInput(metatype, prototype, name),
               });
               if (isPublic)
@@ -491,6 +498,25 @@ class InputRulesController {
   }
 }
 
+/** Below a practice's path, where every route of its team stands. */
+const PRACTICE_PATH = '/api/v1/practices/:practiceId';
+
+/** The routes of the team by what they ask of the membership, each as in `STAFF_ROUTES`. */
+function staffRoutesOf(routes: readonly MappedRoute[]): Readonly<Record<string, string[]>> {
+  return Object.fromEntries(
+    [...STAFF_CAPABILITIES, undefined].flatMap((capability) => {
+      const asked = routes
+        .filter(
+          ({ practiceAccess, staffCapability }) =>
+            practiceAccess === 'staff' && staffCapability === capability,
+        )
+        .map(({ method, path }) => `${method} ${path.replace(PRACTICE_PATH, '')}`)
+        .sort();
+      return asked.length === 0 ? [] : [[capability ?? 'none', asked]];
+    }),
+  );
+}
+
 function inputsWithoutValidation(routes: readonly MappedRoute[]): string[] {
   return routes.filter((route) => route.hasUnvalidatedInput).map(({ handler }) => handler);
 }
@@ -509,6 +535,11 @@ describe('the route rules (02 §11)', () => {
     expect(idScopesWithoutRule(routes)).toEqual([]);
     expect(invitationRulesOutsideAcceptance(routes)).toEqual([]);
     expect(inputsWithoutValidation(routes)).toEqual([]);
+  });
+
+  it('ask of the team what the reviewed list says, on every route (D17, ADR 0005 §9.4)', async () => {
+    const { routes } = await inventoryOf([AppModule.forRoot(parseEnv(TEST_ENV))]);
+    expect(staffRoutesOf(routes)).toEqual(STAFF_ROUTES);
   });
 
   it('fail for a controller that breaks them', async () => {

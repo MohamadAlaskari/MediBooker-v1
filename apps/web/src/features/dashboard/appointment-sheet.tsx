@@ -81,8 +81,8 @@ function Details({
       <section className="flex flex-wrap items-center gap-4 rounded-lg bg-bg-subtle p-5">
         <Avatar size="large" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
         <div className="min-w-0 flex-1">
-          <h3 dir="auto" className="text-heading-h3 text-text-primary">
-            {fullName}
+          <h3 className="text-heading-h3 text-text-primary">
+            <bdi>{fullName}</bdi>
           </h3>
           <p className="text-body-default text-text-secondary">
             {t('born', {

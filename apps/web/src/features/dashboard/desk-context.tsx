@@ -1,6 +1,11 @@
 'use client';
 
-import type { MembershipDtoRole } from '@medibooker/api-client';
+import type {
+  MembershipDto,
+  MembershipDtoRole,
+  StaffCapability,
+  SupportStandingDto,
+} from '@medibooker/api-client';
 import { createContext, useContext } from 'react';
 import type { Installation } from '@/lib/installation';
 
@@ -9,22 +14,29 @@ export interface Desk {
   readonly practiceId: string;
   /** The base role (D17): STAFF the practice team, DOCTOR a doctor. */
   readonly role: MembershipDtoRole;
-  /** Practice management (D17): the services, the team, the exports. */
+  /** Practice management (D17): what the person is called in the frame. */
   readonly managesPractice: boolean;
+  /** What the person may do. The API decides; a page only leaves out what the API would refuse. */
+  readonly capabilities: readonly StaffCapability[];
   /** The doctor this account is (M04): a doctor plans only its own hours. */
   readonly providerId: string | null;
+  /** Only for someone from support, whom practice management let in for a time (M03 part 3b). */
+  readonly support: SupportStandingDto | null;
 }
 
-/**
- * Planning (D17): the practice team and practice management plan every doctor, the opening hours
- * and the special days; a doctor without practice management plans only itself. The API decides
- * (`staff-capability.ts`); a page only leaves out what the API would refuse.
- */
-export function hasPlanning({
-  role,
-  managesPractice,
-}: Pick<Desk, 'role' | 'managesPractice'>): boolean {
-  return role === 'STAFF' || managesPractice;
+export function deskOf(
+  practiceId: string,
+  { role, managesPractice, capabilities, providerId, support }: MembershipDto,
+): Desk {
+  return { practiceId, role, managesPractice, capabilities, providerId, support };
+}
+
+/** Whether the person may do something here (D17, ADR 0017). */
+export function can(
+  { capabilities }: Pick<Desk, 'capabilities'>,
+  capability: StaffCapability,
+): boolean {
+  return capabilities.includes(capability);
 }
 
 export const DeskContext = createContext<Desk | undefined>(undefined);

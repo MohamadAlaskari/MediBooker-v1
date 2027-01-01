@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailInitialsOf, initialsOf } from './initials';
+import { emailInitialsOf, fullNameInitialsOf, initialsOf } from './initials';
 
 describe('emailInitialsOf', () => {
   it('takes the first letters of the first two words before the @', () => {
@@ -32,5 +32,18 @@ describe('initialsOf', () => {
     // A first name keeps its letters, and ال alone is a name, not an article.
     expect(initialsOf('الياس', 'ال', 'ar')).toBe('ا‌ا');
     expect(initialsOf('Sara', 'Al-Ahmad', 'en')).toBe('S‌A');
+  });
+});
+
+describe('fullNameInitialsOf', () => {
+  it('takes the first word and the last of a name in one piece', () => {
+    expect(fullNameInitialsOf('Nour Khalil', 'en')).toBe(initialsOf('Nour', 'Khalil', 'en'));
+    expect(fullNameInitialsOf(' Anna Maria  Weber ', 'en')).toBe(initialsOf('Anna', 'Weber', 'en'));
+    expect(fullNameInitialsOf('سارة أحمد', 'ar')).toBe(initialsOf('سارة', 'أحمد', 'ar'));
+  });
+
+  it('makes do with one word', () => {
+    expect(fullNameInitialsOf('Nour', 'en')).toBe('N');
+    expect(fullNameInitialsOf('', 'en')).toBe('');
   });
 });

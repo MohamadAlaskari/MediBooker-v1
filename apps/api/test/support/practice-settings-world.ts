@@ -118,6 +118,7 @@ export function settingsWorld({
           role: 'STAFF',
           managesPractice: true,
           providerId: null,
+          support: null,
         },
       });
       return work();

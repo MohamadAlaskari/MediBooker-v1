@@ -52,6 +52,29 @@ describe('practiceFormat', () => {
     ).toBe('٤');
   });
 
+  it('writes a moment in the zone of the practice, as short as its place allows', () => {
+    const instant = '2026-12-03T15:00:00Z';
+    const english = practiceFormat('en', riyadh);
+    expect(english.moment(instant)).toBe('Dec 3, 18:00');
+    expect(english.momentWithYear(instant)).toBe('Dec 3, 2026, 18:00');
+    expect(english.momentWithWeekday(instant)).toBe('Thu, Dec 3, 2026, 18:00');
+    expect(practiceFormat('de', berlin).momentWithWeekday(instant)).toBe(
+      'Do., 3. Dez. 2026, 16:00',
+    );
+    expect(practiceFormat('ar', riyadh).moment(instant)).toBe('3 ديسمبر، 18:00');
+  });
+
+  it('writes a range of days once where both ends share it', () => {
+    // The spaces around the dash are thin ones, whichever the language's data has.
+    const plain = (text: string): string => text.replaceAll(/\s/g, ' ');
+    expect(plain(practiceFormat('en', riyadh).dayRange('2026-11-26', '2026-12-02'))).toBe(
+      'Nov 26 – Dec 2, 2026',
+    );
+    expect(plain(practiceFormat('ar', riyadh).dayRange('2026-11-26', '2026-12-02'))).toBe(
+      '26 نوفمبر – 2 ديسمبر 2026',
+    );
+  });
+
   it('gives the hour of an instant on the clock of the practice, for calculating', () => {
     expect(practiceFormat('ar', riyadh).instantHour('2026-11-08T09:00:00Z')).toBe(12);
     expect(practiceFormat('en', berlin).instantHour('2026-11-08T22:30:00Z')).toBe(23);

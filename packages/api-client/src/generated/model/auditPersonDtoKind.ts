@@ -10,6 +10,7 @@ export type AuditPersonDtoKind = typeof AuditPersonDtoKind[keyof typeof AuditPer
 
 export const AuditPersonDtoKind = {
   MEMBER: 'MEMBER',
+  SUPPORT: 'SUPPORT',
   PATIENT: 'PATIENT',
   OPERATOR: 'OPERATOR',
   UNKNOWN: 'UNKNOWN',

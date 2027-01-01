@@ -5,9 +5,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ProfileDto } from '@medibooker/api-client';
+import type { MembershipDto, ProfileDto, SupportArea } from '@medibooker/api-client';
 import { bodyOf, numberEndOf, problem, respond } from './answers.ts';
-import type { DeskAccess } from './desk-stub.ts';
+import { capabilitiesOf, SETTINGS, type DeskAccess, type SupportStanding } from './desk-stub.ts';
 
 interface Account {
   readonly id: string;
@@ -23,6 +23,10 @@ interface Account {
   managesPractice?: boolean;
   /** The doctor this account is (M04): a doctor plans only its own hours. */
   providerId?: string;
+  /** What practice management opened for someone from support, and until when (M03 part 3b). */
+  support?: SupportStanding | undefined;
+  /** Whether somebody without a place on the team is a patient of the practice. */
+  isPatientHere?: boolean;
 }
 
 /** The only code of the stub's authenticator app, and its only recovery code, as typed. */
@@ -410,12 +414,34 @@ export function deskAccessOf(request: IncomingMessage): DeskAccess {
   const account = accounts.get(accessTokens.get(access) ?? '');
   if (account === undefined) return { refusal: 'UNAUTHENTICATED' };
   if (!withSecondFactor.has(access)) return { refusal: 'MFA_REQUIRED' };
-  if (account.role === undefined) return { refusal: 'NOT_FOUND' };
+  if (account.role === undefined) {
+    return { refusal: account.isPatientHere === true ? 'FORBIDDEN' : 'NOT_FOUND' };
+  }
   return {
     email: account.email,
     role: account.role,
     managesPractice: account.managesPractice ?? false,
     providerId: account.providerId ?? null,
+    support: account.support ?? null,
+  };
+}
+
+interface Place {
+  readonly role: 'STAFF' | 'DOCTOR';
+  readonly managesPractice: boolean;
+  readonly providerId: string | null;
+  readonly support: SupportStanding | null;
+}
+
+/** A place on the team as `…/me/membership` and an acceptance answer it. */
+export function membershipOf(place: Place): MembershipDto {
+  const { role, managesPractice, providerId, support } = place;
+  return {
+    role,
+    managesPractice,
+    providerId,
+    capabilities: capabilitiesOf(place),
+    support: support === null ? null : { ...support, areas: [...support.areas], ...SETTINGS },
   };
 }
 
@@ -423,19 +449,13 @@ export function deskAccessOf(request: IncomingMessage): DeskAccess {
  * An accepted invitation (M03 part 2): the account joins the installation's practice in the place it
  * names, and the link confirmed its address, as the API does.
  */
-export function joinTeam(
-  email: string,
-  place: {
-    readonly role: 'STAFF' | 'DOCTOR';
-    readonly managesPractice: boolean;
-    readonly providerId: string | null;
-  },
-): void {
+export function joinTeam(email: string, place: Place): void {
   const account = accounts.get(email);
   if (account === undefined) return;
   account.role = place.role;
   account.managesPractice = place.managesPractice;
   if (place.providerId !== null) account.providerId = place.providerId;
+  account.support = place.support ?? undefined;
   account.verified = true;
 }
 
@@ -473,6 +493,24 @@ export function handleAccounts(
       account.managesPractice = searchParams.get('manages') === 'true';
       const provider = searchParams.get('provider');
       if (provider !== null) account.providerId = provider;
+      const areas = searchParams.get('areas');
+      const endsAt = searchParams.get('ends');
+      account.support =
+        areas === null || endsAt === null
+          ? undefined
+          : { areas: areas.split(',') as SupportArea[], endsAt };
+    }
+    respond(response, 204);
+    return true;
+  }
+  // A support access that ran out: the sign-in stays, and the practice answers 404 from now on, or
+  // 403 to somebody who is a patient there too.
+  if (pathname === '/__end-support') {
+    const account = accounts.get(email);
+    if (account !== undefined) {
+      delete account.role;
+      delete account.support;
+      account.isPatientHere = searchParams.get('patient') === 'true';
     }
     respond(response, 204);
     return true;
@@ -488,19 +526,10 @@ export function handleAccounts(
     return true;
   }
   if (MEMBERSHIP_PATH.test(pathname)) {
-    const access = cookiesOf(request).get('mb_access') ?? '';
-    const account = accounts.get(accessTokens.get(access) ?? '');
+    const who = deskAccessOf(request);
     if (method !== 'GET') problem(response, 'NOT_FOUND');
-    else if (account === undefined) problem(response, 'UNAUTHENTICATED');
-    else if (!withSecondFactor.has(access)) problem(response, 'MFA_REQUIRED');
-    else if (account.role === undefined) problem(response, 'NOT_FOUND');
-    else {
-      respond(response, 200, {
-        role: account.role,
-        managesPractice: account.managesPractice ?? false,
-        providerId: account.providerId ?? null,
-      });
-    }
+    else if ('refusal' in who) problem(response, who.refusal);
+    else respond(response, 200, membershipOf(who));
     return true;
   }
   if (pathname === '/__end-access') {

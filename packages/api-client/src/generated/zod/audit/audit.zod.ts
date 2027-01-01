@@ -23,6 +23,7 @@ export const ExportAuditEventsBody = zod.object({
   "from": zod.iso.date().regex(exportAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
   "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
   "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did'),
+  "support": zod.boolean().optional().describe('True: only what people from support did, whoever they were (M03 part 3b)'),
   "to": zod.iso.date().regex(exportAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days')
 })
 
@@ -30,15 +31,16 @@ export const ExportAuditEventsResponse = zod.object({
   "from": zod.iso.date(),
   "items": zod.array(zod.object({
   "action": zod.string(),
-  "actorKind": zod.enum(['MEMBER', 'PATIENT', 'OPERATOR', 'UNKNOWN']),
+  "actorKind": zod.enum(['MEMBER', 'SUPPORT', 'PATIENT', 'OPERATOR', 'UNKNOWN']),
   "actorMembershipId": zod.uuid().nullable(),
-  "actorName": zod.string().nullable().describe('A member\'s name; null otherwise'),
+  "actorName": zod.string().nullable().describe('The name of a member or of someone from support; null otherwise'),
   "at": zod.iso.datetime({"offset":true}),
   "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('SETTINGS'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
   "id": zod.uuid(),
   "patientId": zod.uuid().nullable(),
   "subjectId": zod.uuid().nullable(),
-  "subjectKind": zod.enum(['PATIENT', 'APPOINTMENT', 'MEMBERSHIP', 'DOCTOR', 'INVITATION', 'SERVICE', 'PRACTICE', 'OTHER'])
+  "subjectKind": zod.enum(['PATIENT', 'APPOINTMENT', 'MEMBERSHIP', 'DOCTOR', 'INVITATION', 'SERVICE', 'PRACTICE', 'OTHER']),
+  "support": zod.boolean().describe('Marked as support: done under a support access, or a step of one')
 })).describe('Newest first'),
   "timeZone": zod.string().describe('The practice\'s IANA time zone'),
   "to": zod.iso.date()
@@ -65,6 +67,7 @@ export const SearchAuditEventsBody = zod.object({
   "limit": zod.number().min(1).max(searchAuditEventsBodyLimitMax).default(searchAuditEventsBodyLimitDefault),
   "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
   "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did'),
+  "support": zod.boolean().optional().describe('True: only what people from support did, whoever they were (M03 part 3b)'),
   "to": zod.iso.date().regex(searchAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days')
 })
 
@@ -74,11 +77,13 @@ export const SearchAuditEventsResponse = zod.object({
   "items": zod.array(zod.object({
   "action": zod.string().describe('A constant such as appointment.cancel_by_practice'),
   "actor": zod.object({
-  "email": zod.string().nullable().describe('A member\'s address'),
-  "kind": zod.enum(['MEMBER', 'PATIENT', 'OPERATOR', 'UNKNOWN']),
-  "membershipId": zod.uuid().nullable().describe('For a member'),
+  "email": zod.string().nullable().describe('The address of a member or of someone from support'),
+  "kind": zod.enum(['MEMBER', 'SUPPORT', 'PATIENT', 'OPERATOR', 'UNKNOWN']),
+  "managesPractice": zod.boolean().describe('Whether a member has practice management today'),
+  "membershipId": zod.uuid().nullable().describe('For a member, and for support'),
   "name": zod.string().nullable().describe('First and last name, when the account or the patient has them'),
-  "patientId": zod.uuid().nullable().describe('For a patient')
+  "patientId": zod.uuid().nullable().describe('For a patient'),
+  "role": zod.union([zod.literal('STAFF'),zod.literal('DOCTOR'),zod.literal(null)]).nullable().describe('A member\'s base role today; the log itself says when it changed')
 }),
   "at": zod.iso.datetime({"offset":true}),
   "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('SETTINGS'),zod.literal('AUDIT'),zod.literal(null)]).nullable(),
@@ -89,7 +94,8 @@ export const SearchAuditEventsResponse = zod.object({
   "name": zod.string().nullable().describe('The name of the patient, the team member or the doctor, or an invitation\'s address'),
   "patientId": zod.uuid().nullable().describe('The patient it concerns: the patient, or the patient of the appointment'),
   "startsAt": zod.iso.datetime({"offset":true}).nullable().describe('An appointment\'s start')
-})
+}),
+  "support": zod.boolean().describe('Marked as support: done under a support access, or a step of one')
 })).describe('Newest first'),
   "nextCursor": zod.string().nullable().describe('Null on the last page'),
   "numberingSystem": zod.string().describe('The practice\'s digits, for showing the times'),

@@ -5,6 +5,7 @@ import { DomainException } from '../../common/errors/domain.exception.js';
 import { AMR_ONE_TIME_CODE } from '../../common/security/actor.js';
 import { AuthSecrets } from '../../common/security/auth-secrets.js';
 import { FieldCipher } from '../../common/security/field-cipher.js';
+import { notRunOut } from '../../common/tenancy/practice-access-index.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import { InstallationPractice } from '../notifications/installation-practice.js';
@@ -173,7 +174,7 @@ export class SecondFactor {
       });
       if (user.totpEnabledAt !== null) throw new DomainException('MFA_ALREADY_ENABLED');
       const staff = await this.txHost.tx.practiceAccess.count({
-        where: { userId, capacity: 'STAFF', active: true },
+        where: { userId, capacity: 'STAFF', active: true, ...notRunOut(this.clock.now()) },
       });
       if (staff === 0) throw new DomainException('FORBIDDEN');
       await this.txHost.tx.user.update({

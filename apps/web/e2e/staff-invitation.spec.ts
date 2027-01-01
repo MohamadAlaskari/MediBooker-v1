@@ -3,6 +3,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { STUB_CODE } from './support/auth-stub';
 import { API_STUB_PORT } from './support/ports';
 import { PRACTICE_ID } from './support/practices';
+import { chooseInRow } from './support/staff';
 import { expect, expectAccessibleAtBothWidths, test } from './support/test';
 
 const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
@@ -100,7 +101,7 @@ test.describe('invitations to the team (08 M03 part 2, W16, E09)', () => {
 
     // The view of the invitations opens with the new one, its doctor and how long it works.
     await expect(
-      page.getByRole('tab', { name: new RegExp(selected(d.team.filter, 'INVITATIONS')) }),
+      page.getByRole('tab', { name: new RegExp(selected(d.team.tab, 'INVITATIONS')) }),
     ).toHaveAttribute('aria-selected', 'true');
     const row = page.getByRole('row').filter({ hasText: address });
     await expect(row).toContainText('Dr. Omar Example');
@@ -121,13 +122,13 @@ test.describe('invitations to the team (08 M03 part 2, W16, E09)', () => {
     }
 
     const confirm = page.getByRole('dialog');
-    await row.getByRole('button', { name: d.invitations.resend }).click();
+    await chooseInRow(row, locale, d.invitations.resend);
     await expect(confirm).toContainText(d.invitationConfirm.resendBody);
     await confirm.getByRole('button', { name: d.invitations.resend }).click();
     await expect(confirm).toBeHidden();
     await expect(page.getByRole('status')).toContainText(around(d.team.resentNews, 'email'));
 
-    await row.getByRole('button', { name: d.invitations.withdraw }).click();
+    await chooseInRow(row, locale, d.invitations.withdraw);
     await expectAccessibleAtBothWidths(page, 'withdrawing an invitation');
     await confirm.getByRole('button', { name: d.invitations.withdraw }).click();
     await expect(confirm).toBeHidden();

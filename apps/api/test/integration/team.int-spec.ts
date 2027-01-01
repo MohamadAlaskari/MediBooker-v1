@@ -252,7 +252,13 @@ describe('the team page of practice management on real databases (M03, D17)', ()
         request(server()).get(`${API}/practices/${practice.practiceId}/me/membership`),
         reception.token,
       ).expect(200);
-      expect(own.body).toEqual({ role: 'DOCTOR', managesPractice: true, providerId: doctorId });
+      expect(own.body).toEqual({
+        role: 'DOCTOR',
+        managesPractice: true,
+        providerId: doctorId,
+        capabilities: ['MEMBER', 'TEAM', 'PLANNING', 'HOURS', 'SETTINGS', 'MANAGEMENT'],
+        support: null,
+      });
     });
 
     it('takes a doctor only for a doctor, a doctor of the practice, and only once', async () => {

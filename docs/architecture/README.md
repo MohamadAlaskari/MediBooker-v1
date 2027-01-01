@@ -107,7 +107,7 @@ Each file covers one area and links to the others instead of repeating them. Pro
 | B06 The portal's home: the next appointment and what comes after, the practice's contact, a theme of one's own; what B04 left | Committed (`3f7fbe4`, `cdcbacd`) |
 | A04, the rest Creating a practice, the list of one's sign-ins, the security e-mails | Committed (`70b7b21`, `74c0602`) |
 | B07 Free times only after signing in (D19) | Committed (`4139ecf`) |
-| M03, the team Roles and the team page (D17), invitations, the doctors' profiles with their own consent, the audit log's API (D18) | Committed (`2f7dee0`, `46a2c2f`, `2f71043`, `1135709`); open: the audit log's page W18, support access |
+| M03, the team Roles and the team page (D17), invitations, the doctors' profiles with their own consent, the audit log (D18, W18), temporary access for support | Committed (`2f7dee0`, `46a2c2f`, `2f71043`, `1135709`, and part 3b with this line); support access stays off until D8 confirms it |
 | I03 and I04 German as the third language; the language menu with flags | Committed (`917eece`, `e4b56c8`) |
 | M01, part 1 The settings of practice management: the practice, its page, its colours, the opening hours | Committed (`0285379`) |
 | M01, part 2 The public page of the practice reworked, a page about each doctor who agrees to one, a preview | Committed (one commit); part 3, pictures, next |

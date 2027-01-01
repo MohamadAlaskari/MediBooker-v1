@@ -129,7 +129,13 @@ describe('the doctors’ schedules on real databases (08 M04)', () => {
     await call('get', `providers/${randomUUID()}/working-hours`, as('staff')).expect(404);
     await call('get', 'providers/not-a-uuid/working-hours', as('staff')).expect(404);
     const membership = await call('get', 'me/membership', as('doctor')).expect(200);
-    expect(membership.body).toEqual({ role: 'DOCTOR', managesPractice: false, providerId });
+    expect(membership.body).toEqual({
+      role: 'DOCTOR',
+      managesPractice: false,
+      providerId,
+      capabilities: ['MEMBER', 'TEAM'],
+      support: null,
+    });
 
     const patient = await world.patient(world.alNoor());
     const refused = await world

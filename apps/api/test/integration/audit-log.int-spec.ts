@@ -230,8 +230,17 @@ describe('the audit log on real databases (M03 part 3, W18)', () => {
         kind: 'MEMBER',
         membershipId: await membershipOf(reception),
         email: reception.email,
+        role: 'STAFF',
+        managesPractice: false,
       },
       subject: { kind: 'PATIENT', id: sami, name: 'Synthetic Readings', patientId: sami },
+    });
+    // The page counts its days from the practice's today and writes the times on its clock.
+    expect(page).toMatchObject({
+      from: '2026-11-25',
+      to: '2026-12-01',
+      today: '2026-12-01',
+      timeZone: 'Asia/Riyadh',
     });
     expect(await reads(management, sami)).toBe(1);
     // Paged through and narrowed again within minutes, it is one read; later, another.

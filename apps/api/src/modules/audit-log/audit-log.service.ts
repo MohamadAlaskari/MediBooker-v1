@@ -14,6 +14,7 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
 import { Prisma } from '../../generated/practice/client.js';
+import type { StaffRole } from '../../generated/practice/enums.js';
 import { dateOfInput, displayNameOf, iso } from '../appointments/desk-rows.js';
 import { dayOf } from '../appointments/domain/desk.rules.js';
 import { dayRange } from '../scheduling/domain/slots.rules.js';
@@ -32,6 +33,7 @@ import {
   type AuditSubjectKind,
   categoryOf,
   DEFAULT_AUDIT_DAYS,
+  isBySupport,
   isPatientSelfAction,
   MAX_AUDIT_DAYS,
   MAX_EXPORT_ROWS,
@@ -40,6 +42,7 @@ import {
   prefixesOf,
   READ_AUDIT_MINUTES,
   subjectKindOf,
+  SUPPORT_GRANT_ACTIONS,
   writerOf,
 } from './domain/audit-log.rules.js';
 
@@ -50,6 +53,7 @@ interface LogRow {
   readonly actor: string;
   readonly action: string;
   readonly subjectId: string | null;
+  readonly support: boolean;
 }
 
 interface DayRange {
@@ -62,6 +66,8 @@ interface Member {
   readonly id: string;
   readonly name: string | null;
   readonly email: string;
+  readonly role: StaffRole;
+  readonly managesPractice: boolean;
 }
 
 interface SelfPatient {
@@ -104,9 +110,15 @@ function afterOf(cursor: string): Prisma.Sql {
   return Prisma.sql`(e.at, e.id) < (${position.at}::timestamptz, ${position.id}::uuid)`;
 }
 
-function nobody(kind: 'OPERATOR' | 'UNKNOWN'): AuditPersonDto {
-  return { kind, membershipId: null, patientId: null, name: null, email: null };
-}
+/** What the log cannot say about a person, or does not. */
+const NOBODY = {
+  membershipId: null,
+  patientId: null,
+  name: null,
+  email: null,
+  role: null,
+  managesPractice: false,
+} as const;
 
 /**
  * The practice's audit log for practice management (W18, D18): read only, newest first, narrowed by
@@ -142,7 +154,7 @@ export class AuditLog {
       condition === undefined
         ? []
         : await db.$queryRaw<LogRow[]>`
-            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId"
+            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId", e.support
             FROM audit_events e
             WHERE ${condition} AND ${after}
             ORDER BY e.at DESC, e.id DESC
@@ -184,7 +196,7 @@ export class AuditLog {
       condition === undefined
         ? []
         : await db.$queryRaw<LogRow[]>`
-            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId"
+            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId", e.support
             FROM audit_events e
             WHERE ${condition}
             ORDER BY e.at DESC, e.id DESC
@@ -244,6 +256,9 @@ export class AuditLog {
       parts.push(Prisma.sql`(e.subject_id = ${patientId}::uuid OR e.subject_id IN (
         SELECT a.id FROM appointments a WHERE a.patient_id = ${patientId}::uuid))`);
     }
+    if (filter.support === true) {
+      parts.push(Prisma.sql`e.support AND e.action <> ALL(${[...SUPPORT_GRANT_ACTIONS]}::text[])`);
+    }
     if (filter.category !== undefined) {
       const prefixes = prefixesOf(filter.category).map(
         (prefix) => Prisma.sql`starts_with(e.action, ${prefix})`,
@@ -269,7 +284,7 @@ export class AuditLog {
       );
     const memberships = await db.membership.findMany({
       where: { OR: [{ userId: { in: userIds } }, { id: { in: subjectsOf('MEMBERSHIP') } }] },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, role: true, managesPractice: true },
     });
     const accounts = await this.platform.user.findMany({
       where: { id: { in: unique(memberships.map((member) => member.userId)) } },
@@ -278,7 +293,7 @@ export class AuditLog {
     const accountById = new Map(accounts.map((account) => [account.id, account]));
     const membersByUser = new Map<string, Member>();
     const membersById = new Map<string, Member>();
-    for (const { id, userId } of memberships) {
+    for (const { id, userId, role, managesPractice } of memberships) {
       const account = accountById.get(userId);
       // An account deleted meanwhile names nobody; its rows keep their ids.
       if (account === undefined) continue;
@@ -289,6 +304,8 @@ export class AuditLog {
             ? null
             : `${account.profile.firstName} ${account.profile.lastName}`.trim(),
         email: account.email,
+        role,
+        managesPractice,
       };
       membersByUser.set(userId, member);
       membersById.set(id, member);
@@ -344,30 +361,36 @@ export class AuditLog {
   }
 
   /**
-   * Who wrote a row. A person on the team who is also a patient there wrote the portal's actions as
-   * the patient; an account that is neither any more is unknown.
+   * Who wrote a row. What was done under a support access stays support's, whatever the account is
+   * today. A person on the team who is also a patient there wrote the portal's actions as the
+   * patient; an account that is neither any more is unknown.
    */
-  private personOf({ actor, action }: LogRow, lookup: Lookup): AuditPersonDto {
-    const writer = writerOf(actor);
-    if (writer.kind !== 'ACCOUNT') return nobody(writer.kind);
-    const patient = lookup.selfPatients.get(writer.userId);
+  private personOf(row: LogRow, lookup: Lookup): AuditPersonDto {
+    const writer = writerOf(row.actor);
+    if (writer.kind !== 'ACCOUNT') return { ...NOBODY, kind: writer.kind };
     const member = lookup.membersByUser.get(writer.userId);
-    if (patient !== undefined && (member === undefined || isPatientSelfAction(action))) {
+    if (isBySupport(row)) {
       return {
-        kind: 'PATIENT',
-        membershipId: null,
-        patientId: patient.id,
-        name: patient.name,
-        email: null,
+        ...NOBODY,
+        kind: 'SUPPORT',
+        membershipId: member?.id ?? null,
+        name: member?.name ?? null,
+        email: member?.email ?? null,
       };
     }
-    if (member === undefined) return nobody('UNKNOWN');
+    const patient = lookup.selfPatients.get(writer.userId);
+    if (patient !== undefined && (member === undefined || isPatientSelfAction(row.action))) {
+      return { ...NOBODY, kind: 'PATIENT', patientId: patient.id, name: patient.name };
+    }
+    if (member === undefined) return { ...NOBODY, kind: 'UNKNOWN' };
     return {
+      ...NOBODY,
       kind: 'MEMBER',
       membershipId: member.id,
-      patientId: null,
       name: member.name,
       email: member.email,
+      role: member.role,
+      managesPractice: member.managesPractice,
     };
   }
 
@@ -413,6 +436,7 @@ export class AuditLog {
       at: instantOf(row.at).toString(),
       action: row.action,
       category: categoryOf(row.action),
+      support: row.support,
       actor: this.personOf(row, lookup),
       subject: this.subjectOf(row, lookup),
     };
@@ -425,7 +449,7 @@ export class AuditLog {
       ...event,
       actorKind: actor.kind,
       actorMembershipId: actor.membershipId,
-      actorName: actor.kind === 'MEMBER' ? actor.name : null,
+      actorName: actor.kind === 'MEMBER' || actor.kind === 'SUPPORT' ? actor.name : null,
       subjectKind: subject.kind,
       subjectId: subject.id,
       patientId: subject.patientId,

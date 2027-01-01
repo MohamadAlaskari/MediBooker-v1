@@ -1,0 +1,100 @@
+import type { StaffCapability } from '../../src/common/tenancy/staff-capability.js';
+
+/**
+ * What every route of a practice's team asks of the membership (D17, ADR 0017; for support ADR 0005
+ * §9.4), below `/api/v1/practices/:practiceId` and as `public-routes.spec.ts` reads it from the app.
+ * A new route, or one that asks for something else, is a reviewed change to this list (the security
+ * review of M03 part 3b). Before it gets its line: would someone from support with the area that has
+ * this capability (`staff-capability.ts`) be right here?
+ */
+export const STAFF_ROUTES: Readonly<Record<StaffCapability, readonly string[]>> = {
+  // Only reads of the practice's setup, and no patient data: support reads them with any area.
+  member: [
+    'GET /me/membership',
+    'GET /opening-hours',
+    'GET /pictures/:pictureId/:width',
+    'GET /services',
+    'GET /settings',
+    'GET /settings/logo',
+    'GET /settings/pictures',
+    'GET /settings/practice-page',
+    'GET /settings/practice-page/preview',
+    'GET /settings/theme',
+    'GET /special-days',
+  ],
+  // Patients and their appointments; support with the area DESK. One's own profile answers 404 to
+  // whoever is no doctor, and a doctor's schedule asks in its service whose it is.
+  team: [
+    'DELETE /me/public-profile/photo',
+    'DELETE /providers/:providerId/absences/:absenceId',
+    'GET /desk/appointments/:appointmentId',
+    'GET /desk/availability',
+    'GET /desk/catalog',
+    'GET /desk/day',
+    'GET /desk/free-times',
+    'GET /desk/patients/:patientId',
+    'GET /desk/week',
+    'GET /me/public-profile',
+    'GET /providers/:providerId/absences',
+    'GET /providers/:providerId/working-hours',
+    'PATCH /desk/patients/:patientId',
+    'PATCH /me/public-profile',
+    'PATCH /me/public-profile/photo',
+    'PATCH /slots/:slotId',
+    'POST /desk/appointments',
+    'POST /desk/appointments/:appointmentId/cancel',
+    'POST /desk/appointments/:appointmentId/check-in',
+    'POST /desk/appointments/:appointmentId/complete',
+    'POST /desk/appointments/:appointmentId/no-show',
+    'POST /desk/appointments/search',
+    'POST /desk/patients',
+    'POST /desk/patients/search',
+    'POST /providers/:providerId/absences',
+    'PUT /me/public-profile/page',
+    'PUT /me/public-profile/photo',
+    'PUT /providers/:providerId/working-hours',
+  ],
+  planning: ['POST /slots/generate'],
+  hours: ['DELETE /special-days/:specialDayId', 'POST /special-days', 'PUT /opening-hours'],
+  settings: [
+    'DELETE /settings/logo',
+    'DELETE /settings/pictures/:pictureId',
+    'PATCH /services/:serviceId',
+    'PATCH /settings',
+    'PATCH /settings/pictures/:pictureId',
+    'PATCH /settings/practice-page',
+    'PATCH /settings/theme',
+    'POST /services',
+    'POST /settings/pictures',
+    'PUT /services/:serviceId/providers',
+    'PUT /settings/logo',
+    'PUT /settings/pictures/order',
+  ],
+  // Never support, whatever practice management opened for it.
+  management: [
+    'DELETE /staff/doctors/:doctorId/photo',
+    'GET /desk/patients/:patientId/export',
+    'GET /staff',
+    'GET /staff-invitations',
+    'GET /staff/doctors',
+    'GET /staff/doctors/:doctorId/page',
+    'GET /support-access',
+    'PATCH /staff/doctors/:doctorId',
+    'POST /audit-events/export',
+    'POST /audit-events/search',
+    'POST /staff-invitations',
+    'POST /staff-invitations/:invitationId/resend',
+    'POST /staff-invitations/:invitationId/revoke',
+    'POST /staff/:membershipId/deactivate',
+    'POST /staff/:membershipId/reactivate',
+    'POST /staff/:membershipId/second-factor/reset',
+    'POST /staff/doctors',
+    'POST /support-access',
+    'POST /support-access/:grantId/end',
+    'POST /support-access/:grantId/resend',
+    'PUT /settings/publication',
+    'PUT /staff/:membershipId/role',
+    'PUT /staff/doctors/:doctorId/page',
+    'PUT /staff/doctors/:doctorId/photo',
+  ],
+};

@@ -18,6 +18,8 @@ export interface AuditLogFilterDto {
   patientId?: string;
   /** A membership of the team (W15): what this person did */
   personId?: string;
+  /** True: only what people from support did, whoever they were (M03 part 3b) */
+  support?: boolean;
   /**
      * The last day, included; left out, today. At most 366 days
      * @pattern ^\d{4}-\d{2}-\d{2}$

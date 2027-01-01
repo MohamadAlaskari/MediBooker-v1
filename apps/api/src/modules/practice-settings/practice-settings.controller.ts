@@ -32,8 +32,8 @@ const SETTINGS_CHANGE_LIMIT = { default: { limit: 30, ttl: 60_000 } };
 
 /**
  * The settings of the practice (M01): who it is and how patients book (W17), its public page (W20)
- * and its colours (W19). The team reads them, only practice management changes them (D17); every
- * change is audited.
+ * and its colours (W19). The team reads them, only practice management changes them (D17), and support
+ * it let into the settings (ADR 0005 §9.4); every change is audited. Publishing is for management alone.
  */
 @ApiTags('practice-settings')
 @ApiBearerAuth()
@@ -47,7 +47,7 @@ export class PracticeSettingsController {
     private readonly theme: ThemeSettings,
   ) {}
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: 'The name, contact, languages, formats and booking rules' })
   @ApiOkResponse({ type: PracticeSettingsDto })
   @Get()
@@ -56,9 +56,10 @@ export class PracticeSettingsController {
   }
 
   @Throttle(SETTINGS_CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({
-    summary: 'Change them; the name is needed in every language offered; practice management only',
+    summary:
+      'Change them; the name is needed in every language offered; practice management, or support it let into the settings',
   })
   @ApiOkResponse({ type: PracticeSettingsDto })
   @Patch()
@@ -70,7 +71,7 @@ export class PracticeSettingsController {
     return this.general.change(actor, input, ip);
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: 'The texts, sections and legal pages of the public page' })
   @ApiOkResponse({ type: PracticePageSettingsDto })
   @Get('practice-page')
@@ -78,7 +79,7 @@ export class PracticeSettingsController {
     return this.page.read();
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({
     summary:
       'The public page as visitors will see it, from what is saved, also before it is public',
@@ -100,9 +101,10 @@ export class PracticeSettingsController {
   }
 
   @Throttle(SETTINGS_CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({
-    summary: 'Change the public page; it keeps the legal pages it needs; practice management only',
+    summary:
+      'Change the public page; it keeps the legal pages it needs; practice management, or support it let into the settings',
   })
   @ApiOkResponse({ type: PracticePageSettingsDto })
   @Patch('practice-page')
@@ -130,7 +132,7 @@ export class PracticeSettingsController {
     return this.page.setPublished(actor, input.published, ip);
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: 'The colours and the letters beside the name' })
   @ApiOkResponse({ type: PracticeThemeDto })
   @Get('theme')
@@ -139,7 +141,7 @@ export class PracticeSettingsController {
   }
 
   @Throttle(SETTINGS_CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({
     summary: 'Choose a preset or an own colour, whose steps the server makes readable (BR-23)',
   })

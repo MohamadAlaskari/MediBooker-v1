@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { InjectTransactionHost } from '@nestjs-cls/transactional';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import type { RequestContext } from '../../common/context/request-context.js';
 import { isUuid } from '../../common/context/request-id.js';
@@ -19,26 +19,29 @@ import { requirePracticeContext } from '../../common/tenancy/practice-context.js
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbInstantOf, instantOf } from '../../common/time/convert.js';
-import type { StaffRole } from '../../generated/practice/enums.js';
+import { ENV } from '../../config/env.module.js';
+import type { Env } from '../../config/env.schema.js';
+import type { MembershipKind, StaffRole, SupportArea } from '../../generated/practice/enums.js';
 import { verifyPassword } from '../auth/domain/password.js';
 import { NO_FAILURES, SignInAttempts } from '../auth/sign-in-attempts.js';
 import { PracticeNotifications } from '../notifications/practice-notifications.js';
 import { PracticeOutbox } from '../notifications/practice-outbox.js';
+import { membershipViewOf } from './memberships.service.js';
 import type { MembershipDto } from './staff.dto.js';
 import type {
   CreateStaffInvitationDto,
   StaffInvitationDto,
   StaffInvitationsDto,
 } from './staff-invitations.dto.js';
+import { canSendAgain, expiryOf, invitationEmailOf, stateOf } from './domain/invitation.rules.js';
 import {
-  canSendAgain,
-  expiryOf,
-  invitationEmailOf,
-  MAX_OPEN_INVITATIONS,
-  mayBeSent,
-  stateOf,
-} from './domain/invitation.rules.js';
+  isSupportOver,
+  type Place,
+  placementOf,
+  SUPPORT_AUDIT,
+} from './domain/support-access.rules.js';
 import { requireStillManaging } from './management-lock.js';
+import { lockInvitations, requireNoOpenInvitation, requireSendsLeft } from './open-invitations.js';
 import { TEAM_AUDIT } from './team.service.js';
 
 /** The audit actions of invitations (E09, M03 part 2): constants, each with its subject. */
@@ -59,11 +62,10 @@ const PLATFORM_AUDIT = {
   refused: 'auth.invitation.refused',
 } as const;
 
-/** One lock per practice database: invitations of a practice are made one after the other. */
-const INVITATIONS_LOCK = 'staff-invitations';
-
 const INVITATION = {
   id: true,
+  kind: true,
+  supportAreas: true,
   email: true,
   role: true,
   managesPractice: true,
@@ -81,6 +83,8 @@ const INVITATION = {
 
 interface InvitationRow {
   readonly id: string;
+  readonly kind: MembershipKind;
+  readonly supportAreas: readonly SupportArea[];
   readonly email: string;
   readonly role: StaffRole;
   readonly managesPractice: boolean;
@@ -94,6 +98,11 @@ interface InvitationRow {
   readonly expiresAt: Date;
   readonly acceptedAt: Date | null;
   readonly revokedAt: Date | null;
+}
+
+/** The membership an account has in the practice already, if any. */
+interface ExistingPlace extends Place {
+  readonly id: string;
 }
 
 function providerProblem(): DomainException {
@@ -125,6 +134,9 @@ function nameOf(doctor: {
  * confirmed is confirmed then, and every other sign-in of the account ends. Every failure of the link
  * is the same 404: whether a token exists, ran out, was used or withdrawn, is for another address, or
  * was sent by someone who no longer manages the practice, nobody learns from the answer.
+ *
+ * A grant of support access is accepted here too (M03 part 3b); everything else about one, its list,
+ * its resend and its end, is in `SupportAccess`, and the routes of this service do not know it.
  */
 @Injectable()
 export class StaffInvitations {
@@ -141,13 +153,14 @@ export class StaffInvitations {
     private readonly outbox: PracticeOutbox,
     private readonly clock: Clock,
     private readonly cls: ClsService<RequestContext>,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** The open invitations, newest first: neither accepted nor withdrawn, also those run out. */
   async list(): Promise<StaffInvitationsDto> {
     const db = this.practiceTx.tx;
     const rows = await db.staffInvitation.findMany({
-      where: { acceptedAt: null, revokedAt: null },
+      where: { kind: 'MEMBER', acceptedAt: null, revokedAt: null },
       select: INVITATION,
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
@@ -173,7 +186,6 @@ export class StaffInvitations {
     // Only a doctor's invitation names the doctor the account will be (M04).
     if (input.role !== 'DOCTOR' && input.providerId !== undefined) throw providerProblem();
     const email = invitationEmailOf(input.email);
-    const account = await this.platform.user.findUnique({ where: { email }, select: { id: true } });
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     const id = randomUUID();
     const now = this.clock.now();
@@ -181,26 +193,12 @@ export class StaffInvitations {
     try {
       await this.practiceTx.withTransaction(async () => {
         const db = this.practiceTx.tx;
-        await this.lockInvitations();
+        await lockInvitations(this.practiceTx);
         if (staff !== undefined) await requireStillManaging(this.practiceTx, staff.membershipId);
         // A member is changed in the team list, not invited again: a deactivated one comes back there.
-        if (account !== null) {
-          const member = await db.membership.findUnique({
-            where: { userId: account.id },
-            select: { id: true },
-          });
-          if (member !== null) throw new DomainException('ALREADY_A_MEMBER');
-        }
-        const open = await db.staffInvitation.findFirst({
-          where: { email, acceptedAt: null, revokedAt: null },
-          select: { id: true },
-        });
-        if (open !== null) throw new DomainException('ALREADY_INVITED');
-        const count = await db.staffInvitation.count({
-          where: { acceptedAt: null, revokedAt: null },
-        });
-        if (count >= MAX_OPEN_INVITATIONS) throw new DomainException('INVITATION_LIMIT_REACHED');
-        await this.requireSendsLeft(email);
+        await this.requireNoMember(email);
+        await requireNoOpenInvitation(this.practiceTx, this.clock, email);
+        await requireSendsLeft(this.practiceTx, this.clock, email);
         if (input.providerId !== undefined) await this.requireFreeDoctor(input.providerId);
         await db.staffInvitation.create({
           data: {
@@ -250,8 +248,8 @@ export class StaffInvitations {
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.practiceTx.withTransaction(async () => {
       const db = this.practiceTx.tx;
-      await this.lockInvitations();
-      const invitation = await this.lockedInvitation(invitationId);
+      await lockInvitations(this.practiceTx);
+      const invitation = await this.lockedInvitation(invitationId, 'MEMBER');
       if (staff !== undefined) await requireStillManaging(this.practiceTx, staff.membershipId);
       if (invitation.acceptedAt !== null || invitation.revokedAt !== null) {
         throw new DomainException('NOT_FOUND');
@@ -259,7 +257,7 @@ export class StaffInvitations {
       if (!canSendAgain(invitation.sendCount)) {
         throw new DomainException('INVITATION_LIMIT_REACHED');
       }
-      await this.requireSendsLeft(invitation.email);
+      await requireSendsLeft(this.practiceTx, this.clock, invitation.email);
       await this.requireNoMember(invitation.email);
       const version = invitation.tokenVersion + 1;
       const now = this.clock.now();
@@ -292,7 +290,7 @@ export class StaffInvitations {
     if (!isUuid(invitationId)) throw new DomainException('NOT_FOUND');
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.practiceTx.withTransaction(async () => {
-      const invitation = await this.lockedInvitation(invitationId);
+      const invitation = await this.lockedInvitation(invitationId, 'MEMBER');
       if (staff !== undefined) await requireStillManaging(this.practiceTx, staff.membershipId);
       // Accepted, the person is in the team list now, and is changed there.
       if (invitation.acceptedAt !== null) throw new DomainException('NOT_FOUND');
@@ -318,6 +316,11 @@ export class StaffInvitations {
    * changes. An address nobody confirmed yet is confirmed, and the account's other sign-ins end. A new
    * member gets the invitation's base role, practice management and doctor, if no other account is
    * that doctor by now; an active member keeps its place.
+   *
+   * A grant of support opens what it names until its end (ADR 0005 §9.4). It is for someone from
+   * outside: a member of the team, also a deactivated one, is refused (409). What an access of support
+   * left behind becomes what the new invitation says, and every other sign-in of the account ends
+   * then, so that none of before comes back with it.
    */
   async accept(
     actor: Actor,
@@ -341,15 +344,22 @@ export class StaffInvitations {
       throw new DomainException('NOT_FOUND');
     }
     await this.requirePassword(account.email, actor.userId, password);
-    const before = await this.practiceTx.tx.membership.findUnique({
-      where: { userId: actor.userId },
-      select: { status: true },
-    });
-    if (before !== null && before.status !== 'ACTIVE') {
+    const before = await this.placeOf(actor.userId);
+    if (placementOf(found.kind, before, this.clock.now()) === 'REFUSE') {
       throw new DomainException('ALREADY_A_MEMBER');
     }
-    await this.confirmAddress(actor, account.emailVerifiedAt === null);
+    await this.passwordGiven(actor, {
+      unconfirmed: account.emailVerifiedAt === null,
+      startsAnew: found.kind === 'SUPPORT' || before?.kind === 'SUPPORT',
+    });
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
+    const isSupport = found.kind === 'SUPPORT';
+    const change: AccessChange = {
+      userId: actor.userId,
+      capacity: 'STAFF',
+      active: true,
+      ...(isSupport ? { expiresAt: instantOf(found.expiresAt).toString() } : {}),
+    };
     const outcome = await this.practiceTx.withTransaction(async () => {
       const db = this.practiceTx.tx;
       const invitation = await this.lockedInvitation(found.id);
@@ -357,25 +367,17 @@ export class StaffInvitations {
       if (invitation.tokenHash !== tokenHash || !(await this.acceptableBy(invitation, address))) {
         throw new DomainException('NOT_FOUND');
       }
-      const existing = await db.membership.findUnique({
-        where: { userId: actor.userId },
-        select: { id: true, status: true },
-      });
-      if (existing !== null && existing.status !== 'ACTIVE') {
-        throw new DomainException('ALREADY_A_MEMBER');
-      }
+      const existing = await this.placeOf(actor.userId);
+      const placement = placementOf(invitation.kind, existing, this.clock.now());
+      if (placement === 'REFUSE') throw new DomainException('ALREADY_A_MEMBER');
       const membership =
         existing === null
           ? await this.joined(actor.userId, invitation, ipHash)
-          : { id: existing.id, created: false };
+          : placement === 'KEEP'
+            ? { id: existing.id, created: false }
+            : await this.replaced(existing.id, actor.userId, invitation, ipHash);
       const joined = membership.created
-        ? {
-            version: await this.relay.recordAccessChange({
-              userId: actor.userId,
-              capacity: 'STAFF',
-              active: true,
-            }),
-          }
+        ? { version: await this.relay.recordAccessChange(change) }
         : undefined;
       await db.staffInvitation.update({
         where: { id: invitation.id },
@@ -387,32 +389,44 @@ export class StaffInvitations {
       });
       await this.audit.record({
         userId: actor.userId,
-        action: INVITATION_AUDIT.accept,
         subjectId: invitation.id,
         ipHash,
+        ...(isSupport
+          ? { action: SUPPORT_AUDIT.accept, support: true }
+          : { action: INVITATION_AUDIT.accept }),
       });
       return { membershipId: membership.id, joined };
     });
     if (outcome.joined !== undefined) {
-      const change: AccessChange = { userId: actor.userId, capacity: 'STAFF', active: true };
       await this.relay.applyNow(practice.id, outcome.joined.version, change);
     }
     const membership = await this.practiceTx.tx.membership.findUniqueOrThrow({
       where: { id: outcome.membershipId },
-      select: { role: true, managesPractice: true, staffMemberId: true },
+      select: {
+        role: true,
+        managesPractice: true,
+        staffMemberId: true,
+        kind: true,
+        expiresAt: true,
+        supportAreas: true,
+      },
     });
-    return {
+    return membershipViewOf(this.practiceTx, {
       role: membership.role,
       managesPractice: membership.managesPractice,
       providerId: membership.staffMemberId,
-    };
+      support:
+        membership.expiresAt === null
+          ? null
+          : { endsAt: instantOf(membership.expiresAt), areas: membership.supportAreas },
+    });
   }
 
   /**
    * Inside the acceptance's transaction: the account's membership, with the doctor when no other
    * account is that doctor by now (a role change can link it meanwhile; then the doctor is linked
    * later), and its audit rows. One that the operator's command made at the same moment is kept as
-   * it is (`created: false`).
+   * it is (`created: false`), but not for a grant of support: that person is on the team now.
    */
   private async joined(
     userId: string,
@@ -423,39 +437,112 @@ export class StaffInvitations {
     const now = dbInstantOf(this.clock.now());
     const insert = (doctorId: string | null): Promise<{ id: string }[]> =>
       db.$queryRaw<{ id: string }[]>`
-        INSERT INTO memberships (user_id, staff_member_id, role, manages_practice, created_at, updated_at)
+        INSERT INTO memberships (user_id, staff_member_id, role, manages_practice, kind, expires_at,
+          support_areas, created_at, updated_at)
         VALUES (${userId}::uuid, ${doctorId}::uuid, ${invitation.role}::staff_role,
-          ${invitation.managesPractice}, ${now}, ${now})
+          ${invitation.managesPractice}, ${invitation.kind}::membership_kind,
+          ${invitation.kind === 'SUPPORT' ? invitation.expiresAt : null}::timestamptz,
+          ${[...invitation.supportAreas]}::text[]::support_area[], ${now}, ${now})
         ON CONFLICT DO NOTHING
         RETURNING id`;
     let rows = await insert(invitation.staffMemberId);
     let linked = invitation.staffMemberId !== null && rows.length > 0;
     if (rows.length === 0) {
       const existing = await db.membership.findUnique({ where: { userId }, select: { id: true } });
-      if (existing !== null) return { id: existing.id, created: false };
+      if (existing !== null) {
+        if (invitation.kind === 'SUPPORT') throw new DomainException('ALREADY_A_MEMBER');
+        return { id: existing.id, created: false };
+      }
       // Only the doctor was taken: the account joins without it.
       rows = await insert(null);
       linked = false;
     }
     const [row] = rows;
     if (row === undefined) throw new DomainException('CONFLICT');
-    await this.audit.record({ userId, action: INVITATION_AUDIT.join, subjectId: row.id, ipHash });
-    if (linked && invitation.staffMemberId !== null) {
-      await this.audit.record({
-        userId,
-        action: TEAM_AUDIT.link,
-        subjectId: invitation.staffMemberId,
-        ipHash,
-      });
-    }
+    await this.recordJoin(userId, row.id, linked ? invitation : undefined, invitation.kind, ipHash);
     return { id: row.id, created: true };
   }
 
   /**
+   * Inside the acceptance's transaction: what an access of support left behind (ended or run out)
+   * becomes what this invitation says, the next access of support or a place on the team, with the
+   * doctor when no other account is that doctor.
+   */
+  private async replaced(
+    membershipId: string,
+    userId: string,
+    invitation: InvitationRow,
+    ipHash: string | null,
+  ): Promise<{ readonly id: string; readonly created: true }> {
+    const db = this.practiceTx.tx;
+    const isSupport = invitation.kind === 'SUPPORT';
+    const doctor =
+      invitation.staffMemberId === null
+        ? null
+        : await db.staffMember.findFirst({
+            where: { id: invitation.staffMemberId, membership: null },
+            select: { id: true },
+          });
+    const { count } = await db.membership.updateMany({
+      where: { id: membershipId, kind: 'SUPPORT' },
+      data: {
+        kind: invitation.kind,
+        expiresAt: isSupport ? invitation.expiresAt : null,
+        supportAreas: [...invitation.supportAreas],
+        role: invitation.role,
+        managesPractice: invitation.managesPractice,
+        staffMemberId: doctor?.id ?? null,
+        status: 'ACTIVE',
+      },
+    });
+    // The operator's command took the person into the team while this request waited.
+    if (count === 0) throw new DomainException('ALREADY_A_MEMBER');
+    await this.recordJoin(
+      userId,
+      membershipId,
+      doctor === null ? undefined : invitation,
+      invitation.kind,
+      ipHash,
+    );
+    return { id: membershipId, created: true };
+  }
+
+  /** A new place on the team and its doctor; support does not join it, its acceptance says enough. */
+  private async recordJoin(
+    userId: string,
+    membershipId: string,
+    linked: Pick<InvitationRow, 'staffMemberId'> | undefined,
+    kind: MembershipKind,
+    ipHash: string | null,
+  ): Promise<void> {
+    if (kind === 'SUPPORT') return;
+    await this.audit.record({
+      userId,
+      action: INVITATION_AUDIT.join,
+      subjectId: membershipId,
+      ipHash,
+    });
+    const doctorId = linked?.staffMemberId ?? null;
+    if (doctorId === null) return;
+    await this.audit.record({ userId, action: TEAM_AUDIT.link, subjectId: doctorId, ipHash });
+  }
+
+  private async placeOf(userId: string): Promise<ExistingPlace | null> {
+    const row = await this.practiceTx.tx.membership.findUnique({
+      where: { userId },
+      select: { id: true, kind: true, status: true, expiresAt: true },
+    });
+    if (row === null) return null;
+    return { ...row, expiresAt: row.expiresAt === null ? null : instantOf(row.expiresAt) };
+  }
+
+  /**
    * Open, for this address, and from someone who still manages the practice: an invitation does not
-   * outlive the management of the person who sent it (the security review of M03 part 2a).
+   * outlive the management of the person who sent it (the security review of M03 part 2a). A grant of
+   * support only while the installation allows it (ADR 0005 §9.4).
    */
   private async acceptableBy(invitation: InvitationRow, address: string): Promise<boolean> {
+    if (invitation.kind === 'SUPPORT' && !this.env.SUPPORT_ACCESS_ENABLED) return false;
     const dates = {
       expiresAt: instantOf(invitation.expiresAt),
       acceptedAt: invitation.acceptedAt === null ? null : instantOf(invitation.acceptedAt),
@@ -494,22 +581,27 @@ export class StaffInvitations {
   /**
    * After the password: the failed sign-ins of the account count no more, as after a sign-in. When
    * nobody had confirmed the address, the link confirms it now, as a confirmation does (A03), and the
-   * account's other sign-ins end: whoever else holds one never showed the mailbox. Before the
+   * account's other sign-ins end: whoever else holds one never showed the mailbox. They end as well
+   * where support is involved (`startsAnew`), as when a deactivated member comes back. Before the
    * membership, so that a person on the team never keeps an address whose account the deletion of
    * unconfirmed accounts would take.
    */
-  private async confirmAddress(actor: Actor, unconfirmed: boolean): Promise<void> {
+  private async passwordGiven(
+    actor: Actor,
+    { unconfirmed, startsAnew }: { readonly unconfirmed: boolean; readonly startsAnew: boolean },
+  ): Promise<void> {
     await this.platformTx.withTransaction(async () => {
       const db = this.platformTx.tx;
       const now = dbInstantOf(this.clock.now());
       await db.$queryRaw`SELECT 1 FROM users WHERE id = ${actor.userId}::uuid FOR UPDATE`;
       await db.user.update({ where: { id: actor.userId }, data: NO_FAILURES });
-      if (!unconfirmed) return;
-      const confirmed = await db.user.updateMany({
-        where: { id: actor.userId, emailVerifiedAt: null },
-        data: { emailVerifiedAt: now },
-      });
-      if (confirmed.count === 0) return;
+      const { count: confirmed } = unconfirmed
+        ? await db.user.updateMany({
+            where: { id: actor.userId, emailVerifiedAt: null },
+            data: { emailVerifiedAt: now },
+          })
+        : { count: 0 };
+      if (confirmed === 0 && !startsAnew) return;
       const current = await db.session.findUnique({
         where: { id: actor.sessionId },
         select: { familyId: true },
@@ -522,6 +614,7 @@ export class StaffInvitations {
         },
         data: { revokedAt: now },
       });
+      if (confirmed === 0) return;
       await this.platformAudit.record({
         actor: auditActorOf(actor.userId),
         action: PLATFORM_AUDIT.confirmed,
@@ -530,49 +623,34 @@ export class StaffInvitations {
     });
   }
 
-  /** The lock of the practice's invitations: creations and resends count their sends under it. */
-  private async lockInvitations(): Promise<void> {
-    await this.practiceTx.tx.$executeRaw`
-      SELECT pg_advisory_xact_lock(hashtextextended(${INVITATIONS_LOCK}, 0))`;
-  }
-
-  /**
-   * Under the lock of the invitations: the e-mails of the last day to this address and from this
-   * practice leave room for one more. A withdrawn invitation and a new one count as the same
-   * address, so they are no way around the limit of sends (the security review of M03 part 2a).
-   */
-  private async requireSendsLeft(email: string): Promise<void> {
-    const since = dbInstantOf(this.clock.now().subtract({ hours: 24 }));
-    const [sent] = await this.practiceTx.tx.$queryRaw<{ address: bigint; practice: bigint }[]>`
-      SELECT count(*) FILTER (WHERE i.email = ${email}) AS address, count(*) AS practice
-      FROM notification_outbox o
-      JOIN staff_invitations i ON i.id = o.staff_invitation_id
-      WHERE o.template = 'STAFF_INVITATION' AND o.created_at >= ${since}`;
-    if (!mayBeSent(Number(sent?.address ?? 0), Number(sent?.practice ?? 0))) {
-      throw new DomainException('INVITATION_LIMIT_REACHED');
-    }
-  }
-
-  private async lockedInvitation(invitationId: string): Promise<InvitationRow> {
+  /** An invitation, locked; with a kind, one of the other kind is none (404). */
+  private async lockedInvitation(
+    invitationId: string,
+    kind?: MembershipKind,
+  ): Promise<InvitationRow> {
     const db = this.practiceTx.tx;
     await db.$queryRaw`SELECT id FROM staff_invitations WHERE id = ${invitationId}::uuid FOR UPDATE`;
     const invitation = await db.staffInvitation.findUnique({
       where: { id: invitationId },
       select: INVITATION,
     });
-    if (invitation === null) throw new DomainException('NOT_FOUND');
+    if (invitation === null || (kind !== undefined && invitation.kind !== kind)) {
+      throw new DomainException('NOT_FOUND');
+    }
     return invitation;
   }
 
-  /** The address became a member meanwhile (an operator's command): no e-mail for it any more. */
+  /**
+   * No account of the team has the address, also not one an operator's command made meanwhile. What an
+   * access of support left behind is no member; one that runs is ended first.
+   */
   private async requireNoMember(email: string): Promise<void> {
     const account = await this.platform.user.findUnique({ where: { email }, select: { id: true } });
     if (account === null) return;
-    const member = await this.practiceTx.tx.membership.findUnique({
-      where: { userId: account.id },
-      select: { id: true },
-    });
-    if (member !== null) throw new DomainException('ALREADY_A_MEMBER');
+    const place = await this.placeOf(account.id);
+    if (place !== null && !isSupportOver(place, this.clock.now())) {
+      throw new DomainException('ALREADY_A_MEMBER');
+    }
   }
 
   /** A doctor of the practice, and one no account is yet. */

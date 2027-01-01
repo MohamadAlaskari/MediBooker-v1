@@ -118,6 +118,9 @@ services:
       SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
       MAIL_FROM: ${MAIL_FROM:-MediBooker <no-reply@medibooker.invalid>}
       MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:-}
+      # Temporary access for support (ADR 0005 §9.4): only with the processor contract (D8.4).
+      SUPPORT_ACCESS_ENABLED: ${SUPPORT_ACCESS_ENABLED:-false}
+      SUPPORT_ACCESS_MAX_HOURS: ${SUPPORT_ACCESS_MAX_HOURS:-72}
       OPENAPI_UI_ENABLED: ${OPENAPI_UI_ENABLED:-false}
       PLATFORM_DATABASE_URL: postgresql://platform_app:${PLATFORM_APP_PASSWORD}@db:5432/medibooker_platform
     # Past the proxy, for the health links and Swagger: only from this machine. Removed in OPS01.

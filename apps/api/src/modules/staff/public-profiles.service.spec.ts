@@ -164,7 +164,13 @@ function setUp({
       cls.set('practice', {
         practice: { id: 'practice-a', market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId: MEMBER, role: 'DOCTOR', managesPractice: false, providerId },
+        staff: {
+          membershipId: MEMBER,
+          role: 'DOCTOR',
+          managesPractice: false,
+          providerId,
+          support: null,
+        },
       });
       return work();
     });

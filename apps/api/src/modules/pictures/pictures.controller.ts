@@ -79,7 +79,8 @@ export function SendsPicture(): MethodDecorator {
 
 /**
  * The pictures of the practice's page (W20, BR-22) and its logo (W19, BR-23). The team reads them,
- * only practice management changes them (D17); every change is public at once and audited.
+ * only practice management changes them (D17), and support it let into the settings (ADR 0005 §9.4);
+ * every change is public at once and audited.
  */
 @ApiTags('practice-pictures')
 @ApiBearerAuth()
@@ -92,7 +93,7 @@ export class PracticePicturesController {
     private readonly logo: PracticeLogo,
   ) {}
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: 'The pictures of the public page, in its order' })
   @ApiOkResponse({ type: PracticePicturesDto })
   @Get('pictures')
@@ -100,7 +101,7 @@ export class PracticePicturesController {
     return this.pictures.list();
   }
 
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @TakesPicture()
   @ApiOperation({
     summary:
@@ -117,7 +118,7 @@ export class PracticePicturesController {
   }
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({
     summary:
       'Puts the pictures in an order, the first at the top of the page; CONFLICT when one came or went since it was read',
@@ -133,7 +134,7 @@ export class PracticePicturesController {
   }
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({ summary: 'Says what a picture shows, for people who cannot see it' })
   @ApiParam({ name: 'pictureId', type: String, format: 'uuid' })
   @ApiOkResponse({ type: PracticePictureDto })
@@ -148,7 +149,7 @@ export class PracticePicturesController {
   }
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({ summary: 'Takes a picture off the page at once and deletes its files' })
   @ApiParam({ name: 'pictureId', type: String, format: 'uuid' })
   @ApiNoContentResponse()
@@ -162,7 +163,7 @@ export class PracticePicturesController {
     await this.pictures.remove(actor, pictureId, ip);
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: "The practice's logo, or that it has none" })
   @ApiOkResponse({ type: PracticeLogoDto })
   @Get('logo')
@@ -170,7 +171,7 @@ export class PracticePicturesController {
     return this.logo.read();
   }
 
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @TakesPicture()
   @ApiOperation({
     summary:
@@ -187,7 +188,7 @@ export class PracticePicturesController {
   }
 
   @Throttle(CHANGE_LIMIT)
-  @PracticeScoped('id', { staff: 'management' })
+  @PracticeScoped('id', { staff: 'settings' })
   @ApiOperation({ summary: 'Removes the logo; the letters of the theme stand there again' })
   @ApiOkResponse({ type: PracticeLogoDto })
   @Delete('logo')
@@ -305,7 +306,7 @@ export class PracticePictureFilesController {
     private readonly store: PictureStore,
   ) {}
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @SendsPicture()
   @ApiOperation({
     summary:

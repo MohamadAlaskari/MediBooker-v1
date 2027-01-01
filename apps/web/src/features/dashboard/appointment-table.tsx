@@ -55,8 +55,8 @@ function AppointmentRow({
         <div className="flex items-center gap-3">
           <Avatar size="small" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
           <div className="min-w-0">
-            <p dir="auto" className="text-label-default text-text-primary">
-              {fullName}
+            <p className="text-label-default text-text-primary">
+              <bdi>{fullName}</bdi>
             </p>
             <p className="text-body-small text-text-secondary">
               {t('patientLine', {
@@ -132,18 +132,21 @@ export function AppointmentTable({
   const { practiceId } = useDesk();
   const change = useDeskChange(practiceId);
   const stale = isApiError(change.error, 'INVALID_STATUS_TRANSITION');
-  const head = 'px-5 py-3 text-start text-body-small';
+  const head = 'px-5 py-3 text-start text-label-small';
   return (
     <>
-      <div className="px-5">
-        {stale ? (
-          <p role="alert" className="pb-4 text-body-default text-text-danger">
-            {t('stale')}
-          </p>
-        ) : (
-          <FormError error={change.error} />
-        )}
-      </div>
+      {change.error === null ? null : (
+        // Above the table of W5 there is no title, in W1 there is.
+        <div className="px-5 pb-4 first:pt-4">
+          {stale ? (
+            <p role="alert" className="text-body-default text-text-danger">
+              {t('stale')}
+            </p>
+          ) : (
+            <FormError error={change.error} />
+          )}
+        </div>
+      )}
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[52rem] border-collapse">
           <thead className="bg-bg-subtle text-text-secondary">

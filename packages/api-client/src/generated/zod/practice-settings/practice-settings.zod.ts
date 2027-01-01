@@ -47,7 +47,7 @@ export const GetPracticeSettingsResponse = zod.object({
 })
 
 /**
- * @summary Change them; the name is needed in every language offered; practice management only
+ * @summary Change them; the name is needed in every language offered; practice management, or support it let into the settings
  */
 export const ChangePracticeSettingsParams = zod.object({
   "practiceId": zod.uuid()
@@ -159,7 +159,7 @@ export const GetPracticePageSettingsResponse = zod.object({
 })
 
 /**
- * @summary Change the public page; it keeps the legal pages it needs; practice management only
+ * @summary Change the public page; it keeps the legal pages it needs; practice management, or support it let into the settings
  */
 export const ChangePracticePageSettingsParams = zod.object({
   "practiceId": zod.uuid()

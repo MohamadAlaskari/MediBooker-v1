@@ -307,7 +307,7 @@ describe('booking for a patient on real databases (08 M05, W7)', () => {
         insuranceProvider: 'Synthetic Insurance',
         insuranceNumber: '87654321',
       };
-      await add(person).expect(201);
+      const first = (await add(person).expect(201)).body as { id: string };
       // The same name and date of birth however written, or another person with the same number.
       for (const body of [
         { ...person, firstName: 'RAMI', lastName: 'beispiel', insuranceNumber: '11223344' },
@@ -316,6 +316,8 @@ describe('booking for a patient on real databases (08 M05, W7)', () => {
         const refused = await add(body).expect(409);
         expect(refused.body).toMatchObject({ code: 'PATIENT_MAY_EXIST' });
       }
+      // What the refusal says about that patient is a read, once within minutes as in a list.
+      expect(await auditCount('patient.match', first.id)).toBe(1);
       const again = await add({ ...person, confirmDuplicate: true }).expect(201);
       const { id } = again.body as { id: string };
       expect(await auditCount('patient.add_by_practice_despite_match', id)).toBe(1);

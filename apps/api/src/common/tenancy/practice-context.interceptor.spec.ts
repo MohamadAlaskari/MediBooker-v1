@@ -12,8 +12,10 @@ import { defer, lastValueFrom, type Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { fakePinoLogger } from '../../../test/support/fake-pino-logger.js';
 import { PRACTICE_A, practiceRoute } from '../../../test/support/practice-routes.js';
+import type { Env } from '../../config/env.schema.js';
 import type { RequestContext } from '../context/request-context.js';
 import { DomainException } from '../errors/domain.exception.js';
+import { FixedClock } from '../time/fixed-clock.js';
 import type { PracticeAccessIndex } from './practice-access-index.js';
 import type { PracticeClient, PracticeLease } from './practice-client.js';
 import type { PracticeConnectionManager } from './practice-connection-manager.js';
@@ -24,6 +26,18 @@ import { PracticeScoped } from './practice-scoped.decorator.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
 const ROUTE = practiceRoute(PRACTICE_A);
+const NOW = Temporal.Instant.from('2026-12-02T09:00:00Z');
+
+/** The caller's membership as the practice database keeps it. */
+const MEMBERSHIP = {
+  id: 'membership',
+  role: 'STAFF',
+  managesPractice: true,
+  staffMemberId: null,
+  kind: 'MEMBER',
+  expiresAt: null,
+  supportAreas: [],
+} as const;
 
 class Handlers {
   @PracticeScoped('id')
@@ -64,6 +78,16 @@ class Handlers {
   account(): void {
     // a route handler's body does not matter here
   }
+
+  @PracticeScoped('id', { staff: 'member' })
+  member(): void {
+    // a route handler's body does not matter here
+  }
+
+  @PracticeScoped('id', { staff: 'management' })
+  management(): void {
+    // a route handler's body does not matter here
+  }
 }
 
 /** The handlers as Nest's ExecutionContext.getHandler() returns them. */
@@ -75,16 +99,25 @@ const BOOKING_PATIENT: unknown = Reflect.get(Handlers.prototype, 'bookingPatient
 const INSTALLATION: unknown = Reflect.get(Handlers.prototype, 'installation');
 const JOIN: unknown = Reflect.get(Handlers.prototype, 'join');
 const ACCOUNT: unknown = Reflect.get(Handlers.prototype, 'account');
+const MEMBER: unknown = Reflect.get(Handlers.prototype, 'member');
+const MANAGEMENT: unknown = Reflect.get(Handlers.prototype, 'management');
 
 interface Response {
   headersSent: boolean;
   setHeader: ReturnType<typeof vi.fn>;
 }
 
-function setUp(resolution: PracticeResolution = { answer: 'SERVE', route: ROUTE }) {
+function setUp(
+  resolution: PracticeResolution = { answer: 'SERVE', route: ROUTE },
+  supportEnabled = true,
+) {
   const release = vi.fn();
   const findPatient = vi.fn().mockResolvedValue({ id: 'own-patient' });
-  const client = { patient: { findFirst: findPatient } } as unknown as PracticeClient;
+  const findMembership = vi.fn<() => Promise<object | null>>().mockResolvedValue(MEMBERSHIP);
+  const client = {
+    patient: { findFirst: findPatient },
+    membership: { findFirst: findMembership },
+  } as unknown as PracticeClient;
   const lease: PracticeLease = { practiceId: PRACTICE_A, client, release };
   const resolver = {
     resolve: vi.fn().mockResolvedValue(resolution),
@@ -107,6 +140,8 @@ function setUp(resolution: PracticeResolution = { answer: 'SERVE', route: ROUTE 
     index as unknown as PracticeAccessIndex,
     cls,
     logger,
+    new FixedClock(NOW),
+    { SUPPORT_ACCESS_ENABLED: supportEnabled } as Env,
   );
   const response: Response = { headersSent: false, setHeader: vi.fn() };
   const contextOf = (
@@ -126,6 +161,7 @@ function setUp(resolution: PracticeResolution = { answer: 'SERVE', route: ROUTE 
     connections,
     index,
     findPatient,
+    findMembership,
     lease,
     release,
     assign,
@@ -153,9 +189,10 @@ function interceptAs(
   interceptor: PracticeContextInterceptor,
   context: ExecutionContext,
   handler: CallHandler,
+  actor = ACTOR,
 ): Promise<unknown> {
   return cls.run(async () => {
-    cls.set('actor', ACTOR);
+    cls.set('actor', actor);
     return lastValueFrom(await interceptor.intercept(context, handler));
   });
 }
@@ -605,6 +642,87 @@ describe('PracticeContextInterceptor (02 §5)', () => {
       expect(failure).toBeInstanceOf(DomainException);
       expect(failure).toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
       expect(connections.acquire).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a { staff } route', () => {
+    const WITH_APP = { ...ACTOR, amr: ['pwd', 'otp'] };
+    /** What the handler finds, asked with both factors unless the caller says otherwise. */
+    const standing = (
+      { interceptor, contextOf, index }: ReturnType<typeof setUp>,
+      handler: unknown,
+      actor = WITH_APP,
+    ): Promise<unknown> => {
+      index.capacitiesOf.mockResolvedValue(['STAFF']);
+      return interceptAs(
+        interceptor,
+        contextOf(handler),
+        handlerOf(() => defer(() => of(cls.get('practice')?.staff))),
+        actor,
+      );
+    };
+    const supportUntil = (expiresAt: string | null) => ({
+      ...MEMBERSHIP,
+      managesPractice: false,
+      kind: 'SUPPORT',
+      expiresAt: expiresAt === null ? null : new Date(expiresAt),
+      supportAreas: ['SETTINGS'],
+    });
+
+    it('asks for the second factor before it reads the index', async () => {
+      const context = setUp();
+      await expect(standing(context, MEMBER, ACTOR)).rejects.toMatchObject({
+        code: 'MFA_REQUIRED',
+      });
+      expect(context.index.capacitiesOf).not.toHaveBeenCalled();
+    });
+
+    it('gives the handler the membership, or answers 404 without an active one', async () => {
+      const context = setUp();
+      await expect(standing(context, MANAGEMENT)).resolves.toEqual({
+        membershipId: 'membership',
+        role: 'STAFF',
+        managesPractice: true,
+        providerId: null,
+        support: null,
+      });
+      expect(context.findMembership).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: ACTOR.userId, status: 'ACTIVE' } }),
+      );
+      context.findMembership.mockResolvedValue(null);
+      await expect(standing(context, MANAGEMENT)).rejects.toBeInstanceOf(NotFoundException);
+      expect(context.release).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets support in until its end, to what was opened for it and nothing else', async () => {
+      const context = setUp();
+      context.findMembership.mockResolvedValue(supportUntil('2026-12-02T09:00:00.001Z'));
+      await expect(standing(context, MEMBER)).resolves.toMatchObject({
+        managesPractice: false,
+        support: {
+          endsAt: Temporal.Instant.from('2026-12-02T09:00:00.001Z'),
+          areas: ['SETTINGS'],
+        },
+      });
+      await expect(standing(context, MANAGEMENT)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each(['2026-12-02T09:00:00Z', '2026-12-01T09:00:00Z', null])(
+      'counts an access of support that ended at %s as absent, whatever the index says',
+      async (expiresAt) => {
+        const context = setUp();
+        context.findMembership.mockResolvedValue(supportUntil(expiresAt));
+        await expect(standing(context, MEMBER)).rejects.toBeInstanceOf(NotFoundException);
+        expect(context.release).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('counts every access of support as absent where the installation allows none', async () => {
+      const context = setUp({ answer: 'SERVE', route: ROUTE }, false);
+      context.findMembership.mockResolvedValue(supportUntil('2026-12-03T09:00:00Z'));
+      await expect(standing(context, MEMBER)).rejects.toBeInstanceOf(NotFoundException);
+      context.findMembership.mockResolvedValue(MEMBERSHIP);
+      await expect(standing(context, MEMBER)).resolves.toMatchObject({ support: null });
     });
   });
 

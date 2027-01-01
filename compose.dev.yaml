@@ -119,6 +119,8 @@ services:
       SMTP_URL: ${SMTP_URL:-smtp://mailpit:1025}
       MAIL_FROM: ${MAIL_FROM:-MediBooker <no-reply@medibooker.invalid>}
       MAIL_ALLOWED_RECIPIENTS: ${MAIL_ALLOWED_RECIPIENTS:-}
+      # On, so that it can be tried with the demo data; the production stack has it off.
+      SUPPORT_ACCESS_ENABLED: 'true'
       SECRET_STORE: dev
       DEV_SECRET_SEED: ${DEV_SECRET_SEED:?copy .env.example to .env}
       DATABASE_CLUSTER_ENDPOINTS: '{"local":"db:5432"}'

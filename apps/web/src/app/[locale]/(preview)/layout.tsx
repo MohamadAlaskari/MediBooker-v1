@@ -32,7 +32,12 @@ export default async function Layout({ children, params }: LayoutProps): Promise
         common,
         errors,
         practicePage,
-        dashboard: { idle: dashboard.idle, pagePreview: dashboard.pagePreview },
+        // Of the dashboard only what the gate and the preview say.
+        dashboard: {
+          idle: dashboard.idle,
+          pagePreview: dashboard.pagePreview,
+          supportEnded: dashboard.supportEnded,
+        },
       }}
     >
       <AuthProviders signedIn>

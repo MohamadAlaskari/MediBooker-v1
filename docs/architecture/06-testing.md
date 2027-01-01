@@ -87,6 +87,7 @@ The Cairo fixture uses a Friday/Saturday weekend and Arabic-Indic digits. Elapse
   - `CROSS_PRACTICE`: the operationIds of every practice-scoped operation.
 - `authz-matrix.int-spec.ts` runs every entry through `expectAuthMatrix`. For `CROSS_PRACTICE` it tests both directions: a caller of practice A on B's path (404, and no client for B is opened), and a resource id of B under A's path (404, because the row does not exist in A's database).
 - A unit-project architecture test reads the operationIds from the committed `openapi.json` and fails unless every operation is in exactly one of `AUTHZ_MATRIX` and `PUBLIC_OPERATIONS`, and every practice-scoped one is also in `CROSS_PRACTICE`. A new endpoint without entries fails `pnpm test`, without Docker.
+- `apps/api/test/support/staff-routes.ts` lists every route of the team by the capability it asks for (ADR 0017), and `public-routes.spec.ts` compares it with the routes the app has: a new one is a reviewed line there, with the question whether support may use it (the security review of M03 part 3b).
 - Phases: X02 creates the registries and the architecture test (`getAppConfig` in `PUBLIC_OPERATIONS`); P02 adds `CROSS_PRACTICE`; A01 adds `AUTHZ_MATRIX` and `expectAuthMatrix`.
 
 ### Isolation specs (ADR 0005 §11)

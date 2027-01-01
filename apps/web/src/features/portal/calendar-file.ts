@@ -3,7 +3,7 @@
  * a note: a calendar is often shared or synchronised elsewhere, and a service can say what someone has.
  */
 
-const REVOKE_AFTER_MS = 10_000;
+import { saveFile } from '@/lib/save-file';
 
 interface CalendarEvent {
   readonly id: string;
@@ -57,15 +57,5 @@ export function calendarFile(event: CalendarEvent): string {
 
 /** Hands the file to the browser, as a download. Its name is what the person sees in the download list. */
 export function downloadCalendarFile(event: CalendarEvent, name: string): void {
-  const url = URL.createObjectURL(
-    new Blob([calendarFile(event)], { type: 'text/calendar;charset=utf-8' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${name}.ics`;
-  link.click();
-  // Not at once: some browsers start reading the file only after this click has returned.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, REVOKE_AFTER_MS);
+  saveFile(calendarFile(event), 'text/calendar;charset=utf-8', `${name}.ics`);
 }

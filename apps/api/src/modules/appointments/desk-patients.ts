@@ -66,6 +66,9 @@ import {
 /** What the record of a patient shows of what is to come and what was. */
 const RECORD_APPOINTMENTS = 5;
 
+/** The refusal names none of them, and the audit log each one it found, up to this many. */
+const MAX_MATCHES = 20;
+
 /**
  * The audit actions of the team's reads of patients (BR-18), of a patient it adds (W7), corrects and
  * exports (RT-97).
@@ -79,6 +82,8 @@ export const PATIENT_AUDIT = {
   change: 'patient.update_by_practice',
   /** Changed although it then matches another patient by name and date of birth or number. */
   changeDespiteMatch: 'patient.update_by_practice_despite_match',
+  /** Found by what was entered for another patient: the answer says that they are one here. */
+  match: 'patient.match',
   export: 'patient.export',
 } as const;
 
@@ -272,13 +277,15 @@ export class DeskPatients {
         : await sealedInsuranceNumber(this.keys, practice.id, id, number);
     // The same person twice would split their history and count BR-02 and BR-25 twice: a match by
     // name and date of birth, or by insurance number, asks the team to look first (security review).
-    const matched = await this.matches(
+    const matches = await this.matchesOf(
       { firstName, lastName, dateOfBirth },
       sealed?.insuranceNumberIndex,
     );
-    if (matched && input.confirmDuplicate !== true) throw new DomainException('PATIENT_MAY_EXIST');
-    const action = matched ? PATIENT_AUDIT.addDespiteMatch : PATIENT_AUDIT.add;
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
+    if (matches.length > 0 && input.confirmDuplicate !== true) {
+      throw await this.mayExist(userId, matches, ipHash);
+    }
+    const action = matches.length > 0 ? PATIENT_AUDIT.addDespiteMatch : PATIENT_AUDIT.add;
     await this.txHost.withTransaction(async () => {
       await this.txHost.tx.patient.create({
         data: {
@@ -429,7 +436,7 @@ export class DeskPatients {
         ? undefined
         : await sealedInsuranceNumber(this.keys, practice.id, id, newNumber);
     const ipHash = await this.audit.ipHashOf(practice.id, ip);
-    await this.txHost.withTransaction(async () => {
+    const unconfirmed = await this.txHost.withTransaction(async () => {
       const db = this.txHost.tx;
       await db.$queryRaw`SELECT 1 FROM patients WHERE id = ${id}::uuid FOR UPDATE`;
       const row = await db.patient.findUnique({
@@ -468,7 +475,7 @@ export class DeskPatients {
         birthDate?.value !== undefined;
       const numberIndex =
         insurance?.number === undefined ? undefined : sealed?.insuranceNumberIndex;
-      const matched = await this.matches(
+      const matches = await this.matchesOf(
         changesWho
           ? {
               firstName: input.firstName ?? row.firstName,
@@ -479,9 +486,8 @@ export class DeskPatients {
         numberIndex,
         id,
       );
-      if (matched && input.confirmDuplicate !== true) {
-        throw new DomainException('PATIENT_MAY_EXIST');
-      }
+      // Nothing is written yet, and the refusal after this transaction writes its own row.
+      if (matches.length > 0 && input.confirmDuplicate !== true) return matches;
       await db.patient.update({
         where: { id },
         data: {
@@ -506,11 +512,13 @@ export class DeskPatients {
       });
       await this.audit.record({
         userId,
-        action: matched ? PATIENT_AUDIT.changeDespiteMatch : PATIENT_AUDIT.change,
+        action: matches.length > 0 ? PATIENT_AUDIT.changeDespiteMatch : PATIENT_AUDIT.change,
         subjectId: id,
         ipHash,
       });
+      return [];
     });
+    if (unconfirmed.length > 0) throw await this.mayExist(userId, unconfirmed, ipHash);
     const changed = await this.txHost.tx.patient.findUniqueOrThrow({
       where: { id },
       select: PATIENT_FIELDS,
@@ -646,23 +654,43 @@ export class DeskPatients {
   }
 
   /**
-   * Whether another patient has this name and date of birth, or this insurance number (its blind
-   * index): maybe the same person (W7). Either may be left out, and `except` is the profile itself.
+   * The refusal of somebody who may be a patient here already. It says that there is one with this
+   * name and date of birth, or this number, so it is a read of that patient like any other (BR-18).
    */
-  private async matches(
+  private async mayExist(
+    userId: string,
+    matches: readonly string[],
+    ipHash: string | null,
+  ): Promise<DomainException> {
+    await this.audit.recordEachUnlessRecent({
+      userId,
+      action: PATIENT_AUDIT.match,
+      subjectIds: matches,
+      ipHash,
+      minutes: LIST_AUDIT_MINUTES,
+    });
+    return new DomainException('PATIENT_MAY_EXIST');
+  }
+
+  /**
+   * The patients with this name and date of birth, or this insurance number (its blind index): maybe
+   * the same person (W7). Either may be left out, and `except` is the profile itself.
+   */
+  private async matchesOf(
     who: Who | undefined,
     numberIndex: string | undefined,
     except?: string,
-  ): Promise<boolean> {
-    if (who === undefined && numberIndex === undefined) return false;
-    const [match] = await this.txHost.tx.$queryRaw<{ id: string }[]>`
+  ): Promise<readonly string[]> {
+    if (who === undefined && numberIndex === undefined) return [];
+    const matches = await this.txHost.tx.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM patients p
       WHERE ((p.search_name = ${who === undefined ? null : searchTextOf(`${who.firstName} ${who.lastName}`)}
             AND p.date_of_birth = ${who?.dateOfBirth.toString() ?? null}::date)
           OR p.insurance_number_index = ${numberIndex ?? null})
         AND p.id IS DISTINCT FROM ${except ?? null}::uuid
-      LIMIT 1`;
-    return match !== undefined;
+      ORDER BY p.id
+      LIMIT ${MAX_MATCHES}`;
+    return matches.map(({ id }) => id);
   }
 
   /** After the patient a page stopped at, in the order of the list: last name, first name, id. */

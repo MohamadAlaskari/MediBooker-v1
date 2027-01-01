@@ -27,6 +27,7 @@ const accessChange = z.object({
   userId: z.uuid(),
   capacity: z.enum(['STAFF', 'PATIENT']),
   active: z.boolean(),
+  expiresAt: z.iso.datetime().optional(),
 });
 
 const revocation = z.object({

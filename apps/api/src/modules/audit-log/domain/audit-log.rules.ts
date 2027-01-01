@@ -1,3 +1,5 @@
+import { SUPPORT_AUDIT } from '../../staff/domain/support-access.rules.js';
+
 /**
  * The practice's audit log as practice management reads it (W18, D18): the groups of actions it
  * narrows to, what each action happened to, who wrote a row, and where a page stops. The log holds
@@ -74,7 +76,8 @@ export function subjectKindOf(action: string): AuditSubjectKind {
   if (PRACTICE_ACTIONS.has(action) || categoryOf(action) === 'SETTINGS') return 'PRACTICE';
   if (action.startsWith('patient.') || action.startsWith('audit.')) return 'PATIENT';
   if (action.startsWith('appointment.')) return 'APPOINTMENT';
-  if (action.startsWith('staff.invitation.')) return 'INVITATION';
+  // A support access is an invitation too, for a time (M03 part 3b).
+  if (/^staff\.(?:invitation|support)\./.test(action)) return 'INVITATION';
   if (/^staff\.(?:profile|page|photo|consent)\./.test(action)) return 'DOCTOR';
   if (action.startsWith('staff.')) return 'MEMBERSHIP';
   if (action.startsWith('service.')) return 'SERVICE';
@@ -95,6 +98,22 @@ const PATIENT_SELF_ACTIONS: ReadonlySet<string> = new Set([
 
 export function isPatientSelfAction(action: string): boolean {
   return PATIENT_SELF_ACTIONS.has(action);
+}
+
+/**
+ * What is done about a support access from the practice's side: the rows are marked as support
+ * (ADR 0005 §9.4), but nobody from support wrote them.
+ */
+export const SUPPORT_GRANT_ACTIONS: readonly string[] = [
+  SUPPORT_AUDIT.grant,
+  SUPPORT_AUDIT.resend,
+  SUPPORT_AUDIT.withdraw,
+  SUPPORT_AUDIT.end,
+];
+
+/** Whether someone from support wrote a row: all they do is marked, their acceptance included. */
+export function isBySupport(row: { readonly action: string; readonly support: boolean }): boolean {
+  return row.support && !SUPPORT_GRANT_ACTIONS.includes(row.action);
 }
 
 /** Who wrote a row: an account (`user:<id>`), an operator's command, or something else. */

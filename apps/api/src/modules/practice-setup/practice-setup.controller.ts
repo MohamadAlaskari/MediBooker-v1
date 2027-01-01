@@ -39,10 +39,10 @@ import {
 } from './practice-setup.dto.js';
 import { ServiceCatalog } from './service-catalog.js';
 
-/** Who manages services: practice management (D17). */
-const SERVICE_EDITORS = 'management';
+/** Who manages services: practice management (D17), and support it let into the settings. */
+const SERVICE_EDITORS = 'settings';
 /** Who changes when the practice is open: the practice team and practice management (D17). */
-const HOURS_EDITORS = 'planning';
+const HOURS_EDITORS = 'hours';
 /**
  * Per route, address and minute: what the practice team or management changes by hand, with room for a
  * team that shares one address (security review of M02).
@@ -64,7 +64,7 @@ export class PracticeSetupController {
     private readonly hours: PracticeHours,
   ) {}
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({
     summary: 'Every service, also the archived ones, with the doctors who offer it',
   })
@@ -76,7 +76,9 @@ export class PracticeSetupController {
 
   @Throttle(SETUP_CHANGE_LIMIT)
   @PracticeScoped('id', { staff: SERVICE_EDITORS })
-  @ApiOperation({ summary: 'Add a service; practice management only' })
+  @ApiOperation({
+    summary: 'Add a service; practice management, or support it let into the settings',
+  })
   @ApiCreatedResponse({ type: ServiceDto })
   @Post('services')
   async createService(
@@ -89,7 +91,10 @@ export class PracticeSetupController {
 
   @Throttle(SETUP_CHANGE_LIMIT)
   @PracticeScoped('id', { staff: SERVICE_EDITORS })
-  @ApiOperation({ summary: 'Change or archive a service; practice management only' })
+  @ApiOperation({
+    summary:
+      'Change or archive a service; practice management, or support it let into the settings',
+  })
   @ApiParam({ name: 'serviceId', format: 'uuid' })
   @ApiOkResponse({ type: ServiceDto })
   @Patch('services/:serviceId')
@@ -106,7 +111,7 @@ export class PracticeSetupController {
   @PracticeScoped('id', { staff: SERVICE_EDITORS })
   @ApiOperation({
     summary:
-      'The doctors who offer a service, through their working hours; practice management only',
+      'The doctors who offer a service, through their working hours; practice management, or support it let into the settings',
   })
   @ApiParam({ name: 'serviceId', format: 'uuid' })
   @ApiOkResponse({ type: ServiceDto })
@@ -120,7 +125,7 @@ export class PracticeSetupController {
     return this.services.setProviders(actor, serviceId, input, ip);
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: "The practice's opening hours, by weekday" })
   @ApiOkResponse({ type: OpeningHoursDto })
   @Get('opening-hours')
@@ -143,7 +148,7 @@ export class PracticeSetupController {
     return this.hours.replaceWeek(actor, input, ip);
   }
 
-  @PracticeScoped('id', { staff: 'team' })
+  @PracticeScoped('id', { staff: 'member' })
   @ApiOperation({ summary: 'The special days from today on' })
   @ApiOkResponse({ type: SpecialDayListDto })
   @Get('special-days')

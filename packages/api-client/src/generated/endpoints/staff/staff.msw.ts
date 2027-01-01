@@ -17,12 +17,16 @@ import type {
   RequestHandlerOptions
 } from 'msw';
 
+import {
+  StaffCapability,
+  SupportArea
+} from '../../model';
 import type {
   MembershipDto
 } from '../../model';
 
 
-export const getGetMyMembershipResponseMock = (overrideResponse: Partial<Extract<MembershipDto, object>> = {}): MembershipDto => ({managesPractice: faker.datatype.boolean(), providerId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
+export const getGetMyMembershipResponseMock = (overrideResponse: Partial<Extract<MembershipDto, object>> = {}): MembershipDto => ({capabilities: faker.helpers.arrayElements(Object.values(StaffCapability)), managesPractice: faker.datatype.boolean(), providerId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), support: faker.helpers.arrayElement([{areas: faker.helpers.arrayElements(Object.values(SupportArea)), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}})},null,]), ...overrideResponse})
 
 
 export const getGetMyMembershipMockHandler = (overrideResponse?: MembershipDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<MembershipDto> | MembershipDto), options?: RequestHandlerOptions) => {

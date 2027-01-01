@@ -59,6 +59,7 @@ Data residency is decided per market before infrastructure is built: one deploym
 - Two checks on every request: the role, which comes from the active membership in the resolved practice (`@PracticeScoped('id', { staff: [roles] })`, A04, which also asks for the second factor first) and never from the token, and ownership or scope in the service ("this appointment belongs to this patient").
 - The user's identity comes only from the verified token (`@CurrentUser()`), never from the body, query or path. v1 trusted IDs sent by the client.
 - Resources of other users return 404, not 403, so their existence is not revealed.
+- **Support access** (M03 part 3b, ADR 0005 §9.4) is the only way in for anybody from MediBooker: granted by practice management, for one address, with a reason, for chosen areas and at most 72 hours, with the second factor, marked in the audit log, and ended by itself or by practice management, effective with the next request. Never add a second way in (an operator's login, a shared account, a flag on a user), never give support `management`, and never let a grant be extended or its end be computed anywhere but when it is granted. The reason can name a patient although the form asks not to: it is sealed, and stands in no e-mail, log or audit row. Every new route of the team gets its line in `apps/api/test/support/staff-routes.ts`, with the question whether support may use it.
 - IDs are UUIDs, never sequential numbers.
 - Every staff read of a patient record writes an `AuditEvent` (who, when, which record).
 - Each new endpoint has tests for: no token (401), wrong role (403), another user's resource (404), own resource (200).
@@ -70,6 +71,7 @@ Data residency is decided per market before infrastructure is built: one deploym
 - Responses use explicit response DTOs. Never return ORM entities (v1 could leak password hashes).
 - Errors are RFC 9457 problem+json with a stable `code`. No stack traces, SQL or personal data in responses.
 - Limit request body size and page size (`limit ≤ 100`).
+- A file for a spreadsheet keeps a name from becoming a formula: an apostrophe before `=`, `+`, `-` and `@` at the start of a cell and after every separator that a spreadsheet may split at, because its region decides, not the file (`auditFileOf` in W18). Quotes do not help there.
 
 ## 6. Data protection
 

@@ -14,12 +14,19 @@ export interface EmailAction {
   readonly validity: string;
 }
 
+/** One line of the box below the text: what it is about, and what is the case. */
+export interface EmailDetail {
+  readonly label: string;
+  readonly value: string;
+}
+
 /** What an e-mail says, already in its language. */
 export interface EmailParts {
   readonly locale: string;
   readonly subject: string;
   readonly heading: string;
   readonly body: string;
+  readonly details?: readonly EmailDetail[];
   readonly footer: string;
   readonly action?: EmailAction;
 }
@@ -55,16 +62,35 @@ export function laidOut({
   subject,
   heading,
   body,
+  details = [],
   footer,
   action,
 }: EmailParts): RenderedEmail {
   const { bg, text } = createColorTheme('light');
   const direction = getDirection(locale);
   const paragraph = `margin:0 0 16px;font:16px/24px sans-serif;color:${text.secondary}`;
-  const lines =
-    action === undefined
-      ? [heading, '', body, '', footer]
-      : [heading, '', body, '', action.link, '', action.validity, '', footer];
+  const facts = details.map(({ label, value }) => `${label}: ${value}`);
+  const lines = [
+    heading,
+    '',
+    body,
+    '',
+    ...(facts.length === 0 ? [] : [...facts, '']),
+    ...(action === undefined ? [] : [action.link, '', action.validity, '']),
+    footer,
+  ];
+  const box =
+    details.length === 0
+      ? ''
+      : `<div style="margin:0 0 16px;padding:16px 16px 8px;background:${bg.subtle};border-radius:8px">
+${details
+  .map(
+    ({ label, value }) =>
+      `<p style="margin:0 0 8px;font:14px/20px sans-serif;color:${text.secondary}">${escaped(label)}<br><strong style="font:bold 16px/24px sans-serif;color:${text.primary}">${escaped(value)}</strong></p>`,
+  )
+  .join('\n')}
+</div>
+`;
   const button =
     action === undefined
       ? ''
@@ -80,7 +106,7 @@ export function laidOut({
 <div style="max-width:560px;margin:0 auto;padding:24px;background:${bg.surface};border-radius:12px;text-align:start">
 <h1 style="margin:0 0 16px;font:bold 24px/32px sans-serif;color:${text.primary}">${escaped(heading)}</h1>
 <p style="${paragraph}">${escaped(body)}</p>
-${button}<p style="margin:0;font:12px/18px sans-serif;color:${text.secondary}">${escaped(footer)}</p>
+${box}${button}<p style="margin:0;font:12px/18px sans-serif;color:${text.secondary}">${escaped(footer)}</p>
 </div>
 </body>
 </html>

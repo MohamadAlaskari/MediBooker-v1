@@ -57,11 +57,18 @@ async function settled(page: Page): Promise<void> {
  * Fails on a serious or critical violation of the page as it stands now, and notes what is less than
  * that on the test (annotations of the report). React Aria's announcer stays out: what it announced
  * stays in it for seven seconds, labelled by a button that may have gone by then, and it is no part of
- * what anyone reads on a page.
+ * what anyone reads on a page. `except` names a rule that does not fit a state; its caller says why.
  */
-export async function expectAccessible(page: Page, state = 'the end of the test'): Promise<void> {
+export async function expectAccessible(
+  page: Page,
+  state = 'the end of the test',
+  except: readonly string[] = [],
+): Promise<void> {
   await settled(page);
-  const { violations } = await new AxeBuilder({ page }).exclude('[data-live-announcer]').analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .exclude('[data-live-announcer]')
+    .disableRules([...except])
+    .analyze();
   const blocking = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
   const described = blocking.map(
     ({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
@@ -113,11 +120,15 @@ async function expectNoSidewaysScrolling(page: Page, state: string): Promise<voi
 }
 
 /** The same at both widths of 06 §1, and back to the width the test had. */
-export async function expectAccessibleAtBothWidths(page: Page, state: string): Promise<void> {
+export async function expectAccessibleAtBothWidths(
+  page: Page,
+  state: string,
+  except: readonly string[] = [],
+): Promise<void> {
   const before = page.viewportSize();
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: HEIGHT });
-    await expectAccessible(page, `${state} at ${String(width)} px`);
+    await expectAccessible(page, `${state} at ${String(width)} px`, except);
     await expectNoSidewaysScrolling(page, `${state} at ${String(width)} px`);
   }
   if (before !== null) await page.setViewportSize(before);

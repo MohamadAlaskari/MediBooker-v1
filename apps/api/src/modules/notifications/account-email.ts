@@ -2,6 +2,7 @@ import { DEFAULT_LOCALE, isLocale, messages } from '@medibooker/i18n';
 import { createTranslator } from 'use-intl/core';
 import type { AccountNotificationTemplate } from '../../generated/platform/enums.js';
 import { isolated, laidOut, type RenderedEmail } from './email-layout.js';
+import { type PracticeWriting, writtenTime } from './practice-writing.js';
 
 /** Where an e-mail's link leads, and how long it works. */
 interface TemplateLink {
@@ -73,24 +74,11 @@ export function isSecurityTemplate(template: AccountNotificationTemplate): boole
 }
 
 /** What a security e-mail tells: when, with what, and how the practice writes a time (A04). */
-export interface AccountEmailDetails {
+export interface AccountEmailDetails extends PracticeWriting {
   /** The sign-in of E10, the new password, or the app put in force. */
   readonly at: Temporal.Instant;
   /** E10: the browser or app and system, coarse; null when unknown. */
   readonly device?: string | null;
-  readonly timeZone: string;
-  readonly numberingSystem: string;
-  readonly hourCycle: string;
-}
-
-/** A time as the practice writes it: its zone, its digits, its hours, in the account's language. */
-function written(locale: string, details: AccountEmailDetails): string {
-  const tag = `${locale}-u-nu-${details.numberingSystem}-hc-${details.hourCycle}`;
-  return new Intl.DateTimeFormat(tag, {
-    dateStyle: 'full',
-    timeStyle: 'short',
-    timeZone: details.timeZone,
-  }).format(details.at.epochMilliseconds);
 }
 
 /**
@@ -122,7 +110,7 @@ export function renderAccountEmail(
   const deviceName = details?.device;
   const body = t(`${texts}.body`, {
     practice: isolated(practiceName),
-    when: details === undefined ? '' : isolated(written(locale, details)),
+    when: details === undefined ? '' : isolated(writtenTime(locale, details.at, details)),
     device:
       deviceName === undefined || deviceName === null
         ? t('unknownDevice')

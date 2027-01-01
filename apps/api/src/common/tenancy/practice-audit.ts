@@ -1,5 +1,7 @@
 import { InjectTransactionHost } from '@nestjs-cls/transactional';
 import { Injectable } from '@nestjs/common';
+import { ClsService } from 'nestjs-cls';
+import type { RequestContext } from '../context/request-context.js';
 import { auditActorOf } from '../security/platform-audit.js';
 import { Clock } from '../time/clock.js';
 import { dbInstantOf } from '../time/convert.js';
@@ -14,6 +16,11 @@ export interface PracticeAuditEntry {
   readonly subjectId: string | null;
   /** From `ipHashOf`. */
   readonly ipHash: string | null;
+  /**
+   * For what concerns a support access without being done under one: its grant, its acceptance and
+   * its end (ADR 0005 §9.4). What is done under one is marked without being asked.
+   */
+  readonly support?: true;
 }
 
 export interface PracticeOperatorAuditEntry {
@@ -22,12 +29,15 @@ export interface PracticeOperatorAuditEntry {
   /** A constant, such as `staff.role.set`. */
   readonly action: string;
   readonly subjectId: string;
+  /** The command ended a support access. */
+  readonly support?: boolean;
 }
 
 /**
  * The audit log of a practice: append-only for the app role, written in the transaction of what it
  * records, without personal data beyond ids. The address is a keyed hash with a key of this practice,
- * so it cannot be compared with another practice's log (ADR 0005 §4.8).
+ * so it cannot be compared with another practice's log (ADR 0005 §4.8). A row written in a request
+ * under a support access says so by itself, so that no handler can forget it (M03 part 3b).
  */
 @Injectable()
 export class PracticeAudit {
@@ -35,6 +45,7 @@ export class PracticeAudit {
     @InjectTransactionHost('practice') private readonly txHost: PracticeTransactionHost,
     private readonly clock: Clock,
     private readonly keys: PracticeKeys,
+    private readonly cls: ClsService<RequestContext>,
   ) {}
 
   /** Before the transaction: it may have to read a key. */
@@ -42,7 +53,7 @@ export class PracticeAudit {
     return ip === undefined ? null : this.keys.keyedHash(practiceId, 'ip-address', ip);
   }
 
-  async record({ userId, action, subjectId, ipHash }: PracticeAuditEntry): Promise<void> {
+  async record({ userId, action, subjectId, ipHash, support }: PracticeAuditEntry): Promise<void> {
     await this.txHost.tx.auditEvent.create({
       data: {
         at: dbInstantOf(this.clock.now()),
@@ -50,8 +61,15 @@ export class PracticeAudit {
         action,
         subjectId,
         ipHash,
+        support: support ?? this.isUnderSupport(),
       },
     });
+  }
+
+  /** Whether this request runs under a support access, as the interceptor found it. */
+  private isUnderSupport(): boolean {
+    const staff = this.cls.isActive() ? this.cls.get('practice')?.staff : undefined;
+    return (staff?.support ?? null) !== null;
   }
 
   /**
@@ -69,8 +87,9 @@ export class PracticeAudit {
     if (subjectIds.length === 0) return;
     const at = dbInstantOf(this.clock.now());
     const actor = auditActorOf(userId);
+    const support = this.isUnderSupport();
     await this.txHost.tx.auditEvent.createMany({
-      data: subjectIds.map((subjectId) => ({ at, actor, action, subjectId, ipHash })),
+      data: subjectIds.map((subjectId) => ({ at, actor, action, subjectId, ipHash, support })),
     });
   }
 
@@ -131,7 +150,12 @@ export class PracticeAudit {
   }
 
   /** What an operator did with a command, not a person through the API (A04). */
-  async recordOperator({ operator, action, subjectId }: PracticeOperatorAuditEntry): Promise<void> {
+  async recordOperator({
+    operator,
+    action,
+    subjectId,
+    support = false,
+  }: PracticeOperatorAuditEntry): Promise<void> {
     await this.txHost.tx.auditEvent.create({
       data: {
         at: dbInstantOf(this.clock.now()),
@@ -139,6 +163,7 @@ export class PracticeAudit {
         action,
         subjectId,
         ipHash: null,
+        support,
       },
     });
   }

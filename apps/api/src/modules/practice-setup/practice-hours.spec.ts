@@ -79,6 +79,7 @@ function setUp({ deleted = 1 } = {}) {
           role: 'STAFF',
           managesPractice: false,
           providerId: null,
+          support: null,
         },
       });
       return work();

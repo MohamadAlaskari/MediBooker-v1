@@ -1,7 +1,7 @@
 # MediBooker v2 — Notifications (e-mail, push and SMS)
 
 Status: draft v0.4 · 2026-11-01 · Languages: Arabic (default, RTL) and English
-Figma: page "Email Templates" (E01–E10; E11 and E12 use the layout of E10; E13–E15 the same layout without a button) and page "Patient App (Mobile)" (28 Allow notifications, 29 Notification settings, 30/31 push previews, 32 SMS – Messages); portal settings PW12; clinic channel settings in W21 Settings – Notifications.
+Figma: page "Email Templates" (E01–E10; E11 and E12 use the layout of E10; E13–E15 the same layout without a button; E16 that of E09 with the end of the access) and page "Patient App (Mobile)" (28 Allow notifications, 29 Notification settings, 30/31 push previews, 32 SMS – Messages); portal settings PW12; clinic channel settings in W21 Settings – Notifications.
 Rules: BR-13, BR-20, BR-21 in the `medibooker-domain` skill. Decision record: [ADR 0001](../adr/0001-notification-channels-and-content.md).
 
 ## 1. Principles
@@ -52,6 +52,7 @@ Width 600 px. Header: the clinic's initials on its colour and its name (never it
 | E13 | Practice management changed the member's base role, practice management or doctor link, or gave its access back (D17); not when the change is one's own | Team member | Your place in the practice team has changed | تغيّر مكانك في فريق العيادة | No button: the text says to sign in and to contact the practice if unexpected | Security |
 | E14 | Practice management deactivated the member; every sign-in of the account ended (D17) | Team member | Your access to the practice team's pages has ended | انتهى وصولك إلى صفحات فريق العيادة | No button: contact the practice if unexpected | Security |
 | E15 | Practice management removed a lost authenticator app and the recovery codes; every sign-in ended (D17, RT-96) | Team member | The authenticator app was removed from your account | تمت إزالة تطبيق المصادقة من حسابك | No button: a new app at the next sign-in; contact the practice at once if unexpected | Security |
+| E16 | Practice management lets someone from support in for a time (M03 part 3b, ADR 0005 §9.4, sent by the practice's own outbox) | The person from support | Support access to Al Noor Medical Center | وصول الدعم إلى مركز النور الطبي | Accept the access → the invitation page, as E09. Says when the access ends and what is recorded; never the reason or who granted it | Account |
 
 \* The booking confirmation is a service message: always sent by e-mail.
 

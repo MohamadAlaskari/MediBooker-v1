@@ -24,12 +24,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { TableRegion } from '@/components/ui/table-region';
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/tabs';
 import { TextAreaField, TextField } from '@/components/ui/text-field';
 import { practiceFormat } from '@/lib/format';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
-import { useDesk } from './desk-context';
+import { can, useDesk } from './desk-context';
 import { IconChoice } from './icon-choice';
 import { buffersWith, durationsWith, isPracticeQueryOf, languageName } from './setup-view';
 
@@ -546,11 +547,13 @@ function OnlineSwitch({
   );
 }
 
-/** W12: the practice's services. Everyone of the team reads them; practice management changes them. */
+/** W12: the practice's services. Everyone of the team reads them; who sets the practice up changes them. */
 export function ServicesPage(): ReactNode {
   const t = useTranslations('dashboard.services');
   const locale = useLocale();
-  const { practiceId, managesPractice: manages } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
+  const manages = can(desk, 'SETTINGS');
   const list = useListServices(practiceId, { query: { retry: false } });
   const [news, setNews] = useState('');
   const newsRef = useRef<HTMLParagraphElement>(null);
@@ -576,7 +579,7 @@ export function ServicesPage(): ReactNode {
     <>
       <header className="mb-6 flex flex-wrap items-end gap-4">
         <div className="me-auto min-w-0">
-          <p className="text-body-default text-text-secondary">
+          <p className="text-body-small text-text-secondary">
             {data === undefined || format === undefined
               ? String.fromCodePoint(0xa0)
               : t('summary', {
@@ -599,10 +602,7 @@ export function ServicesPage(): ReactNode {
       {manages ? null : (
         <p className="mb-4 text-body-default text-text-secondary">{t('readOnly')}</p>
       )}
-      <section
-        aria-label={t('table')}
-        className="relative overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
-      >
+      <TableRegion label={t('table')} hasStops={manages}>
         {data === undefined || format === undefined ? (
           list.isError ? (
             <div className="p-4">
@@ -622,32 +622,32 @@ export function ServicesPage(): ReactNode {
               <tr>
                 <th
                   scope="col"
-                  className="px-5 py-3 text-start text-body-small text-text-secondary"
+                  className="px-5 py-3 text-start text-label-small text-text-secondary"
                 >
                   {t('service')}
                 </th>
                 <th
                   scope="col"
-                  className="px-5 py-3 text-start text-body-small text-text-secondary"
+                  className="px-5 py-3 text-start text-label-small text-text-secondary"
                 >
                   {t('duration')}
                 </th>
                 <th
                   scope="col"
-                  className="px-5 py-3 text-start text-body-small text-text-secondary"
+                  className="px-5 py-3 text-start text-label-small text-text-secondary"
                 >
                   {t('doctors')}
                 </th>
                 <th
                   scope="col"
-                  className="px-5 py-3 text-start text-body-small text-text-secondary"
+                  className="px-5 py-3 text-start text-label-small text-text-secondary"
                 >
                   {t('online')}
                 </th>
                 {manages ? (
                   <th
                     scope="col"
-                    className="px-5 py-3 text-start text-body-small text-text-secondary"
+                    className="px-5 py-3 text-start text-label-small text-text-secondary"
                   >
                     <span className="sr-only">{t('actions')}</span>
                   </th>
@@ -712,7 +712,7 @@ export function ServicesPage(): ReactNode {
             </tbody>
           </table>
         )}
-      </section>
+      </TableRegion>
       <ToneAlert title={t('textsTitle')} className="mt-6">
         {t('textsBody')}
       </ToneAlert>

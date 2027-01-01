@@ -143,7 +143,7 @@ export class PublicPracticeService {
         // Doctors only while D14 stays A: the reception is a card without names (P03 review).
         db.staffMember.findMany({ where: PUBLIC_PROVIDER, select: TEAM_CARD }),
         db.membership.findFirst({
-          where: { role: 'STAFF', status: 'ACTIVE' },
+          where: { role: 'STAFF', status: 'ACTIVE', kind: 'MEMBER' },
           select: { id: true },
         }),
         db.picture.findMany({

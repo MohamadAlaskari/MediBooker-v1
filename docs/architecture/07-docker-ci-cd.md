@@ -282,6 +282,7 @@ Trivy settings: action `aquasecurity/trivy-action` v0.36.0 with `version: v0.76.
 Rollback and migrations (ADR 0010, ADR 0005 §6):
 
 - Rollback means redeploying the previous digests. The previous code runs on the newer schema, because every migration is an expansion.
+- One rollback needs statements first: to a version from before support access (M03 part 3b), once an access was granted. That code knows neither the kind nor the end of a support membership and would read it as a member of the practice team for good, and an open grant as an invitation to the team. With the API stopped, in every practice database `UPDATE memberships SET status = 'DISABLED' WHERE kind = 'SUPPORT'` and `UPDATE staff_invitations SET revoked_at = now() WHERE kind = 'SUPPORT' AND accepted_at IS NULL AND revoked_at IS NULL`, and in the platform database `UPDATE practice_access SET active = false WHERE expires_at IS NOT NULL`.
 - Every migration is compatible with the previous release (expand, then contract). Destructive steps (`DROP`, `RENAME`, type changes) carry a `-- contract` comment and ship one release after the code stopped using the object, and only when every practice the runner migrates has reached the previous release's version.
 - From F04, `pnpm check:migrations` in `quality` and `verify` checks every `migration.sql` of both schemas: the atomic header with both `SET LOCAL` timeouts and the final `COMMIT;`, `-- contract` on destructive statements, and reviewed exceptions ([02 §9](02-api.md#9-prisma-schemas-and-conventions)).
 

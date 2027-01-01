@@ -232,6 +232,8 @@ describe('the team’s care for its patients on real databases (08 M04 part 3)',
         const refused = await change(secondId, body).expect(409);
         expect(refused.body).toMatchObject({ code: 'PATIENT_MAY_EXIST' });
       }
+      // The refusal says that the other one is a patient here, and writes that down.
+      expect(await auditCount('patient.match', firstId)).toBe(1);
       // Its own name and number are no match with itself.
       await change(firstId, { firstName: 'Omar', insuranceNumber: '10203040' }).expect(200);
       await change(secondId, { firstName: 'Omar', confirmDuplicate: true }).expect(200);

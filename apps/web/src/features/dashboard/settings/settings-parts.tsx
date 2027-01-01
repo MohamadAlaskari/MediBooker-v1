@@ -7,10 +7,10 @@ import { useEffect, useId, type ReactNode } from 'react';
 import { Label } from 'react-aria-components';
 import { LinkButton } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-import { Tab, TAB, TAB_ROW, TabList, TabPanel, Tabs } from '@/components/ui/tabs';
+import { keepInView, Tab, TAB, TAB_ROW, TabList, TabPanel, Tabs } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { FormError } from '../../auth/form-parts';
-import { useDesk } from '../desk-context';
+import { can, useDesk } from '../desk-context';
 import { languageName } from '../setup-view';
 
 const PAGES = [
@@ -20,26 +20,13 @@ const PAGES = [
   { id: 'appearance', path: '/appearance', label: 'tabAppearance' },
 ] as const;
 
-/**
- * Keeps the current page's tab in the view of a row that scrolls, without moving the page: at first,
- * and when the row gets another width, as on a phone that is turned.
- */
 function keepCurrentInView(row: HTMLElement | null): (() => void) | undefined {
-  if (row === null) return undefined;
-  const observer = new ResizeObserver(() => {
-    const current = row.querySelector<HTMLElement>('[aria-current]');
-    if (current === null) return;
-    row.scrollTo({ left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2 });
-  });
-  observer.observe(row);
-  return () => {
-    observer.disconnect();
-  };
+  return row === null ? undefined : keepInView(row, '[aria-current]');
 }
 
 /**
- * The frame of the settings (W17, W19, W20, W22): their title and the way between them, for practice
- * management. The rest of the team sees the opening hours alone, without the row of pages (D17).
+ * The frame of the settings (W17, W19, W20, W22): their title and the way between them, for who may
+ * change them. The rest of the team sees the opening hours alone, without the row of pages (D17).
  */
 export function SettingsFrame({
   current,
@@ -52,14 +39,14 @@ export function SettingsFrame({
 }): ReactNode {
   const t = useTranslations('dashboard.settings');
   const locale = useLocale();
-  const { managesPractice } = useDesk();
+  const desk = useDesk();
   return (
     <div className="-mt-2 flex grow flex-col gap-4 desktop:-mt-4">
       <header className="flex min-h-touch-target flex-wrap items-center justify-between gap-3">
         <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
         {action}
       </header>
-      {managesPractice ? (
+      {can(desk, 'SETTINGS') ? (
         <nav aria-label={t('tabs')}>
           <ul ref={keepCurrentInView} className={TAB_ROW}>
             {PAGES.map(({ id, path, label }) => (
@@ -146,14 +133,21 @@ export function SettingsWaiting({ error }: { readonly error: unknown }): ReactNo
   );
 }
 
-/** What only practice management sets (D17): the rest of the team goes on to the opening hours. */
-export function ManagementOnly({ children }: { readonly children: ReactNode }): ReactNode {
-  const { managesPractice } = useDesk();
+/** A page of the settings that not everyone may open (D17): the others go on to the opening hours. */
+export function OnlyFor({
+  capability,
+  children,
+}: {
+  /** `MANAGEMENT` for what practice management keeps to itself, also from support (M03 part 3b). */
+  readonly capability: 'SETTINGS' | 'MANAGEMENT';
+  readonly children: ReactNode;
+}): ReactNode {
+  const isAllowed = can(useDesk(), capability);
   const locale = useLocale();
   useEffect(() => {
-    if (!managesPractice) window.location.replace(`/${locale}/dashboard/settings/hours`);
-  }, [managesPractice, locale]);
-  return managesPractice ? children : null;
+    if (!isAllowed) window.location.replace(`/${locale}/dashboard/settings/hours`);
+  }, [isAllowed, locale]);
+  return isAllowed ? children : null;
 }
 
 /** To the page as visitors see it, beside the settings that change it. */

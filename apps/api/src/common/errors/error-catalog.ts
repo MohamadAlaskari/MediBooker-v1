@@ -39,6 +39,10 @@ export const ERROR_CATALOG = {
     status: 409,
     title: 'Too many open invitations, or sends of this one',
   },
+  SUPPORT_ACCESS_DISABLED: {
+    status: 409,
+    title: 'This installation does not allow support access',
+  },
   DOCTOR_LIMIT_REACHED: { status: 409, title: 'The practice has as many doctors as it can' },
   DOCTOR_WITHOUT_ACCOUNT: {
     status: 409,

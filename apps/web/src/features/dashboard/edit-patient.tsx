@@ -5,7 +5,6 @@ import {
   isApiError,
   useChangeDeskPatient,
   useGetDeskCatalog,
-  type DeskPatientExportDto,
   type DeskPatientRecordDto,
 } from '@medibooker/api-client';
 import { isolate } from '@medibooker/i18n';
@@ -15,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { saveFile } from '@/lib/save-file';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
 import { changeOf, missingOf, valuesOf } from './patient-change';
@@ -145,20 +145,6 @@ export function EditPatient({
   );
 }
 
-/** Saves the copy as a file: the only place it stays (no cache keeps it). */
-function saveFile(copy: DeskPatientExportDto, name: string): void {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 0);
-}
-
 /**
  * GDPR Art. 15: everything the practice keeps about the patient, as a file for practice management, who checks
  * it before handing it over (RT-97). It holds the whole insurance number.
@@ -176,7 +162,8 @@ export function PatientExport({
     mutationFn: () => exportDeskPatient(practiceId, patientId),
     gcTime: 0,
     onSuccess: (data) => {
-      saveFile(data, `patient-${patientId}.json`);
+      // The only place it stays: no cache keeps it.
+      saveFile(JSON.stringify(data, null, 2), 'application/json', `patient-${patientId}.json`);
       onDone(t('exported'));
     },
   });

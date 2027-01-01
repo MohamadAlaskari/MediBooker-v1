@@ -42,6 +42,8 @@ A practice publishes bookable time slots for its services (for example check-up,
 | لم يحضر | No-show | `NO_SHOW` | Patient did not come |
 | التأمين الصحي | Health insurance | `insuranceType` | `PUBLIC`, `PRIVATE`, `SELF_PAY`; labels and rules per market (e.g. Germany: GKV / PKV) |
 | رقم التأمين | Insurance number | `insuranceNumber` | Format validated per market |
+| وصول الدعم | Support access | a membership of the kind `SUPPORT`; `SupportGrant` in the API | Somebody from MediBooker's support whom practice management lets in for a time, with a reason and for what it chooses (M03 part 3b) |
+| سجل التدقيق | Audit log | `AuditEvent` | Who did what to which record and when; for practice management only (D18) |
 | الموافقة | Consent | `Consent` | Recorded consent (privacy policy version, reminders) |
 | تذكير بالموعد | Appointment reminder | `Reminder` | Notification before an appointment |
 | الملف الطبي | Health record | `PatientRecord` (read model) | Appointments, notes, files and family links of one patient |
@@ -78,7 +80,8 @@ Storage (ADR 0005, decided by the client 2026-11-02): **one PostgreSQL database 
 | `PracticeTheme` | practiceId, preset (`TEAL`, `OCEAN`, `INDIGO`, `VIOLET`, `GRAPHITE`, `CUSTOM`), customColor (hex, nullable), scale (11 generated hex values), adjusted (bool), initials (≤ 2 characters), updatedById, updatedAt; the logo is a `Picture` | BR-23; served with the practice page and the app configuration |
 | `Session` | id, userId, refreshTokenHash, familyId, expiresAt, revokedAt, userAgent, ipHash | Replaces v1 PatientToken/EmployeeToken |
 | `Consent` | userId, type, version, givenAt, withdrawnAt | Proof of consent |
-| `AuditEvent` | id, actorId, action, entityType, entityId, at, ipHash, metadata (no health data) | Append-only |
+| `SupportGrant` | email, reason (encrypted, only practice management reads it), areas (`SETTINGS`, `DESK`), endsAt (at most `SUPPORT_ACCESS_MAX_HOURS`, 72, after the grant; never moved), grantedBy, acceptedAt, endedAt, endedBy | A row of `staff_invitations` with the kind `SUPPORT`; accepted, it makes a membership of that kind with the same end and areas (ADR 0005 §9.4) |
+| `AuditEvent` | id, actorId, action, entityType, entityId, at, ipHash, support (written under a support access), metadata (no health data) | Append-only |
 | `Notification` | id, userId, patientId (nullable), channel (`EMAIL`, `PUSH`, `SMS`), template (e.g. `E03_APPOINTMENT_BOOKED`, `N02_REMINDER`, `S01_REMINDER`), locale, status (`SCHEDULED`, `SENT`, `DELIVERED`, `FAILED`, `CANCELLED`), dedupeKey (unique), scheduledFor, sentAt, providerMessageId, segments (SMS) | Outbox for e-mails, push and SMS; no rendered text stored (rendered at send time) |
 | `NotificationPreference` | userId, type (`REMINDER`, `CLINIC_CHANGE`, `RECORD_UPDATE`, `FAMILY`), channel (`EMAIL`, `PUSH`, `SMS`), enabled, updatedAt | Unique (userId, type, channel). `CLINIC_CHANGE`/`EMAIL` and security e-mails cannot be disabled; `SMS` exists only for `REMINDER` and `CLINIC_CHANGE` (BR-21) |
 | `DeviceToken` | id, userId, platform (`IOS`, `ANDROID`), token (encrypted), appVersion, locale, lastSeenAt, createdAt | Push targets; personal data; deleted on sign-out and after 60 days without use |
@@ -169,6 +172,8 @@ Every member of a practice's team has one base role, `STAFF` (the practice team)
 | Manage family members (BR-19) | own account | link with documented consent | – | ✓ |
 
 MFA is mandatory for every member of the team, whatever its role.
+
+**Support access (M03 part 3b, ADR 0005 §9.4).** Nobody from MediBooker can open a practice by themselves. Practice management lets a person in by e-mail, with a reason, for at most 72 hours and for one or both areas; the access ends by itself, practice management can end it at any time, and the audit log marks everything done under it. `SETTINGS` opens the services, the opening hours, the practice page with its look and pictures and the general settings, without any patient data; `DESK` opens what the practice team has: the day, the calendar, appointments and patients. In neither: the team, the audit log, exports, publishing the page, the doctors' profiles and consents, and clinical notes. Whether an installation allows it at all is `SUPPORT_ACCESS_ENABLED`, off until the user confirms the model (D8, question 4).
 
 ## Realtime events
 

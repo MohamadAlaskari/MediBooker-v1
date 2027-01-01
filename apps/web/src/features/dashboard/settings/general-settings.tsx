@@ -9,19 +9,21 @@ import {
 } from '@medibooker/api-client';
 import { ChangePracticeSettingsBody } from '@medibooker/api-client/zod';
 import { LOCALES, type Locale } from '@medibooker/i18n';
+import { History } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { LinkButton } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TextField } from '@/components/ui/text-field';
 import { practiceFormat } from '@/lib/format';
 import { leaveForGood } from '@/lib/leave-page';
-import { useDesk } from '../desk-context';
+import { can, useDesk } from '../desk-context';
 import { languageName, weekdaysFrom } from '../setup-view';
 import { SaveBar } from './save-bar';
 import {
   Choice,
   LanguageTabs,
-  ManagementOnly,
+  OnlyFor,
   SettingsCard,
   SettingsColumns,
   SettingsFrame,
@@ -343,24 +345,37 @@ function GeneralForm({
   );
 }
 
+/** To W18, which is no page of the settings: it changes nothing. */
+function OpenAuditLog(): ReactNode {
+  const t = useTranslations('dashboard.auditLog');
+  const locale = useLocale();
+  return (
+    <LinkButton variant="outline" href={`/${locale}/dashboard/settings/audit-log`}>
+      <History aria-hidden data-icon="inline-start" />
+      {t('title')}
+    </LinkButton>
+  );
+}
+
 /**
  * Settings – General (W17, M01): who the practice is, in each of its languages, what patients may
  * book online (BR-02 to BR-04), the languages it offers and how it writes dates and times.
  */
 export function GeneralSettings(): ReactNode {
-  const { practiceId, managesPractice } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
   const settings = useGetPracticeSettings(practiceId, {
-    query: { enabled: managesPractice, retry: false },
+    query: { enabled: can(desk, 'SETTINGS'), retry: false },
   });
   return (
-    <ManagementOnly>
-      <SettingsFrame current="general">
+    <OnlyFor capability="SETTINGS">
+      <SettingsFrame current="general" action={can(desk, 'MANAGEMENT') ? <OpenAuditLog /> : null}>
         {settings.data === undefined ? (
           <SettingsWaiting error={settings.error} />
         ) : (
           <GeneralForm saved={settings.data} readAt={settings.dataUpdatedAt} />
         )}
       </SettingsFrame>
-    </ManagementOnly>
+    </OnlyFor>
   );
 }

@@ -167,6 +167,7 @@ function setUp({
           role: 'STAFF',
           managesPractice: false,
           providerId: null,
+          support: null,
         },
       });
       return work();

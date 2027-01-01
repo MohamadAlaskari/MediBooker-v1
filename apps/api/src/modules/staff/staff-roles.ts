@@ -16,6 +16,7 @@ import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
 import type { StaffRole } from '../../generated/practice/enums.js';
 import { endConsentOf, type Revoked } from './consent-end.js';
+import { SUPPORT_AUDIT } from './domain/support-access.rules.js';
 
 /** The doctor named for the link is none of the practice's doctors: nothing changes. */
 class NoSuchDoctorError extends Error {
@@ -25,6 +26,11 @@ class NoSuchDoctorError extends Error {
 /** The change would leave the practice without an active member with practice management. */
 class LastManagerError extends Error {
   override readonly name = 'LastManagerError';
+}
+
+/** Someone from support, now or before, whom only practice management takes into its team. */
+class FromSupportError extends Error {
+  override readonly name = 'FromSupportError';
 }
 
 /** The base roles (D17): the practice team and the doctors; management is an add-on. */
@@ -52,7 +58,9 @@ export type StaffRoleOutcome =
         | 'NO_SUCH_DOCTOR'
         | 'LINK_NEEDS_DOCTOR_ROLE'
         | 'DOCTOR_ALREADY_LINKED'
-        | 'LAST_PRACTICE_MANAGER';
+        | 'LAST_PRACTICE_MANAGER'
+        /** Practice management invites someone from support into the team (ADR 0017 §6). */
+        | 'SUPPORT_NEEDS_INVITATION';
     };
 
 /** What the operator gives along with a base role (D17). */
@@ -82,7 +90,9 @@ interface Written {
  * The account must exist with a confirmed address. The membership and its index event commit in one
  * practice transaction, and the index follows at once, or through the relay. As on the team page,
  * nothing takes practice management from the last active member who has it, and ending a membership
- * ends every session of the account (the review of M03 part 1).
+ * ends every session of the account (the review of M03 part 1). It ends a support access, but makes
+ * no member of it while someone manages the practice: that would lift the end and the areas that
+ * practice management set (the review of M03 part 3b).
  */
 @Injectable()
 export class StaffRoles {
@@ -138,6 +148,7 @@ export class StaffRoles {
     } catch (error) {
       if (error instanceof NoSuchDoctorError) return { result: 'NO_SUCH_DOCTOR' };
       if (error instanceof LastManagerError) return { result: 'LAST_PRACTICE_MANAGER' };
+      if (error instanceof FromSupportError) return { result: 'SUPPORT_NEEDS_INVITATION' };
       if (isPrismaKnownRequestError(error) && error.code === 'P2002') {
         return { result: 'DOCTOR_ALREADY_LINKED' };
       }
@@ -173,6 +184,12 @@ export class StaffRoles {
       });
       if (doctor === null) throw new NoSuchDoctorError();
     }
+    // A support access of this account first, then the memberships: in the order in which its end
+    // takes them (SupportAccess.end), so that the two cannot wait for each other.
+    await db.$queryRaw`SELECT i.id FROM staff_invitations i
+      JOIN memberships m ON m.id = i.membership_id
+      WHERE m.user_id = ${userId}::uuid AND i.kind = 'SUPPORT' AND i.ended_at IS NULL
+      ORDER BY i.id FOR UPDATE OF i`;
     // The member and every active manager, in one order, as the team page locks them: two changes
     // at once count each other, and the last manager cannot leave through a gap between them.
     await db.$queryRaw`SELECT id FROM memberships
@@ -180,16 +197,15 @@ export class StaffRoles {
       ORDER BY id FOR UPDATE`;
     const before = await db.membership.findUnique({
       where: { userId },
-      select: { managesPractice: true, status: true, staffMemberId: true },
+      select: { managesPractice: true, status: true, staffMemberId: true, kind: true },
     });
     const managedBefore = before?.status === 'ACTIVE' && before.managesPractice;
     const managesAfter = role !== null && (managesPractice ?? before?.managesPractice ?? false);
-    if (managedBefore && !managesAfter) {
-      const managers = await db.membership.count({
-        where: { managesPractice: true, status: 'ACTIVE' },
-      });
-      if (managers <= 1) throw new LastManagerError();
-    }
+    const managers = await db.membership.count({
+      where: { managesPractice: true, status: 'ACTIVE' },
+    });
+    if (managedBefore && !managesAfter && managers <= 1) throw new LastManagerError();
+    if (role !== null && before?.kind === 'SUPPORT' && managers > 0) throw new FromSupportError();
     if (role === null) {
       // An ended membership names no doctor: another account can be that doctor.
       const { count } = await db.membership.updateMany({
@@ -208,7 +224,16 @@ export class StaffRoles {
       await db.membership.upsert({
         where: { userId },
         create: { userId, role, managesPractice: managesAfter, ...link },
-        update: { role, managesPractice: managesAfter, status: 'ACTIVE', ...link },
+        update: {
+          role,
+          managesPractice: managesAfter,
+          status: 'ACTIVE',
+          // Someone from support, in a practice with nobody left who manages it, has no end then.
+          kind: 'MEMBER',
+          expiresAt: null,
+          supportAreas: [],
+          ...link,
+        },
       });
       if (managedBefore !== managesAfter) {
         const { id: subjectId } = await db.membership.findUniqueOrThrow({
@@ -231,6 +256,7 @@ export class StaffRoles {
       action: role === null ? 'staff.role.remove' : 'staff.role.set',
       subjectId: id,
     });
+    if (before?.kind === 'SUPPORT') await this.endSupport(id, operator);
     // Linking an account to a doctor is a change of access: the doctor is named in its own row.
     if (providerId !== undefined && role !== null) {
       await this.audit.recordOperator({
@@ -266,6 +292,28 @@ export class StaffRoles {
       revoked: { version: await this.relay.recordRevocation(taken), taken },
       ended,
     };
+  }
+
+  /**
+   * Inside the same transaction: the support access this membership was, if it still runs, is over,
+   * also in its history and in the audit log (M03 part 3b).
+   */
+  private async endSupport(membershipId: string, operator: string): Promise<void> {
+    const db = this.practiceTx.tx;
+    const now = dbInstantOf(this.clock.now());
+    const running = await db.staffInvitation.findMany({
+      where: { membershipId, kind: 'SUPPORT', endedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    for (const { id } of running) {
+      await db.staffInvitation.update({ where: { id }, data: { endedAt: now } });
+      await this.audit.recordOperator({
+        operator,
+        action: SUPPORT_AUDIT.end,
+        subjectId: id,
+        support: true,
+      });
+    }
   }
 
   /**

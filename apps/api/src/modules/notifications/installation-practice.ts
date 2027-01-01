@@ -7,13 +7,7 @@ import type { PracticeTransactionHost } from '../../common/tenancy/practice-tran
 import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
 import { negotiateLocale, textFor } from '../public-practice/domain/locale.js';
-
-/** How the practice writes a time (its settings): what an e-mail with a time needs. */
-export interface PracticeWriting {
-  readonly timeZone: string;
-  readonly numberingSystem: string;
-  readonly hourCycle: string;
-}
+import { canWrite, type PracticeWriting, WRITING_FALLBACK } from './practice-writing.js';
 
 interface PracticeLanguages {
   readonly supportedLocales: readonly string[];
@@ -27,30 +21,6 @@ export interface PracticeVoice {
   /** Its name in that language; undefined where the installation names no practice. */
   readonly name: string | undefined;
   readonly writing: PracticeWriting;
-}
-
-/** Where the installation names no practice, or its database cannot be reached. */
-export const WRITING_FALLBACK: PracticeWriting = {
-  timeZone: 'UTC',
-  numberingSystem: 'latn',
-  hourCycle: 'h23',
-};
-
-/**
- * Whether a time can be written this way: a zone or a locale this runtime does not take would fail
- * every e-mail with a time on each try, so such settings get the fallback (the security review of A04
- * part 2b).
- */
-export function canWrite({ timeZone, numberingSystem, hourCycle }: PracticeWriting): boolean {
-  try {
-    const format = new Intl.DateTimeFormat(`en-u-nu-${numberingSystem}-hc-${hourCycle}`, {
-      timeZone,
-      timeStyle: 'short',
-    });
-    return format.format(0) !== '';
-  } catch {
-    return false;
-  }
 }
 
 /**

@@ -25,6 +25,7 @@ const SENSITIVE_FIELDS = [
   'patientNote',
   'cancelReason',
   'limitOverrideReason',
+  'reason',
   'insuranceProvider',
 ] as const;
 

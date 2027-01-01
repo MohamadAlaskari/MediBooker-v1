@@ -22,7 +22,7 @@ import type {
 import { generateBrandScale } from '@medibooker/design-tokens';
 import { isLocale, LOCALES, negotiateLocale, practiceInitials } from '@medibooker/i18n';
 import { bodyOf, problem, respond, type FieldProblem } from './answers.ts';
-import type { DeskAccess } from './desk-stub.ts';
+import { can, type DeskAccess } from './desk-stub.ts';
 import { describedPicturesOf, logoOf } from './picture-stub.ts';
 import { PRACTICES } from './practices.ts';
 import { textsOf } from './setup-stub.ts';
@@ -389,7 +389,9 @@ export function handleSettings(
     problem(response, 'NOT_FOUND');
     return true;
   }
-  if (who.managesPractice) void change(settings, part, request, response);
-  else problem(response, 'FORBIDDEN');
+  // Support may change the page, never publish it (M03 part 3b).
+  if (can(who, part === 'publication' ? 'MANAGEMENT' : 'SETTINGS')) {
+    void change(settings, part, request, response);
+  } else problem(response, 'FORBIDDEN');
   return true;
 }

@@ -325,6 +325,8 @@ describe('staff and their second factor on real databases (08 A04)', () => {
         role: 'STAFF',
         managesPractice: false,
         providerId: null,
+        capabilities: ['MEMBER', 'TEAM', 'PLANNING', 'HOURS'],
+        support: null,
       });
       const replayed = await login(who.email, { code }).expect(400);
       expect(codeOf(replayed.body)).toBe('MFA_CODE_INVALID');
@@ -406,7 +408,13 @@ describe('staff and their second factor on real databases (08 A04)', () => {
       expect(codeOf(withPasswordOnly.body)).toBe('MFA_REQUIRED');
       const { tokens } = await withSecondFactor(who);
       const response = await membership(tokens.accessToken).expect(200);
-      expect(response.body).toEqual({ role: 'STAFF', managesPractice: true, providerId: null });
+      expect(response.body).toEqual({
+        role: 'STAFF',
+        managesPractice: true,
+        providerId: null,
+        capabilities: ['MEMBER', 'TEAM', 'PLANNING', 'HOURS', 'SETTINGS', 'MANAGEMENT'],
+        support: null,
+      });
       await as(
         request(server()).get(`${API}/practices/${practice.practiceId}/probe/admin-only`),
         tokens.accessToken,
@@ -438,6 +446,8 @@ describe('staff and their second factor on real databases (08 A04)', () => {
         role: 'STAFF',
         managesPractice: false,
         providerId: null,
+        capabilities: ['MEMBER', 'TEAM', 'PLANNING', 'HOURS'],
+        support: null,
       });
       await membership(tokens.accessToken, other.practiceId).expect(404);
       await membership(tokens.accessToken, '00000000-0000-4000-8000-000000000000').expect(404);
@@ -457,6 +467,8 @@ describe('staff and their second factor on real databases (08 A04)', () => {
         role: 'DOCTOR',
         managesPractice: false,
         providerId: null,
+        capabilities: ['MEMBER', 'TEAM'],
+        support: null,
       });
       // Disabled in the practice database only: the index row is still active, and does not count.
       await asOwner(practice, (owner) =>

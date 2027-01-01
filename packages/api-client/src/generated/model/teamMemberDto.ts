@@ -26,6 +26,11 @@ export interface TeamMemberDto {
   role: TeamMemberDtoRole;
   /** An authenticator app is set up */
   secondFactor: boolean;
+  /**
+     * Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it
+     * @nullable
+     */
+  supportEndsAt: string | null;
   /** The membership of whoever asks */
   you: boolean;
 }

@@ -14,7 +14,7 @@ export interface AuditExportRowDto {
   /** @nullable */
   actorMembershipId: string | null;
   /**
-     * A member's name; null otherwise
+     * The name of a member or of someone from support; null otherwise
      * @nullable
      */
   actorName: string | null;
@@ -27,4 +27,6 @@ export interface AuditExportRowDto {
   /** @nullable */
   subjectId: string | null;
   subjectKind: AuditExportRowDtoSubjectKind;
+  /** Marked as support: done under a support access, or a step of one */
+  support: boolean;
 }

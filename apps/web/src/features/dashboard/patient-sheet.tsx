@@ -14,7 +14,7 @@ import { initialsOf } from '@/lib/initials';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { BookForPatient } from './book-for-patient';
-import { useDesk } from './desk-context';
+import { can, useDesk } from './desk-context';
 import { statusVariantOf } from './desk-view';
 import { EditPatient, PatientExport } from './edit-patient';
 
@@ -92,7 +92,8 @@ export function PatientSheet({
   const t = useTranslations('dashboard.patients');
   const details = useTranslations('dashboard.details');
   const locale = useLocale();
-  const { practiceId, managesPractice } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
   const [news, setNews] = useState('');
   const [editing, setEditing] = useState(false);
   const record = useGetDeskPatient(practiceId, patientId ?? '', {
@@ -217,7 +218,9 @@ export function PatientSheet({
             format={format}
             onOpen={onOpenAppointment}
           />
-          {managesPractice ? <PatientExport patientId={patient.id} onDone={setNews} /> : null}
+          {can(desk, 'MANAGEMENT') ? (
+            <PatientExport patientId={patient.id} onDone={setNews} />
+          ) : null}
           <p className="mt-auto text-caption text-text-tertiary">{t('audited')}</p>
         </>
       )}

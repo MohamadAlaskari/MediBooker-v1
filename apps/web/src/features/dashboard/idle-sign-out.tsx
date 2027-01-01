@@ -48,7 +48,9 @@ export function IdleSignOut({
 }): ReactNode {
   const t = useTranslations('dashboard.idle');
   const locale = useLocale();
-  const logout = useLogout();
+  // Only `mutate` is the same function after every render. With the whole object in `signOut` below,
+  // the warning itself would start both timers again, and the end would come 15 minutes late.
+  const { mutate: endSession, isPending } = useLogout();
   const warningTimer = useRef<number | undefined>(undefined);
   const endTimer = useRef<number | undefined>(undefined);
   const toldLately = useRef(false);
@@ -72,8 +74,8 @@ export function IdleSignOut({
         );
       });
     };
-    logout.mutate({ data: {} }, { onSettled: leave });
-  }, [locale, logout]);
+    endSession({ data: {} }, { onSettled: leave });
+  }, [locale, endSession]);
 
   const startTimers = useCallback(() => {
     window.clearTimeout(warningTimer.current);
@@ -136,7 +138,7 @@ export function IdleSignOut({
           </Heading>
           <p className="text-body-default text-text-secondary">{t('body')}</p>
           <Button onPress={restart}>{t('stay')}</Button>
-          <Button variant="outline" isPending={logout.isPending} onPress={signOut}>
+          <Button variant="outline" isPending={isPending} onPress={signOut}>
             {t('signOut')}
           </Button>
         </Dialog>

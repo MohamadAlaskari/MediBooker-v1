@@ -180,7 +180,7 @@ export function TodayPage(): ReactNode {
     <>
       <header className="mb-6 flex flex-wrap items-end gap-4">
         <div className="me-auto min-w-0">
-          <p className="text-body-default text-text-secondary">
+          <p className="text-body-small text-text-secondary">
             {format.dayLongWithYear(current.date)}
           </p>
           <h1 className="text-heading-h1 text-text-primary">{heading}</h1>

@@ -1,9 +1,10 @@
 'use client';
 
-import type { ComponentProps, ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import {
   Tab as TabPrimitive,
   TabList as TabListPrimitive,
+  TabListStateContext,
   TabPanel as TabPanelPrimitive,
   Tabs as TabsPrimitive,
 } from 'react-aria-components';
@@ -23,6 +24,22 @@ export const TAB_ROW =
 export const TAB =
   'flex min-h-touch-target shrink-0 items-center border-b-2 px-3 text-label-default whitespace-nowrap tablet:px-4';
 
+/**
+ * Keeps the chosen tab in the view of a row that scrolls, without moving the page: at once, and when
+ * the row gets another width, as on a phone that is turned. Returns what ends it.
+ */
+export function keepInView(row: HTMLElement, chosen: string): () => void {
+  const observer = new ResizeObserver(() => {
+    const tab = row.querySelector<HTMLElement>(chosen);
+    if (tab === null) return;
+    row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2 });
+  });
+  observer.observe(row);
+  return () => {
+    observer.disconnect();
+  };
+}
+
 /** The Tab of Figma on React Aria, as `shadcn add tabs` builds it, adapted to the tokens (ADR 0007). */
 export function Tabs({
   className,
@@ -37,8 +54,14 @@ export function Tabs({
 
 export function TabList({
   ...props
-}: Omit<ComponentProps<typeof TabListPrimitive>, 'className'>): ReactNode {
-  return <TabListPrimitive data-slot="tab-list" className={TAB_ROW} {...props} />;
+}: Omit<ComponentProps<typeof TabListPrimitive>, 'className' | 'ref'>): ReactNode {
+  const row = useRef<HTMLDivElement>(null);
+  const chosen = useContext(TabListStateContext)?.selectedKey;
+  useEffect(
+    () => (row.current === null ? undefined : keepInView(row.current, '[aria-selected="true"]')),
+    [chosen],
+  );
+  return <TabListPrimitive ref={row} data-slot="tab-list" className={TAB_ROW} {...props} />;
 }
 
 export function Tab({

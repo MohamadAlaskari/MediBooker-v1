@@ -27,6 +27,7 @@ export const MANAGER = {
   role: 'STAFF',
   managesPractice: true,
   providerId: null,
+  support: null,
 } as const satisfies StaffMembership;
 /** The account that is Dr. Lina. */
 export const DOCTOR = {
@@ -34,12 +35,14 @@ export const DOCTOR = {
   role: 'DOCTOR',
   managesPractice: false,
   providerId: LINA,
+  support: null,
 } as const satisfies StaffMembership;
 export const RECEPTION = {
   membershipId: '00000000-0000-4000-8000-000000000003',
   role: 'STAFF',
   managesPractice: false,
   providerId: null,
+  support: null,
 } as const satisfies StaffMembership;
 
 export interface PictureRow {

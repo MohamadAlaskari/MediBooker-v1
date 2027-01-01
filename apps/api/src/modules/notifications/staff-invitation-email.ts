@@ -14,21 +14,24 @@ export interface StaffInvitationEmail {
   readonly practiceName: string;
 }
 
-/**
- * E09, rendered when it is sent: practice management invited this address to the team. The link
- * names the practice and the token in its fragment, so neither reaches a server log (03 §7); it
- * works for the seven days of the invitation. It names no role and nobody of the team.
- */
-export function renderStaffInvitationEmail({
-  locale: chosen,
+/** The link names the practice and the token in its fragment: neither reaches a server log (03 §7). */
+export function invitationLinkOf({
+  locale,
   webUrl,
   practiceId,
   token,
-  practiceName,
-}: StaffInvitationEmail): RenderedEmail {
-  const locale = isLocale(chosen) ? chosen : DEFAULT_LOCALE;
+}: Omit<StaffInvitationEmail, 'practiceName'>): string {
+  return `${webUrl}/${locale}/${STAFF_INVITATION_PAGE}#practice=${practiceId}&token=${token}`;
+}
+
+/**
+ * E09, rendered when it is sent: practice management invited this address to the team. Its link works
+ * for the seven days of the invitation. It names no role and nobody of the team.
+ */
+export function renderStaffInvitationEmail(invitation: StaffInvitationEmail): RenderedEmail {
+  const locale = isLocale(invitation.locale) ? invitation.locale : DEFAULT_LOCALE;
   const t = createTranslator({ locale, messages: messages[locale], namespace: 'emails' });
-  const practice = isolated(practiceName);
+  const practice = isolated(invitation.practiceName);
   return laidOut({
     locale,
     subject: t('staffInvitation.subject', { practice }),
@@ -37,7 +40,7 @@ export function renderStaffInvitationEmail({
     footer: t('footerInvitation', { practice }),
     action: {
       label: t('staffInvitation.action'),
-      link: `${webUrl}/${locale}/${STAFF_INVITATION_PAGE}#practice=${practiceId}&token=${token}`,
+      link: invitationLinkOf({ ...invitation, locale }),
       validity: t('validityDays'),
     },
   });

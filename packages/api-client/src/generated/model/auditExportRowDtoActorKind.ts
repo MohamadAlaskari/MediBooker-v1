@@ -10,6 +10,7 @@ export type AuditExportRowDtoActorKind = typeof AuditExportRowDtoActorKind[keyof
 
 export const AuditExportRowDtoActorKind = {
   MEMBER: 'MEMBER',
+  SUPPORT: 'SUPPORT',
   PATIENT: 'PATIENT',
   OPERATOR: 'OPERATOR',
   UNKNOWN: 'UNKNOWN',

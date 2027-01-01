@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
 import { FormError } from '../../auth/form-parts';
 import { textIn } from '../../portal/appointment-view';
-import { hasPlanning, useDesk } from '../desk-context';
+import { can, useDesk } from '../desk-context';
 import { useInvalidatePractice } from '../setup-parts';
 import { weekLinesOf } from '../setup-view';
 import { HoursDialog, SpecialDayDialog } from './hours-dialogs';
@@ -154,7 +154,7 @@ export function HoursSettings(): ReactNode {
   const locale = useLocale();
   const desk = useDesk();
   const { practiceId } = desk;
-  const canEdit = hasPlanning(desk);
+  const canEdit = can(desk, 'HOURS');
   const week = useGetOpeningHours(practiceId, { query: { retry: false } });
   const special = useListSpecialDays(practiceId, { query: { retry: false } });
   const [news, setNews] = useState('');

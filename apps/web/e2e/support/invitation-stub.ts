@@ -14,8 +14,16 @@ import type {
   StaffInvitationDto,
 } from '@medibooker/api-client';
 import { bodyOf, problem, respond } from './answers.ts';
-import { hasCsrfHeader, isOnTheTeam, joinTeam, ownerOf, passwordMatches } from './auth-stub.ts';
-import { NOW, SETTINGS, type DeskAccess } from './desk-stub.ts';
+import {
+  hasCsrfHeader,
+  isOnTheTeam,
+  joinTeam,
+  membershipOf,
+  ownerOf,
+  passwordMatches,
+} from './auth-stub.ts';
+import { can, NOW, SETTINGS, type DeskAccess } from './desk-stub.ts';
+import { acceptGrant, grantOf } from './support-access-stub.ts';
 
 const LIST = /^\/api\/v1\/practices\/[^/]+\/staff-invitations$/;
 const ACTION = /^\/api\/v1\/practices\/[^/]+\/staff-invitations\/([^/]+)\/(resend|revoke)$/;
@@ -144,7 +152,7 @@ export function handleInvitations(
     problem(response, who.refusal);
     return true;
   }
-  if (!who.managesPractice) {
+  if (!can(who, 'MANAGEMENT')) {
     problem(response, 'FORBIDDEN');
     return true;
   }
@@ -199,7 +207,10 @@ async function accept(request: IncomingMessage, response: ServerResponse): Promi
   const link = tokens.get(token);
   const rows = link === undefined ? [] : listOf(link.manager);
   const row = rows.find(({ invitation }) => invitation.id === link?.id);
-  if (row?.token !== token || row.invitation.email !== owner.toLowerCase()) {
+  const invitation = row?.token === token ? row.invitation : undefined;
+  // The link of a support access is accepted on the same way (M03 part 3b).
+  const grant = grantOf(token);
+  if ((invitation ?? grant)?.email !== owner.toLowerCase()) {
     problem(response, 'NOT_FOUND');
     return;
   }
@@ -209,12 +220,14 @@ async function accept(request: IncomingMessage, response: ServerResponse): Promi
     return;
   }
   const place = {
-    role: row.invitation.role,
-    managesPractice: row.invitation.managesPractice,
-    providerId: row.invitation.doctor?.id ?? null,
+    role: invitation?.role ?? ('STAFF' as const),
+    managesPractice: invitation?.managesPractice ?? false,
+    providerId: invitation?.doctor?.id ?? null,
+    support: grant === undefined ? null : { areas: grant.areas, endsAt: grant.endsAt },
   };
   joinTeam(owner, place);
-  rows.splice(rows.indexOf(row), 1);
+  if (row !== undefined) rows.splice(rows.indexOf(row), 1);
   tokens.delete(token);
-  respond(response, 200, place);
+  acceptGrant(token);
+  respond(response, 200, membershipOf(place));
 }

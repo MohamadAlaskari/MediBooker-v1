@@ -129,7 +129,7 @@ function setUp({
       cls.set('practice', {
         practice: { id: 'practice-a', market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId: 'membership', role, managesPractice, providerId },
+        staff: { membershipId: 'membership', role, managesPractice, providerId, support: null },
       });
       return work();
     });

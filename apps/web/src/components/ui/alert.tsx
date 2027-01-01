@@ -51,18 +51,21 @@ const TONES: Readonly<
 /** The Alert of Figma: the icon of its tone, a title and what it says. */
 export function ToneAlert({
   tone = 'info',
+  role = 'note',
   title,
   children,
   className,
 }: {
   readonly tone?: Tone;
+  /** `alert` only for what just went wrong. */
+  readonly role?: 'note' | 'alert';
   readonly title?: string | undefined;
   readonly children: ReactNode;
   readonly className?: string;
 }): ReactNode {
   const { Icon, surface, icon } = TONES[tone];
   return (
-    <Alert className={cn('flex gap-3 p-4', surface, className)}>
+    <Alert role={role} className={cn('flex gap-3 p-4', surface, className)}>
       <Icon aria-hidden className={cn('size-5 shrink-0', icon)} />
       <div className="flex min-w-0 flex-col gap-1">
         {title === undefined ? null : (

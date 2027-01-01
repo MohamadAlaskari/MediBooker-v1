@@ -84,6 +84,7 @@ function setUp({
                 role: 'STAFF' as const,
                 managesPractice: true,
                 providerId: null,
+                support: null,
               },
             }
           : {}),

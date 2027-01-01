@@ -29,7 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
 import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
-import { hasPlanning, useDesk } from './desk-context';
+import { can, useDesk } from './desk-context';
 import { CONTROL, counter, TimeInput, useInvalidatePractice } from './setup-parts';
 import {
   draftOf,
@@ -740,7 +740,7 @@ export function WorkingHoursPage(): ReactNode {
   const t = useTranslations('dashboard.workingHours');
   const desk = useDesk();
   const { practiceId, providerId: own } = desk;
-  const plansAll = hasPlanning(desk);
+  const plansAll = can(desk, 'PLANNING');
   const catalog = useGetDeskCatalog(practiceId, { query: { retry: false } });
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const [news, setNews] = useState('');
@@ -756,7 +756,7 @@ export function WorkingHoursPage(): ReactNode {
   return (
     <>
       <header className="mb-6">
-        <p className="text-body-default text-text-secondary">{t('kicker')}</p>
+        <p className="text-body-small text-text-secondary">{t('kicker')}</p>
         <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
       </header>
       <p

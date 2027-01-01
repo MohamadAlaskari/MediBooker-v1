@@ -1,6 +1,7 @@
 import type { TeamMemberDto } from '@medibooker/api-client';
 import { describe, expect, it } from 'vitest';
 import {
+  actionsOf,
   countsOf,
   doctorChoicesOf,
   filterOf,
@@ -27,6 +28,7 @@ function member(overrides: Partial<TeamMemberDto> & Pick<TeamMemberDto, 'id'>): 
     active: true,
     secondFactor: true,
     doctor: null,
+    supportEndsAt: null,
     you: false,
     ...overrides,
   };
@@ -48,6 +50,11 @@ const managingDoctor = member({
 const reception = member({ id: 'reception', name: 'Sara Example', secondFactor: false });
 const gone = member({ id: 'gone', name: 'Nadia Example', role: 'DOCTOR', active: false });
 const team = [manager, doctor, managingDoctor, reception, gone];
+const fromSupport = member({
+  id: 'support',
+  name: 'Anna Example',
+  supportEndsAt: '2026-12-03T15:00:00Z',
+});
 
 describe('inView', () => {
   it('shows the active members by their place, and the deactivated on their own', () => {
@@ -62,6 +69,12 @@ describe('inView', () => {
 
   it('counts what each view shows', () => {
     expect(countsOf(team)).toEqual({ ALL: 5, DOCTORS: 2, STAFF: 2, MANAGEMENT: 2, INACTIVE: 1 });
+  });
+
+  it('shows someone from support with everyone, and counts them as nobody of the team', () => {
+    expect(inView('ALL', fromSupport)).toBe(true);
+    expect(inView('STAFF', fromSupport)).toBe(false);
+    expect(countsOf([...team, fromSupport])).toEqual(countsOf(team));
   });
 });
 
@@ -82,6 +95,27 @@ describe('sortedTeam', () => {
       'Sara Example',
       'Nadia Example',
     ]);
+  });
+
+  it('puts support last, after the deactivated', () => {
+    expect(sortedTeam([fromSupport, gone, reception], 'en').map(({ id }) => id)).toEqual([
+      'reception',
+      'gone',
+      'support',
+    ]);
+  });
+});
+
+describe('actionsOf', () => {
+  it('offers a member what the API allows, in the order of the menu', () => {
+    expect(actionsOf(doctor)).toEqual(['role', 'reset', 'deactivate']);
+    expect(actionsOf(reception)).toEqual(['role', 'deactivate']);
+    expect(actionsOf(gone)).toEqual(['reactivate']);
+  });
+
+  it('offers only the role on the own account, and nothing of the team on support', () => {
+    expect(actionsOf(manager)).toEqual(['role']);
+    expect(actionsOf(fromSupport)).toEqual([]);
   });
 });
 
@@ -124,10 +158,11 @@ describe('roleChangeOf', () => {
 });
 
 describe('the invitations of W15 and W16 (M03 part 2)', () => {
-  it('knows the invitations tab among the views, and takes anything else as everyone', () => {
+  it('knows the tabs of the page, and takes anything else as the members', () => {
     expect(tabOf('INVITATIONS')).toBe('INVITATIONS');
-    expect(tabOf('DOCTORS')).toBe('DOCTORS');
-    expect(tabOf('nonsense')).toBe('ALL');
+    expect(tabOf('SUPPORT')).toBe('SUPPORT');
+    expect(tabOf('DOCTORS')).toBe('MEMBERS');
+    expect(tabOf('nonsense')).toBe('MEMBERS');
   });
 
   it('offers a doctor no account is yet, and shows a linked one as taken', () => {

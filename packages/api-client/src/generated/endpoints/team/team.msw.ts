@@ -19,7 +19,10 @@ import type {
 
 import {
   DoctorPageState,
-  PhotoState
+  PhotoState,
+  StaffCapability,
+  SupportArea,
+  SupportGrantState
 } from '../../model';
 import type {
   AcceptStaffInvitationDto,
@@ -32,12 +35,15 @@ import type {
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
   DoctorProfilesDto,
+  GrantSupportAccessDto,
   MembershipDto,
   MyPublicProfileDto,
   PhotoAgreementDto,
   PublicProfileDecisionDto,
   StaffInvitationDto,
   StaffInvitationsDto,
+  SupportAccessDto,
+  SupportGrantDto,
   TeamDto,
   TeamMemberDto
 } from '../../model';
@@ -77,13 +83,13 @@ export const getAgreeToMyPhotoResponseMock = (overrideResponse: Partial<Extract<
 
 export const getReplaceMyPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
 
-export const getListTeamResponseMock = (overrideResponse: Partial<Extract<TeamDto, object>> = {}): TeamDto => ({doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})})), members: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean()})), ...overrideResponse})
+export const getListTeamResponseMock = (overrideResponse: Partial<Extract<TeamDto, object>> = {}): TeamDto => ({doctors: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})})), members: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), supportEndsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), you: faker.datatype.boolean()})), ...overrideResponse})
 
 export const getListStaffInvitationsResponseMock = (overrideResponse: Partial<Extract<StaffInvitationsDto, object>> = {}): StaffInvitationsDto => ({hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), invitations: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','de','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const)})), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getCreateStaffInvitationResponseMock = (overrideResponse: Partial<Extract<StaffInvitationDto, object>> = {}): StaffInvitationDto => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','de','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
 
-export const getAcceptStaffInvitationResponseMock = (overrideResponse: Partial<Extract<MembershipDto, object>> = {}): MembershipDto => ({managesPractice: faker.datatype.boolean(), providerId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
+export const getAcceptStaffInvitationResponseMock = (overrideResponse: Partial<Extract<MembershipDto, object>> = {}): MembershipDto => ({capabilities: faker.helpers.arrayElements(Object.values(StaffCapability)), managesPractice: faker.datatype.boolean(), providerId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), support: faker.helpers.arrayElement([{areas: faker.helpers.arrayElements(Object.values(SupportArea)), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}})},null,]), ...overrideResponse})
 
 export const getResendStaffInvitationResponseMock = (overrideResponse: Partial<Extract<StaffInvitationDto, object>> = {}): StaffInvitationDto => ({canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), expired: faker.datatype.boolean(), expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', id: faker.string.uuid(), locale: faker.helpers.arrayElement(['ar','de','en'] as const), managesPractice: faker.datatype.boolean(), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), ...overrideResponse})
 
@@ -119,13 +125,21 @@ export const getRemoveDoctorPhotoResponseMock = (overrideResponse: Partial<Extra
 
 export const getReplaceDoctorPhotoResponseMock = (overrideResponse: Partial<Extract<DoctorPhotoDto, object>> = {}): DoctorPhotoDto => ({picture: faker.helpers.arrayElement([{height: faker.number.int(), id: faker.string.uuid(), width: faker.number.int(), widths: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.number.int()))},null,]), state: faker.helpers.arrayElement(Object.values(PhotoState)), ...overrideResponse})
 
-export const getDeactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
+export const getDeactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), supportEndsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), you: faker.datatype.boolean(), ...overrideResponse})
 
-export const getReactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
+export const getReactivateTeamMemberResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), supportEndsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), you: faker.datatype.boolean(), ...overrideResponse})
 
-export const getChangeTeamRoleResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
+export const getChangeTeamRoleResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), supportEndsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), you: faker.datatype.boolean(), ...overrideResponse})
 
-export const getResetTeamSecondFactorResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), you: faker.datatype.boolean(), ...overrideResponse})
+export const getResetTeamSecondFactorResponseMock = (overrideResponse: Partial<Extract<TeamMemberDto, object>> = {}): TeamMemberDto => ({active: faker.datatype.boolean(), doctor: faker.helpers.arrayElement([{id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.string.alpha({length: {min: 10, max: 20}})},null,]), email: faker.internet.email(), id: faker.string.uuid(), managesPractice: faker.datatype.boolean(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), role: faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), secondFactor: faker.datatype.boolean(), supportEndsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), you: faker.datatype.boolean(), ...overrideResponse})
+
+export const getListSupportAccessResponseMock = (overrideResponse: Partial<Extract<SupportAccessDto, object>> = {}): SupportAccessDto => ({enabled: faker.datatype.boolean(), grants: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({acceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), areas: faker.helpers.arrayElements(Object.values(SupportArea)), canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', email: faker.internet.email(), endedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', grantedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), state: faker.helpers.arrayElement(Object.values(SupportGrantState))})), hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), locales: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), maxHours: faker.number.int(), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getGrantSupportAccessResponseMock = (overrideResponse: Partial<Extract<SupportGrantDto, object>> = {}): SupportGrantDto => ({acceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), areas: faker.helpers.arrayElements(Object.values(SupportArea)), canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', email: faker.internet.email(), endedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', grantedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), state: faker.helpers.arrayElement(Object.values(SupportGrantState)), ...overrideResponse})
+
+export const getEndSupportAccessResponseMock = (overrideResponse: Partial<Extract<SupportGrantDto, object>> = {}): SupportGrantDto => ({acceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), areas: faker.helpers.arrayElements(Object.values(SupportArea)), canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', email: faker.internet.email(), endedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', grantedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), state: faker.helpers.arrayElement(Object.values(SupportGrantState)), ...overrideResponse})
+
+export const getResendSupportAccessResponseMock = (overrideResponse: Partial<Extract<SupportGrantDto, object>> = {}): SupportGrantDto => ({acceptedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), areas: faker.helpers.arrayElements(Object.values(SupportArea)), canResend: faker.datatype.boolean(), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', email: faker.internet.email(), endedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), endedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), endsAt: faker.date.past().toISOString().slice(0, 19) + 'Z', grantedBy: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), id: faker.string.uuid(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), reason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), state: faker.helpers.arrayElement(Object.values(SupportGrantState)), ...overrideResponse})
 
 
 export const getGetMyPublicProfileMockHandler = (overrideResponse?: MyPublicProfileDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<MyPublicProfileDto> | MyPublicProfileDto), options?: RequestHandlerOptions) => {
@@ -401,6 +415,54 @@ export const getResetTeamSecondFactorMockHandler = (overrideResponse?: TeamMembe
       })
   }, options)
 }
+
+export const getListSupportAccessMockHandler = (overrideResponse?: SupportAccessDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => Promise<SupportAccessDto> | SupportAccessDto), options?: RequestHandlerOptions) => {
+  return http.get<{ practiceId: string }>('*/api/v1/practices/:practiceId/support-access', async (info: Parameters<HttpResponseResolver<{ practiceId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSupportAccessResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGrantSupportAccessMockHandler = (overrideResponse?: SupportGrantDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, GrantSupportAccessDto>>[0]) => Promise<SupportGrantDto> | SupportGrantDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string }, GrantSupportAccessDto>('*/api/v1/practices/:practiceId/support-access', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, GrantSupportAccessDto>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGrantSupportAccessResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getEndSupportAccessMockHandler = (overrideResponse?: SupportGrantDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; grantId: string }>>[0]) => Promise<SupportGrantDto> | SupportGrantDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string; grantId: string }>('*/api/v1/practices/:practiceId/support-access/:grantId/end', async (info: Parameters<HttpResponseResolver<{ practiceId: string; grantId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getEndSupportAccessResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getResendSupportAccessMockHandler = (overrideResponse?: SupportGrantDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string; grantId: string }>>[0]) => Promise<SupportGrantDto> | SupportGrantDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string; grantId: string }>('*/api/v1/practices/:practiceId/support-access/:grantId/resend', async (info: Parameters<HttpResponseResolver<{ practiceId: string; grantId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getResendSupportAccessResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getTeamMock = () => [
   getGetMyPublicProfileMockHandler(),
   getDecideMyPublicProfileMockHandler(),
@@ -424,5 +486,9 @@ export const getTeamMock = () => [
   getDeactivateTeamMemberMockHandler(),
   getReactivateTeamMemberMockHandler(),
   getChangeTeamRoleMockHandler(),
-  getResetTeamSecondFactorMockHandler()
+  getResetTeamSecondFactorMockHandler(),
+  getListSupportAccessMockHandler(),
+  getGrantSupportAccessMockHandler(),
+  getEndSupportAccessMockHandler(),
+  getResendSupportAccessMockHandler()
 ]

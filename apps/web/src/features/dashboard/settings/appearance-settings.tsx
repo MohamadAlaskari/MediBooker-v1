@@ -22,11 +22,11 @@ import { SwitchTrack } from '@/components/ui/switch';
 import { TextField } from '@/components/ui/text-field';
 import type { PictureSource } from '@/lib/picture-files';
 import { cn } from '@/lib/utils';
-import { useDesk, usePracticeFrame } from '../desk-context';
+import { can, useDesk, usePracticeFrame } from '../desk-context';
 import { PracticeLogo } from './practice-logo';
 import { SaveBar } from './save-bar';
 import {
-  ManagementOnly,
+  OnlyFor,
   OpenPracticePage,
   SettingsCard,
   SettingsColumns,
@@ -336,13 +336,14 @@ function AppearanceForm({ saved }: { readonly saved: PracticeThemeDto }): ReactN
  * the logo or the letters beside its name (BR-23). An unreadable colour is made darker, never refused.
  */
 export function AppearanceSettings(): ReactNode {
-  const { practiceId, managesPractice } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
   const { practice } = usePracticeFrame();
   const theme = useGetPracticeTheme(practiceId, {
-    query: { enabled: managesPractice, retry: false },
+    query: { enabled: can(desk, 'SETTINGS'), retry: false },
   });
   return (
-    <ManagementOnly>
+    <OnlyFor capability="SETTINGS">
       <SettingsFrame current="appearance" action={practice.published ? <OpenPracticePage /> : null}>
         {theme.data === undefined ? (
           <SettingsWaiting error={theme.error} />
@@ -350,6 +351,6 @@ export function AppearanceSettings(): ReactNode {
           <AppearanceForm saved={theme.data} />
         )}
       </SettingsFrame>
-    </ManagementOnly>
+    </OnlyFor>
   );
 }

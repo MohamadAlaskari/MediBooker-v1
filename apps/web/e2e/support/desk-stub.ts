@@ -10,6 +10,8 @@ import type {
   DeskDayDto,
   DeskPatientRowDto,
   ErrorCode,
+  StaffCapability,
+  SupportArea,
 } from '@medibooker/api-client';
 import { bodyOf, problem, respond } from './answers.ts';
 
@@ -314,15 +316,46 @@ export type DeskAccess =
       readonly managesPractice: boolean;
       /** The doctor this account is (M04). */
       readonly providerId: string | null;
+      /** What practice management opened for someone from support, and until when (M03 part 3b). */
+      readonly support: SupportStanding | null;
     }
   | { readonly refusal: ErrorCode };
 
-/** Planning (D17), as the API's capabilities: the practice team and practice management. */
-export function hasPlanning(who: {
-  readonly role: 'STAFF' | 'DOCTOR';
-  readonly managesPractice: boolean;
-}): boolean {
-  return who.role === 'STAFF' || who.managesPractice;
+export interface SupportStanding {
+  readonly areas: readonly SupportArea[];
+  readonly endsAt: string;
+}
+
+/** What each capability needs, as `staff-capability.ts` of the API says it. */
+const OPENED_BY: Readonly<Record<StaffCapability, readonly SupportArea[]>> = {
+  MEMBER: ['SETTINGS', 'DESK'],
+  TEAM: ['DESK'],
+  PLANNING: ['DESK'],
+  HOURS: ['SETTINGS', 'DESK'],
+  SETTINGS: ['SETTINGS'],
+  MANAGEMENT: [],
+};
+
+type Standing = Pick<
+  Exclude<DeskAccess, { readonly refusal: unknown }>,
+  'role' | 'managesPractice' | 'support'
+>;
+
+/** Whether someone may do what a route asks: a member by role (D17), support by its areas. */
+export function can(
+  { role, managesPractice, support }: Standing,
+  capability: StaffCapability,
+): boolean {
+  if (support !== null) return support.areas.some((area) => OPENED_BY[capability].includes(area));
+  if (capability === 'MEMBER' || capability === 'TEAM') return true;
+  if (capability === 'PLANNING' || capability === 'HOURS') {
+    return role === 'STAFF' || managesPractice;
+  }
+  return managesPractice;
+}
+
+export function capabilitiesOf(standing: Standing): StaffCapability[] {
+  return (Object.keys(OPENED_BY) as StaffCapability[]).filter((each) => can(standing, each));
 }
 
 /** Takes the requests of the desk, and answers whether it did. */
@@ -339,6 +372,10 @@ export function handleDesk(
   const who = access();
   if ('refusal' in who) {
     problem(response, who.refusal);
+    return true;
+  }
+  if (!can(who, 'TEAM')) {
+    problem(response, 'FORBIDDEN');
     return true;
   }
   if (isDay) {

@@ -3,7 +3,8 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import { STUB_CODE, STUB_RECOVERY_CODE } from './support/auth-stub';
 import { selected } from './support/journey';
 import { API_STUB_PORT } from './support/ports';
-import { expect, expectAccessibleAtBothWidths, test } from './support/test';
+import { chooseInRow, openRowMenu } from './support/staff';
+import { expect, expectAccessible, expectAccessibleAtBothWidths, test } from './support/test';
 
 const STUB = `http://127.0.0.1:${String(API_STUB_PORT)}`;
 const PASSWORD = 'a synthetic passphrase';
@@ -325,6 +326,16 @@ test.describe('the day of the practice (08 M05)', () => {
     await expect(page).toHaveURL(
       `/${locale}/sign-in#next=${encodeURIComponent(`/${locale}/dashboard`)}`,
     );
+  });
+
+  test('signs out a minute after a warning that nobody answers', async ({ page }, testInfo) => {
+    await page.clock.install();
+    const locale = await onTheDay(page, testInfo);
+    await page.clock.fastForward('14:01');
+    await expect(page.getByRole('alertdialog', { name: desk(locale).idle.title })).toBeVisible();
+    // The warning itself is no activity: the end stays where it was.
+    await page.clock.fastForward('01:00');
+    await expect(page).toHaveURL(new RegExp(`/${locale}/sign-in#next=`));
   });
 });
 
@@ -741,6 +752,7 @@ test.describe('what the team sets up (08 M02, W12, W13, W20)', () => {
     await nav.getByRole('link', { name: d.shell.services }).click();
     await expect(page.getByText(d.services.readOnly)).toBeVisible();
     await expect(page.getByRole('button', { name: d.services.add })).toHaveCount(0);
+    await expectAccessibleAtBothWidths(page, 'the services to read');
 
     // The opening hours are all it sees of the settings, so there is no way to other pages of them.
     await nav.getByRole('link', { name: d.shell.settings }).click();
@@ -910,21 +922,25 @@ test.describe('the team (08 M03, W15)', () => {
     await expect(people).toHaveCount(4);
     await expectAccessibleAtBothWidths(page, 'the team');
 
-    // The views by place: the doctors, and the deactivated on their own. A tab's name begins with
-    // its view ("ملفات الأطباء", the doctors' profiles, holds "الأطباء" too), then its count.
-    const view = (filter: string) =>
-      page.getByRole('tab', { name: new RegExp(`^${selected(d.team.filter, filter)}`) });
-    await view('DOCTORS').click();
+    // The views by place: the doctors, and the deactivated on their own.
+    const show = async (filter: string, count: number): Promise<void> => {
+      await page.getByRole('button', { name: new RegExp(`${d.team.filters}$`) }).click();
+      await page
+        .getByRole('option', { name: `${selected(d.team.filter, filter)} (${String(count)})` })
+        .click();
+    };
+    await show('DOCTORS', 1);
     await expect(people).toHaveText([/Lina Example/]);
-    await view('INACTIVE').click();
+    await show('INACTIVE', 1);
     await expect(people).toHaveText([/Nadia Example/]);
-    await view('other').click();
+    await show('other', 4);
     await expect(people).toHaveCount(4);
 
     // The last person with practice management keeps it, and cannot lock itself out.
     const you = page.getByRole('row').filter({ hasText: d.team.you });
-    await expect(you.getByRole('button', { name: d.team.deactivate })).toHaveCount(0);
-    await you.getByRole('button', { name: d.team.changeRole }).click();
+    const ownMenu = await openRowMenu(you, locale);
+    await expect(ownMenu.getByRole('menuitem')).toHaveText([d.team.changeRole]);
+    await ownMenu.getByRole('menuitem', { name: d.team.changeRole }).click();
     const own = page.getByRole('dialog', { name: d.roleForm.title });
     await own.getByText(d.roleForm.management, { exact: true }).click();
     await own.getByRole('button', { name: d.roleForm.save }).click();
@@ -934,7 +950,7 @@ test.describe('the team (08 M03, W15)', () => {
 
     // Sara of the practice team becomes the doctor no account is yet, with practice management.
     const sara = page.getByRole('row').filter({ hasText: 'Sara Example' });
-    await sara.getByRole('button', { name: d.team.changeRole }).click();
+    await chooseInRow(sara, locale, d.team.changeRole);
     const form = page.getByRole('dialog', { name: d.roleForm.title });
     await form.getByText(d.roleForm.doctor, { exact: true }).click();
     await form.getByRole('button', { name: new RegExp(d.roleForm.doctorLink) }).click();
@@ -963,7 +979,20 @@ test.describe('the team (08 M03, W15)', () => {
     const lina = page.getByRole('row').filter({ hasText: 'Lina Example' });
     const dialog = page.getByRole('dialog');
 
-    await lina.getByRole('button', { name: d.team.resetSecondFactor }).click();
+    const menu = await openRowMenu(lina, locale);
+    await expect(menu.getByRole('menuitem')).toHaveText([
+      d.team.changeRole,
+      d.team.resetSecondFactor,
+      d.team.deactivate,
+    ]);
+    await expectAccessible(page, 'the actions for a member');
+    // Asked and left without doing it: the focus is back where the question came from.
+    await menu.getByRole('menuitem', { name: d.team.deactivate }).click();
+    await dialog.getByRole('button', { name: d.teamConfirm.cancel }).click();
+    await expect(dialog).toBeHidden();
+    await expect(lina.getByRole('button')).toBeFocused();
+
+    await chooseInRow(lina, locale, d.team.resetSecondFactor);
     await expect(dialog).toContainText('Lina Example');
     await expectAccessibleAtBothWidths(page, 'resetting an authenticator app');
     await dialog.getByRole('button', { name: d.team.resetSecondFactor }).click();
@@ -971,18 +1000,21 @@ test.describe('the team (08 M03, W15)', () => {
     await expect(page.getByRole('status')).toContainText('Lina Example');
     await expect(lina).toContainText(d.team.secondFactorOff);
 
-    await lina.getByRole('button', { name: d.team.deactivate }).click();
+    await chooseInRow(lina, locale, d.team.deactivate);
     await dialog.getByRole('button', { name: d.team.deactivate }).click();
     await expect(dialog).toBeHidden();
     await expect(lina).toContainText(d.team.inactive);
     // The doctor's link goes with the access.
     await expect(lina).toContainText(d.team.notLinked);
 
-    await lina.getByRole('button', { name: d.team.reactivate }).click();
+    await chooseInRow(lina, locale, d.team.reactivate);
     await dialog.getByRole('button', { name: d.team.reactivate }).click();
     await expect(dialog).toBeHidden();
     await expect(lina).toContainText(d.team.active);
-    await expect(lina.getByRole('button', { name: d.team.changeRole })).toBeVisible();
+    await expect(
+      (await openRowMenu(lina, locale)).getByRole('menuitem', { name: d.team.changeRole }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
   test('keeps the team to practice management', async ({ page }, testInfo) => {

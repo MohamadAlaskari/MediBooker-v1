@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 import { CursorQueryDto } from '../../common/http/cursor-page.js';
+import type { StaffRole } from '../../generated/practice/enums.js';
+import { STAFF_ROLES } from '../staff/staff-roles.js';
 import {
   AUDIT_CATEGORIES,
   AUDIT_SUBJECT_KINDS,
@@ -11,8 +13,11 @@ import {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Who wrote a row: a member of the team, a patient with their own account, or an operator. */
-export const AUDIT_PERSON_KINDS = ['MEMBER', 'PATIENT', 'OPERATOR', 'UNKNOWN'] as const;
+/**
+ * Who wrote a row: a member of the team, someone from support during an access (M03 part 3b), a
+ * patient with their own account, or an operator.
+ */
+export const AUDIT_PERSON_KINDS = ['MEMBER', 'SUPPORT', 'PATIENT', 'OPERATOR', 'UNKNOWN'] as const;
 export type AuditPersonKind = (typeof AUDIT_PERSON_KINDS)[number];
 
 /**
@@ -56,6 +61,13 @@ export class AuditLogFilterDto {
   @IsUUID('all')
   readonly patientId?: string;
 
+  @ApiPropertyOptional({
+    description: 'True: only what people from support did, whoever they were (M03 part 3b)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly support?: boolean;
+
   @ApiPropertyOptional({ enum: AUDIT_CATEGORIES, description: 'A group of actions' })
   @IsOptional()
   @IsIn(AUDIT_CATEGORIES)
@@ -69,7 +81,12 @@ export class AuditPersonDto {
   @ApiProperty({ enum: AUDIT_PERSON_KINDS })
   readonly kind!: AuditPersonKind;
 
-  @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'For a member' })
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'For a member, and for support',
+  })
   readonly membershipId!: string | null;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'For a patient' })
@@ -82,8 +99,22 @@ export class AuditPersonDto {
   })
   readonly name!: string | null;
 
-  @ApiProperty({ type: String, nullable: true, description: "A member's address" })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The address of a member or of someone from support',
+  })
   readonly email!: string | null;
+
+  @ApiProperty({
+    enum: STAFF_ROLES,
+    nullable: true,
+    description: "A member's base role today; the log itself says when it changed",
+  })
+  readonly role!: StaffRole | null;
+
+  @ApiProperty({ description: 'Whether a member has practice management today' })
+  readonly managesPractice!: boolean;
 }
 
 /** What a row happened to; never what a visit was for (D18: no clinical content). */
@@ -131,6 +162,11 @@ export class AuditEventDto {
 
   @ApiProperty({ enum: AUDIT_CATEGORIES, nullable: true })
   readonly category!: AuditCategory | null;
+
+  @ApiProperty({
+    description: 'Marked as support: done under a support access, or a step of one',
+  })
+  readonly support!: boolean;
 
   @ApiProperty({ type: AuditPersonDto })
   readonly actor!: AuditPersonDto;
@@ -182,13 +218,22 @@ export class AuditExportRowDto {
   @ApiProperty({ enum: AUDIT_CATEGORIES, nullable: true })
   readonly category!: AuditCategory | null;
 
+  @ApiProperty({
+    description: 'Marked as support: done under a support access, or a step of one',
+  })
+  readonly support!: boolean;
+
   @ApiProperty({ enum: AUDIT_PERSON_KINDS })
   readonly actorKind!: AuditPersonKind;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   readonly actorMembershipId!: string | null;
 
-  @ApiProperty({ type: String, nullable: true, description: "A member's name; null otherwise" })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The name of a member or of someone from support; null otherwise',
+  })
   readonly actorName!: string | null;
 
   @ApiProperty({ enum: AUDIT_SUBJECT_KINDS })

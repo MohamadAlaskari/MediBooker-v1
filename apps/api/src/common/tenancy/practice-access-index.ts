@@ -9,6 +9,8 @@ export interface AccessChange {
   readonly userId: string;
   readonly capacity: PracticeCapacity;
   readonly active: boolean;
+  /** Only for support (M03 part 3b): the instant its access ends by itself, in ISO 8601. */
+  readonly expiresAt?: string | undefined;
 }
 
 /** A practice of an account, as `GET /me/practices` lists it. */
@@ -17,6 +19,13 @@ export interface AccessiblePractice {
   readonly slug: string | null;
   readonly name: unknown;
   readonly capacity: PracticeCapacity;
+}
+
+/** The rows that have not run out: a support access ends without anybody clearing its row. */
+export function notRunOut(now: Temporal.Instant): {
+  readonly OR: [{ readonly expiresAt: null }, { readonly expiresAt: { readonly gt: Date } }];
+} {
+  return { OR: [{ expiresAt: null }, { expiresAt: { gt: dbInstantOf(now) } }] };
 }
 
 /** Practices a person can still be pointed to: not those being removed. */
@@ -37,7 +46,7 @@ export class PracticeAccessIndex {
   /** The capacities of a person in a practice; empty: the answer is 404, and no client is opened. */
   async capacitiesOf(userId: string, practiceId: string): Promise<readonly PracticeCapacity[]> {
     const rows = await this.platform.practiceAccess.findMany({
-      where: { userId, practiceId, active: true },
+      where: { userId, practiceId, active: true, ...notRunOut(this.clock.now()) },
       select: { capacity: true },
     });
     return rows.map(({ capacity }) => capacity);
@@ -45,7 +54,12 @@ export class PracticeAccessIndex {
 
   async practicesOf(userId: string): Promise<readonly AccessiblePractice[]> {
     const rows = await this.platform.practiceAccess.findMany({
-      where: { userId, active: true, practice: { status: { in: [...LISTED_STATUSES] } } },
+      where: {
+        userId,
+        active: true,
+        ...notRunOut(this.clock.now()),
+        practice: { status: { in: [...LISTED_STATUSES] } },
+      },
       select: {
         capacity: true,
         practice: {
@@ -101,16 +115,19 @@ export class PracticeAccessIndex {
   async apply(
     practiceId: string,
     version: bigint,
-    { userId, capacity, active }: AccessChange,
+    { userId, capacity, active, expiresAt }: AccessChange,
   ): Promise<void> {
     const at = dbInstantOf(this.clock.now());
+    const until = expiresAt === undefined ? null : dbInstantOf(Temporal.Instant.from(expiresAt));
     await this.platform.$executeRaw`
       INSERT INTO practice_access
-        (user_id, practice_id, capacity, active, source_version, created_at, updated_at)
-      SELECT id, ${practiceId}::uuid, ${capacity}::practice_capacity, ${active}, ${version}, ${at}, ${at}
+        (user_id, practice_id, capacity, active, expires_at, source_version, created_at, updated_at)
+      SELECT id, ${practiceId}::uuid, ${capacity}::practice_capacity, ${active},
+        ${until}::timestamptz, ${version}, ${at}, ${at}
       FROM users WHERE id = ${userId}::uuid
       ON CONFLICT (user_id, practice_id, capacity) DO UPDATE
       SET active = EXCLUDED.active,
+          expires_at = EXCLUDED.expires_at,
           source_version = EXCLUDED.source_version,
           updated_at = EXCLUDED.updated_at
       WHERE practice_access.source_version < EXCLUDED.source_version`;

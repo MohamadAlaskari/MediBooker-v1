@@ -6,6 +6,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { problem, respond } from './answers.ts';
+import { handleAuditLog } from './audit-stub.ts';
 import { deskAccessOf, handleAccounts, ownerOf } from './auth-stub.ts';
 import { handleBooking, publicPracticeFor } from './booking-stub.ts';
 import { handleDeskBooking } from './desk-booking-stub.ts';
@@ -19,6 +20,7 @@ import { handleProfiles } from './profile-stub.ts';
 import { handleSchedule } from './schedule-stub.ts';
 import { handleSettings, installationFor } from './settings-stub.ts';
 import { handleSetup } from './setup-stub.ts';
+import { handleSupportAccess } from './support-access-stub.ts';
 import { handleTeam } from './team-stub.ts';
 
 const INSTALLATION_PATH = '/api/v1/public/installation';
@@ -116,6 +118,8 @@ function serve(slug: string, port: number): void {
     if (handleProfiles(pathname, request, response, access)) return;
     if (handleTeam(pathname, request, response, access)) return;
     if (handleInvitations(pathname, request, response, access)) return;
+    if (handleSupportAccess(pathname, searchParams, request, response, access)) return;
+    if (handleAuditLog(pathname, request, response, access)) return;
     if (handleAccounts(pathname, searchParams, request, response)) return;
     answerPublic(installation, pathname, request, response);
   }).listen(port, '127.0.0.1');

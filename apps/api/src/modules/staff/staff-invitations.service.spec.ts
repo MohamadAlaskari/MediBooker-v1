@@ -10,6 +10,7 @@ import type { IntegrationRelay } from '../../common/tenancy/integration-relay.js
 import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
+import type { Env } from '../../config/env.schema.js';
 import { hashPassword } from '../auth/domain/password.js';
 import type { SignInAttempts } from '../auth/sign-in-attempts.js';
 import type { PracticeNotifications } from '../notifications/practice-notifications.js';
@@ -20,6 +21,7 @@ import {
   MAX_OPEN_INVITATIONS,
   MAX_SENDS,
 } from './domain/invitation.rules.js';
+import { SUPPORT_AUDIT } from './domain/support-access.rules.js';
 import { INVITATION_AUDIT, StaffInvitations } from './staff-invitations.service.js';
 import { TEAM_AUDIT } from './team.service.js';
 
@@ -47,6 +49,8 @@ function tokenOf(id: string, version: number): string {
 
 interface InvitationRow {
   id: string;
+  kind: 'MEMBER' | 'SUPPORT';
+  supportAreas: ('SETTINGS' | 'DESK')[];
   email: string;
   role: 'STAFF' | 'DOCTOR';
   managesPractice: boolean;
@@ -68,12 +72,19 @@ interface MembershipRow {
   id: string;
   userId: string;
   status: 'ACTIVE' | 'DISABLED';
+  role: 'STAFF' | 'DOCTOR';
   managesPractice: boolean;
+  staffMemberId: string | null;
+  kind: 'MEMBER' | 'SUPPORT';
+  expiresAt: Date | null;
+  supportAreas: readonly string[];
 }
 
 function invitationOf(place: Partial<InvitationRow> = {}): InvitationRow {
   return {
     id: INVITATION,
+    kind: 'MEMBER',
+    supportAreas: [],
     email: 'sara@clinic.example',
     role: 'DOCTOR',
     managesPractice: false,
@@ -91,12 +102,42 @@ function invitationOf(place: Partial<InvitationRow> = {}): InvitationRow {
   };
 }
 
-const THE_MANAGER: MembershipRow = {
-  id: MANAGER,
-  userId: MANAGER_USER,
-  status: 'ACTIVE',
-  managesPractice: true,
-};
+/** A grant of support access for a day (ADR 0005 §9.4). */
+function grantOf(place: Partial<InvitationRow> = {}): InvitationRow {
+  return invitationOf({
+    kind: 'SUPPORT',
+    supportAreas: ['SETTINGS'],
+    role: 'STAFF',
+    staffMemberId: null,
+    expiresAt: new Date('2026-11-30T10:00:00Z'),
+    ...place,
+  });
+}
+
+/** The place Sara's account has in the practice already. */
+function saraAs(place: Partial<MembershipRow> = {}): MembershipRow {
+  return {
+    id: 'm1',
+    userId: SARA_ID,
+    status: 'ACTIVE',
+    role: 'STAFF',
+    managesPractice: false,
+    staffMemberId: null,
+    kind: 'MEMBER',
+    expiresAt: null,
+    supportAreas: [],
+    ...place,
+  };
+}
+
+const THE_MANAGER = saraAs({ id: MANAGER, userId: MANAGER_USER, managesPractice: true });
+/** What an access of support is while it runs, and what it leaves behind. */
+const RUNNING = {
+  kind: 'SUPPORT',
+  expiresAt: new Date('2026-11-29T10:00:01Z'),
+  supportAreas: ['DESK'],
+} as const;
+const RUN_OUT = { ...RUNNING, expiresAt: new Date('2026-11-29T10:00:00Z') } as const;
 
 function setUp({
   invitations = [invitationOf()],
@@ -108,6 +149,8 @@ function setUp({
   sent = { address: 0, practice: 0 },
   attempt = 'right',
   operatorJoinsAtInsert = false,
+  operatorTakesOver = false,
+  supportEnabled = true,
 }: {
   readonly invitations?: InvitationRow[];
   readonly accountEmail?: string | null;
@@ -119,6 +162,9 @@ function setUp({
   readonly attempt?: 'right' | 'wrong' | 'waiting' | 'none';
   /** The operator's command makes the account's membership at the moment of the insert. */
   readonly operatorJoinsAtInsert?: boolean;
+  /** The operator's command makes a member of what support left, just before it is replaced. */
+  readonly operatorTakesOver?: boolean;
+  readonly supportEnabled?: boolean;
 } = {}) {
   const rows = invitations;
   const byId = (id: string): InvitationRow | undefined => rows.find((row) => row.id === id);
@@ -144,24 +190,26 @@ function setUp({
         const doctor = values[1] as string | null;
         inserts.push(doctor);
         if (operatorJoinsAtInsert) {
-          memberships.push({
-            id: 'm-operator',
-            userId: SARA_ID,
-            status: 'ACTIVE',
-            managesPractice: false,
-          });
+          memberships.push(saraAs({ id: 'm-operator' }));
           return Promise.resolve([]);
         }
         if (memberships.some((member) => member.userId === SARA_ID)) return Promise.resolve([]);
         if (doctor !== null && doctorTaken) return Promise.resolve([]);
-        return Promise.resolve([
-          { id: doctor === null ? 'membership-plain' : 'membership-linked' },
-        ]);
+        const [, , role, managesPractice, kind, expiresAt, supportAreas] = values;
+        const joined = saraAs({
+          id: doctor === null ? 'membership-plain' : 'membership-linked',
+          staffMemberId: doctor,
+          ...({ role, managesPractice, kind, expiresAt, supportAreas } as Partial<MembershipRow>),
+        });
+        memberships.push(joined);
+        return Promise.resolve([{ id: joined.id }]);
       }
       return Promise.resolve([]);
     }),
     staffInvitation: {
-      findMany: vi.fn(() => Promise.resolve(rows.map((row) => ({ ...row })))),
+      findMany: vi.fn(({ where }: { where: { kind: string } }) =>
+        Promise.resolve(rows.filter(({ kind }) => kind === where.kind).map((row) => ({ ...row }))),
+      ),
       findFirst: vi.fn(({ where }: { where: { email: string } }) => {
         const open = rows.find(
           (row) => row.email === where.email && row.acceptedAt === null && row.revokedAt === null,
@@ -181,7 +229,15 @@ function setUp({
         ),
       ),
       create: vi.fn(({ data }: { data: InvitationRow }) => {
-        rows.push({ ...data, tokenVersion: 1, sendCount: 1, acceptedAt: null, revokedAt: null });
+        rows.push({
+          ...data,
+          kind: 'MEMBER',
+          supportAreas: [],
+          tokenVersion: 1,
+          sendCount: 1,
+          acceptedAt: null,
+          revokedAt: null,
+        });
         return Promise.resolve({});
       }),
       update: vi.fn(({ where, data }: { where: { id: string }; data: Partial<InvitationRow> }) => {
@@ -198,11 +254,24 @@ function setUp({
         return Promise.resolve(found === undefined ? null : { ...found });
       }),
       findUniqueOrThrow: vi.fn(({ where }: { where: { id: string } }) =>
-        Promise.resolve({
-          role: 'DOCTOR',
-          managesPractice: false,
-          staffMemberId: where.id === 'membership-linked' ? LINA : null,
-        }),
+        Promise.resolve({ ...memberships.find(({ id }) => id === where.id) }),
+      ),
+      updateMany: vi.fn(
+        ({
+          where,
+          data,
+        }: {
+          where: { id: string; kind: string };
+          data: Partial<MembershipRow>;
+        }) => {
+          const row = memberships.find(({ id }) => id === where.id);
+          if (row !== undefined && operatorTakesOver) {
+            Object.assign(row, { kind: 'MEMBER', managesPractice: true, expiresAt: null });
+          }
+          if (row?.kind !== where.kind) return Promise.resolve({ count: 0 });
+          Object.assign(row, data);
+          return Promise.resolve({ count: 1 });
+        },
       ),
     },
     practiceSettings: {
@@ -214,11 +283,12 @@ function setUp({
       }),
     },
     staffMember: {
-      findFirst: vi.fn(({ where }: { where: { id: string } }) =>
+      // With `membership: null` only a doctor no account is yet.
+      findFirst: vi.fn(({ where }: { where: { id: string; membership?: null } }) =>
         Promise.resolve(
-          where.id === LINA
-            ? { membership: doctorTaken ? { id: 'membership-other' } : null }
-            : null,
+          where.id !== LINA || (where.membership === null && doctorTaken)
+            ? null
+            : { id: LINA, membership: doctorTaken ? { id: 'membership-other' } : null },
         ),
       ),
       findMany: vi.fn(() =>
@@ -315,13 +385,20 @@ function setUp({
     outbox as unknown as PracticeOutbox,
     new FixedClock(NOW),
     cls,
+    { SUPPORT_ACCESS_ENABLED: supportEnabled } as Env,
   );
   const asManagement = <T>(work: () => Promise<T>) =>
     cls.run(() => {
       cls.set('practice', {
         practice: { id: PRACTICE, market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId: MANAGER, role: 'STAFF', managesPractice: true, providerId: null },
+        staff: {
+          membershipId: MANAGER,
+          role: 'STAFF',
+          managesPractice: true,
+          providerId: null,
+          support: null,
+        },
       });
       return work();
     });
@@ -339,6 +416,7 @@ function setUp({
   return {
     service,
     rows,
+    memberships,
     queries,
     inserts,
     practiceDb,
@@ -404,6 +482,44 @@ describe('StaffInvitations.list', () => {
   });
 });
 
+describe('a grant of support access is no invitation to the team (M03 part 3b)', () => {
+  it('is not in the list, and cannot be sent again or withdrawn there', async () => {
+    const { service, asManagement, actions } = setUp({ invitations: [grantOf()] });
+    await expect(service.list()).resolves.toMatchObject({ invitations: [] });
+    for (const route of [
+      () => service.resend(ACTOR, INVITATION, undefined),
+      () => service.revoke(ACTOR, INVITATION, undefined),
+    ]) {
+      await expect(asManagement<unknown>(route)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect(actions()).toEqual([]);
+  });
+
+  it('keeps its address only while it can be accepted', async () => {
+    const open = setUp({ invitations: [grantOf()] });
+    await expect(
+      open.asManagement(() => open.service.create(ACTOR, INVITE, undefined)),
+    ).rejects.toMatchObject({ code: 'ALREADY_INVITED' });
+    // One that ran out is closed at its end before anyone looks for an open one.
+    const [, closing] = open.queries.filter((sql) => !sql.includes('FOR SHARE'));
+    expect(closing).toContain('SET revoked_at = expires_at');
+  });
+
+  it('leaves no member behind: the address can be invited to the team once the access is over', async () => {
+    const invited = (place: Partial<MembershipRow>) => {
+      const { service, asManagement } = setUp({
+        invitations: [],
+        memberships: [THE_MANAGER, saraAs(place)],
+      });
+      return asManagement(() => service.create(ACTOR, INVITE, undefined));
+    };
+    await expect(invited(RUNNING)).rejects.toMatchObject({ code: 'ALREADY_A_MEMBER' });
+    for (const over of [RUN_OUT, { ...RUNNING, status: 'DISABLED' as const }]) {
+      await expect(invited(over)).resolves.toMatchObject({ email: 'sara@clinic.example' });
+    }
+  });
+});
+
 describe('StaffInvitations.create', () => {
   it('invites an address in lower case for seven days, queues E09 and tells the outbox', async () => {
     const { service, asManagement, rows, notifications, outbox, actions, queries } = setUp({
@@ -451,10 +567,7 @@ describe('StaffInvitations.create', () => {
   it('refuses a member, an open invitation of the address and more than the cap', async () => {
     const member = setUp({
       invitations: [],
-      memberships: [
-        THE_MANAGER,
-        { id: 'm1', userId: SARA_ID, status: 'DISABLED', managesPractice: false },
-      ],
+      memberships: [THE_MANAGER, saraAs({ status: 'DISABLED' })],
     });
     await expect(
       member.asManagement(() => member.service.create(ACTOR, INVITE, undefined)),
@@ -548,10 +661,7 @@ describe('StaffInvitations.resend', () => {
       busy.asManagement(() => busy.service.resend(ACTOR, INVITATION, undefined)),
     ).rejects.toMatchObject({ code: 'INVITATION_LIMIT_REACHED' });
     const member = setUp({
-      memberships: [
-        THE_MANAGER,
-        { id: 'm1', userId: SARA_ID, status: 'ACTIVE', managesPractice: false },
-      ],
+      memberships: [THE_MANAGER, saraAs()],
     });
     await expect(
       member.asManagement(() => member.service.resend(ACTOR, INVITATION, undefined)),
@@ -611,7 +721,13 @@ describe('StaffInvitations.accept', () => {
       9n,
       expect.objectContaining({ active: true }),
     );
-    expect(membership).toEqual({ role: 'DOCTOR', managesPractice: false, providerId: LINA });
+    expect(membership).toEqual({
+      role: 'DOCTOR',
+      managesPractice: false,
+      providerId: LINA,
+      capabilities: ['MEMBER', 'TEAM'],
+      support: null,
+    });
   });
 
   it('leaves a confirmed address and its sign-ins as they are, and clears the failed sign-ins', async () => {
@@ -639,10 +755,7 @@ describe('StaffInvitations.accept', () => {
 
   it('keeps an active member as it is, also one the operator made at the same moment', async () => {
     const active = setUp({
-      memberships: [
-        THE_MANAGER,
-        { id: 'm1', userId: SARA_ID, status: 'ACTIVE', managesPractice: false },
-      ],
+      memberships: [THE_MANAGER, saraAs()],
     });
     await active.accept();
     expect(active.relay.recordAccessChange).not.toHaveBeenCalled();
@@ -659,13 +772,135 @@ describe('StaffInvitations.accept', () => {
 
   it('refuses a deactivated member before anything changes (409)', async () => {
     const disabled = setUp({
-      memberships: [
-        THE_MANAGER,
-        { id: 'm1', userId: SARA_ID, status: 'DISABLED', managesPractice: false },
-      ],
+      memberships: [THE_MANAGER, saraAs({ status: 'DISABLED' })],
     });
     await expect(disabled.accept()).rejects.toMatchObject({ code: 'ALREADY_A_MEMBER' });
     expect(disabled.platformDb.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('opens what a grant of support names, until its end, and joins nobody to the team', async () => {
+    const { accept, rows, relay, memberships, audit } = setUp({
+      invitations: [grantOf()],
+      confirmed: true,
+    });
+    await expect(accept()).resolves.toMatchObject({
+      role: 'STAFF',
+      managesPractice: false,
+      providerId: null,
+      capabilities: ['MEMBER', 'HOURS', 'SETTINGS'],
+      support: {
+        endsAt: '2026-11-30T10:00:00Z',
+        areas: ['SETTINGS'],
+        timeZone: 'Asia/Riyadh',
+        numberingSystem: 'arab',
+        hourCycle: 'h12',
+      },
+    });
+    expect(memberships.at(-1)).toMatchObject({
+      kind: 'SUPPORT',
+      expiresAt: new Date('2026-11-30T10:00:00Z'),
+      supportAreas: ['SETTINGS'],
+      managesPractice: false,
+    });
+    expect(rows[0]).toMatchObject({ acceptedById: SARA_ID, membershipId: 'membership-plain' });
+    // The index row ends by itself as well.
+    const change = {
+      userId: SARA_ID,
+      capacity: 'STAFF',
+      active: true,
+      expiresAt: '2026-11-30T10:00:00Z',
+    };
+    expect(relay.recordAccessChange).toHaveBeenCalledWith(change);
+    expect(relay.applyNow).toHaveBeenCalledWith(PRACTICE, 9n, change);
+    expect(audit.record.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          action: SUPPORT_AUDIT.accept,
+          subjectId: INVITATION,
+          support: true,
+        }),
+      ],
+    ]);
+  });
+
+  it('ends every other sign-in where support is involved, also of a confirmed account', async () => {
+    for (const setup of [
+      setUp({ invitations: [grantOf()], confirmed: true }),
+      setUp({ memberships: [THE_MANAGER, saraAs(RUN_OUT)], confirmed: true }),
+    ]) {
+      await setup.accept();
+      expect(setup.platformDb.session.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: SARA_ID, revokedAt: null, familyId: { not: 'family-of-this-sign-in' } },
+        }),
+      );
+      expect(setup.platformDb.user.updateMany).not.toHaveBeenCalled();
+      expect(setup.platformAudit.record).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a grant of support for anyone on the team, and while another access runs (409)', async () => {
+    for (const place of [{}, { status: 'DISABLED' as const }, RUNNING]) {
+      const { accept, platformDb, relay } = setUp({
+        invitations: [grantOf()],
+        memberships: [THE_MANAGER, saraAs(place)],
+      });
+      await expect(accept()).rejects.toMatchObject({ code: 'ALREADY_A_MEMBER' });
+      expect(platformDb.user.updateMany).not.toHaveBeenCalled();
+      expect(relay.recordAccessChange).not.toHaveBeenCalled();
+    }
+    // The operator took the person into the team while the request waited.
+    const raced = setUp({ invitations: [grantOf()], operatorJoinsAtInsert: true });
+    await expect(raced.accept()).rejects.toMatchObject({ code: 'ALREADY_A_MEMBER' });
+    expect(raced.rows[0]?.acceptedAt).toBeNull();
+  });
+
+  it('makes what an access of before left the next access of support, or a place on the team', async () => {
+    const again = setUp({
+      invitations: [grantOf()],
+      memberships: [THE_MANAGER, saraAs({ ...RUNNING, status: 'DISABLED' })],
+    });
+    await expect(again.accept()).resolves.toMatchObject({ support: { areas: ['SETTINGS'] } });
+    expect(again.inserts).toEqual([]);
+    expect(again.memberships.at(-1)).toMatchObject({ id: 'm1', status: 'ACTIVE' });
+    expect(again.actions()).toEqual([SUPPORT_AUDIT.accept]);
+
+    const joins = setUp({ memberships: [THE_MANAGER, saraAs(RUN_OUT)] });
+    await expect(joins.accept()).resolves.toMatchObject({ providerId: LINA, support: null });
+    expect(joins.memberships.at(-1)).toMatchObject({
+      id: 'm1',
+      kind: 'MEMBER',
+      role: 'DOCTOR',
+      expiresAt: null,
+      supportAreas: [],
+    });
+    expect(joins.relay.recordAccessChange).toHaveBeenCalledWith({
+      userId: SARA_ID,
+      capacity: 'STAFF',
+      active: true,
+    });
+    expect(joins.actions()).toEqual([
+      INVITATION_AUDIT.join,
+      TEAM_AUDIT.link,
+      INVITATION_AUDIT.accept,
+    ]);
+
+    // The doctor it names is another account by now.
+    const taken = setUp({ memberships: [THE_MANAGER, saraAs(RUN_OUT)], doctorTaken: true });
+    await expect(taken.accept()).resolves.toMatchObject({ providerId: null, support: null });
+    expect(taken.actions()).toEqual([INVITATION_AUDIT.join, INVITATION_AUDIT.accept]);
+  });
+
+  it('leaves what the operator’s command made of it at the same moment (409)', async () => {
+    const raced = setUp({
+      invitations: [grantOf()],
+      memberships: [THE_MANAGER, saraAs({ ...RUNNING, status: 'DISABLED' })],
+      operatorTakesOver: true,
+    });
+    await expect(raced.accept()).rejects.toMatchObject({ code: 'ALREADY_A_MEMBER' });
+    expect(raced.memberships.at(-1)).toMatchObject({ kind: 'MEMBER', managesPractice: true });
+    expect(raced.rows[0]?.acceptedAt).toBeNull();
+    expect(raced.relay.recordAccessChange).not.toHaveBeenCalled();
   });
 
   it('asks for the password: a wrong one, none to count and a waiting account are INVALID_CREDENTIALS', async () => {
@@ -716,6 +951,18 @@ describe('StaffInvitations.accept', () => {
         token: tokenOf(INVITATION, 1),
       },
       { name: 'its inviter left the team', setup: inviterGone, token: tokenOf(INVITATION, 1) },
+      {
+        name: 'a grant of support where the installation allows none',
+        setup: setUp({ invitations: [grantOf()], supportEnabled: false }),
+        token: tokenOf(INVITATION, 1),
+      },
+      {
+        name: 'a grant of support that ran out',
+        setup: setUp({
+          invitations: [grantOf({ expiresAt: new Date('2026-11-29T10:00:00Z') })],
+        }),
+        token: tokenOf(INVITATION, 1),
+      },
       {
         name: 'its inviter lost management',
         setup: inviterDemoted,

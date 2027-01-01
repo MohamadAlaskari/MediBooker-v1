@@ -7,7 +7,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ChangeTeamRoleDto, TeamDoctorDto, TeamMemberDto } from '@medibooker/api-client';
 import { bodyOf, problem, respond } from './answers.ts';
-import { PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
+import { can, PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
+import { supportMembersOf } from './support-access-stub.ts';
 
 /** A second doctor of the stub practice, whom no account is yet. */
 const OTHER_DOCTOR_ID = '70000000-0000-4000-8000-000000000002';
@@ -111,6 +112,7 @@ function memberOf(team: Team, row: Row): TeamMemberDto {
     active: row.active,
     secondFactor: row.secondFactor,
     doctor: row.doctorId === null ? null : doctorOf(team, row.doctorId),
+    supportEndsAt: null,
     you: row.id === team.you,
   };
 }
@@ -174,7 +176,7 @@ export function handleTeam(
     problem(response, who.refusal);
     return true;
   }
-  if (!who.managesPractice) {
+  if (!can(who, 'MANAGEMENT')) {
     problem(response, 'FORBIDDEN');
     return true;
   }
@@ -182,7 +184,7 @@ export function handleTeam(
   if (membershipId === undefined) {
     if (request.method === 'GET') {
       respond(response, 200, {
-        members: team.rows.map((row) => memberOf(team, row)),
+        members: [...team.rows.map((row) => memberOf(team, row)), ...supportMembersOf(who.email)],
         doctors: [...DOCTOR_NAMES.keys()].map((doctorId) => doctorOf(team, doctorId)),
       });
     } else problem(response, 'NOT_FOUND');

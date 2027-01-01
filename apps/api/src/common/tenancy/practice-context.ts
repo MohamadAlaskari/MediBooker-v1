@@ -1,9 +1,15 @@
 import type { ClsService } from 'nestjs-cls';
-import type { StaffRole } from '../../generated/practice/enums.js';
+import type { StaffRole, SupportArea } from '../../generated/practice/enums.js';
 import type { RequestContext } from '../context/request-context.js';
 import type { PracticeLease } from './practice-client.js';
 import { PracticeContextMissingError } from './practice-errors.js';
 import type { PracticeListing, ResolvedPractice } from './practice-route.js';
+
+/** What practice management opened for someone from support, and until when (ADR 0005 §9.4). */
+export interface SupportStanding {
+  readonly endsAt: Temporal.Instant;
+  readonly areas: readonly SupportArea[];
+}
 
 /** The caller's membership on a staff route, as the practice database says now (A04, D17). */
 export interface StaffMembership {
@@ -13,6 +19,8 @@ export interface StaffMembership {
   readonly managesPractice: boolean;
   /** The doctor this account is (M04): a doctor without planning changes only its own hours. */
   readonly providerId: string | null;
+  /** Only for someone from support (M03 part 3b); null for a member of the team. */
+  readonly support: SupportStanding | null;
 }
 
 /**

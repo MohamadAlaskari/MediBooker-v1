@@ -8,15 +8,23 @@ import * as zod from 'zod';
 
 
 /**
- * @summary The own role in this practice and whether it manages it, for the dashboard; MFA_REQUIRED without a second factor
+ * @summary The own role in this practice and what it may do, for the dashboard; for support also until when; MFA_REQUIRED without a second factor
  */
 export const GetMyMembershipParams = zod.object({
   "practiceId": zod.uuid()
 })
 
 export const GetMyMembershipResponse = zod.object({
+  "capabilities": zod.array(zod.enum(['MEMBER', 'TEAM', 'PLANNING', 'HOURS', 'SETTINGS', 'MANAGEMENT']).describe('What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log')).describe('What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log'),
   "managesPractice": zod.boolean().describe('Practice management (D17): services, the team, settings, exports, the audit log'),
   "providerId": zod.uuid().nullable().describe('The doctor this account is: a doctor changes only its own working hours (M04)'),
-  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill')
+  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill'),
+  "support": zod.union([zod.object({
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('From then on every request is a 404'),
+  "hourCycle": zod.string().describe('The practice\'s hour cycle'),
+  "numberingSystem": zod.string().describe('The practice\'s digits'),
+  "timeZone": zod.string().describe('The practice\'s IANA time zone')
+}),zod.null()]).describe('Only for someone from support whom practice management let in for a time')
 })
 

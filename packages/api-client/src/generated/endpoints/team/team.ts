@@ -34,6 +34,7 @@ import type {
   DoctorProfileInputDto,
   DoctorProfilePatchDto,
   DoctorProfilesDto,
+  GrantSupportAccessDto,
   MembershipDto,
   MyPublicProfileDto,
   PhotoAgreementDto,
@@ -41,6 +42,8 @@ import type {
   PublicProfileDecisionDto,
   StaffInvitationDto,
   StaffInvitationsDto,
+  SupportAccessDto,
+  SupportGrantDto,
   TeamDto,
   TeamMemberDto
 } from '../../model';
@@ -2074,4 +2077,342 @@ export const useResetTeamSecondFactor = <TError = ErrorType<ProblemDetailsDto>,
         TContext
       > => {
       return useMutation(getResetTeamSecondFactorMutationOptions(options), queryClient);
+    }
+    export const getListSupportAccessUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/support-access`
+}
+
+/**
+ * @summary The support accesses of the practice; practice management only
+ */
+export const listSupportAccess = async (practiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<SupportAccessDto> => {
+
+  return apiFetch<SupportAccessDto>(getListSupportAccessUrl(practiceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSupportAccessQueryKey = (practiceId: string,) => {
+    return [
+    `/api/v1/practices/${practiceId}/support-access`
+    ] as const;
+    }
+
+
+export const getListSupportAccessQueryOptions = <TData = Awaited<ReturnType<typeof listSupportAccess>>, TError = ErrorType<ProblemDetailsDto>>(practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSupportAccessQueryKey(practiceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportAccess>>> = ({ signal }) => listSupportAccess(practiceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: practiceId !== null && practiceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSupportAccessQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportAccess>>>
+export type ListSupportAccessQueryError = ErrorType<ProblemDetailsDto>
+
+
+export function useListSupportAccess<TData = Awaited<ReturnType<typeof listSupportAccess>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportAccess>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSupportAccess<TData = Awaited<ReturnType<typeof listSupportAccess>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportAccess>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSupportAccess<TData = Awaited<ReturnType<typeof listSupportAccess>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The support accesses of the practice; practice management only
+ */
+
+export function useListSupportAccess<TData = Awaited<ReturnType<typeof listSupportAccess>>, TError = ErrorType<ProblemDetailsDto>>(
+ practiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAccess>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSupportAccessQueryOptions(practiceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGrantSupportAccessUrl = (practiceId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/support-access`
+}
+
+/**
+ * @summary Lets someone from support in for a time and sends E16; SUPPORT_ACCESS_DISABLED, ALREADY_A_MEMBER, ALREADY_INVITED (also for a running access) and INVITATION_LIMIT_REACHED refuse it
+ */
+export const grantSupportAccess = async (practiceId: string,
+    grantSupportAccessDto: GrantSupportAccessDto, options?: Parameters<typeof apiFetch>[1]): Promise<SupportGrantDto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<SupportGrantDto>(getGrantSupportAccessUrl(practiceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(grantSupportAccessDto)
+  }
+);}
+
+
+
+
+
+export const getGrantSupportAccessMutationKey = () => ['grantSupportAccess'] as const;
+
+export const getGrantSupportAccessMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantSupportAccess>>, TError,GrantSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantSupportAccess>>, TError,GrantSupportAccessMutationVariables, TContext> => {
+
+const mutationKey = getGrantSupportAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantSupportAccess>>, GrantSupportAccessMutationVariables> = (props) => {
+          const {practiceId,data} = props ?? {};
+
+          return  grantSupportAccess(practiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantSupportAccessMutationResult = NonNullable<Awaited<ReturnType<typeof grantSupportAccess>>>
+    export type GrantSupportAccessMutationBody = GrantSupportAccessDto
+    export type GrantSupportAccessMutationError = ErrorType<ProblemDetailsDto>
+    export type GrantSupportAccessMutationVariables = {practiceId: string;data: GrantSupportAccessDto}
+
+    /**
+ * @summary Lets someone from support in for a time and sends E16; SUPPORT_ACCESS_DISABLED, ALREADY_A_MEMBER, ALREADY_INVITED (also for a running access) and INVITATION_LIMIT_REACHED refuse it
+ */
+export const useGrantSupportAccess = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantSupportAccess>>, TError,GrantSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof grantSupportAccess>>,
+        TError,
+        GrantSupportAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGrantSupportAccessMutationOptions(options), queryClient);
+    }
+    export const getEndSupportAccessUrl = (practiceId: string,
+    grantId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/support-access/${grantId}/end`
+}
+
+/**
+ * @summary Ends a support access at once, with every session of its account, or withdraws one nobody accepted yet; once more changes nothing
+ */
+export const endSupportAccess = async (practiceId: string,
+    grantId: string, options?: Parameters<typeof apiFetch>[1]): Promise<SupportGrantDto> => {
+
+  return apiFetch<SupportGrantDto>(getEndSupportAccessUrl(practiceId,grantId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndSupportAccessMutationKey = () => ['endSupportAccess'] as const;
+
+export const getEndSupportAccessMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endSupportAccess>>, TError,EndSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endSupportAccess>>, TError,EndSupportAccessMutationVariables, TContext> => {
+
+const mutationKey = getEndSupportAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endSupportAccess>>, EndSupportAccessMutationVariables> = (props) => {
+          const {practiceId,grantId} = props ?? {};
+
+          return  endSupportAccess(practiceId,grantId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndSupportAccessMutationResult = NonNullable<Awaited<ReturnType<typeof endSupportAccess>>>
+
+    export type EndSupportAccessMutationError = ErrorType<ProblemDetailsDto>
+    export type EndSupportAccessMutationVariables = {practiceId: string;grantId: string}
+
+    /**
+ * @summary Ends a support access at once, with every session of its account, or withdraws one nobody accepted yet; once more changes nothing
+ */
+export const useEndSupportAccess = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endSupportAccess>>, TError,EndSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endSupportAccess>>,
+        TError,
+        EndSupportAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndSupportAccessMutationOptions(options), queryClient);
+    }
+    export const getResendSupportAccessUrl = (practiceId: string,
+    grantId: string,) => {
+
+
+
+
+  return `/api/v1/practices/${practiceId}/support-access/${grantId}/resend`
+}
+
+/**
+ * @summary Sends the e-mail of a grant nobody accepted yet again, with a new link; its end does not move
+ */
+export const resendSupportAccess = async (practiceId: string,
+    grantId: string, options?: Parameters<typeof apiFetch>[1]): Promise<SupportGrantDto> => {
+
+  return apiFetch<SupportGrantDto>(getResendSupportAccessUrl(practiceId,grantId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendSupportAccessMutationKey = () => ['resendSupportAccess'] as const;
+
+export const getResendSupportAccessMutationOptions = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendSupportAccess>>, TError,ResendSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendSupportAccess>>, TError,ResendSupportAccessMutationVariables, TContext> => {
+
+const mutationKey = getResendSupportAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendSupportAccess>>, ResendSupportAccessMutationVariables> = (props) => {
+          const {practiceId,grantId} = props ?? {};
+
+          return  resendSupportAccess(practiceId,grantId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendSupportAccessMutationResult = NonNullable<Awaited<ReturnType<typeof resendSupportAccess>>>
+
+    export type ResendSupportAccessMutationError = ErrorType<ProblemDetailsDto>
+    export type ResendSupportAccessMutationVariables = {practiceId: string;grantId: string}
+
+    /**
+ * @summary Sends the e-mail of a grant nobody accepted yet again, with a new link; its end does not move
+ */
+export const useResendSupportAccess = <TError = ErrorType<ProblemDetailsDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendSupportAccess>>, TError,ResendSupportAccessMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendSupportAccess>>,
+        TError,
+        ResendSupportAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendSupportAccessMutationOptions(options), queryClient);
     }

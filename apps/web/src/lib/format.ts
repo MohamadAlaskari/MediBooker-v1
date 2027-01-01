@@ -42,6 +42,14 @@ export interface PracticeFormat {
   readonly instantHour: (instant: string) => number;
   /** The wall-clock time of an instant in the practice's zone as `09:30`, for sorting and matching. */
   readonly instantClock: (instant: string) => string;
+  /** When something was or will be, short: "3 Dec, 18:00". */
+  readonly moment: (instant: string) => string;
+  /** The same where the year is not clear: "3 Dec 2026, 18:00". */
+  readonly momentWithYear: (instant: string) => string;
+  /** The same as a person would mark it in a calendar: "Thu, 3 Dec 2026, 18:00". */
+  readonly momentWithWeekday: (instant: string) => string;
+  /** The days from one date to another, both included: "26 Nov – 2 Dec 2026". */
+  readonly dayRange: (from: string, to: string) => string;
   readonly number: (value: number) => string;
   /** Language codes as one sentence part: "Arabic and English". */
   readonly languages: (codes: readonly string[]) => string;
@@ -94,6 +102,12 @@ export function practiceFormat(locale: string, settings: PracticeFormatSettings)
     hourCycle: 'h23',
     timeZone,
   });
+  const moment: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    hour,
+    minute: '2-digit',
+  };
   return {
     clock: (wallClock) => inUtc({ hour, minute: '2-digit' }).format(utcClock(wallClock)),
     weekday: (isoWeekday) =>
@@ -119,6 +133,15 @@ export function practiceFormat(locale: string, settings: PracticeFormatSettings)
     instantDate: (instant) => isoDateInZone.format(new Date(instant)),
     instantHour: (instant) => Number(hourInZone.format(new Date(instant))),
     instantClock: (instant) => clockInZone.format(new Date(instant)),
+    moment: (instant) => inZone(moment).format(new Date(instant)),
+    momentWithYear: (instant) => inZone({ ...moment, year: 'numeric' }).format(new Date(instant)),
+    momentWithWeekday: (instant) =>
+      inZone({ ...moment, year: 'numeric', weekday: 'short' }).format(new Date(instant)),
+    dayRange: (from, to) =>
+      inUtc({ day: 'numeric', month: 'short', year: 'numeric' }).formatRange(
+        utcDate(from),
+        utcDate(to),
+      ),
     number: (value) => new Intl.NumberFormat(formatting).format(value),
     languages: (codes) => {
       const names = new Intl.DisplayNames([locale], { type: 'language' });

@@ -6,9 +6,11 @@
  * MANAGE also practice management, with NOMANAGE without it, and without either as it was; with a
  * doctor id the doctor it is (M04). Only the e-mail: the practice team with practice management, the
  * first manager before anyone in the practice can give a role. NONE ends the membership and every
- * session of the account. Nothing takes practice management from the last active member who has it
- * (LAST_PRACTICE_MANAGER). One JSON line with the result and never the address; exit 1 when nothing
- * changed. Reads the environment of the API, like main.ts.
+ * session of the account, a support access too. Nothing takes practice management from the last
+ * active member who has it (LAST_PRACTICE_MANAGER), and while someone has it nobody from support
+ * gets a role here: they are invited, as anybody else (SUPPORT_NEEDS_INVITATION). One JSON line with
+ * the result and never the address; exit 1 when nothing changed. Reads the environment of the API,
+ * like main.ts.
  */
 import { userInfo } from 'node:os';
 import { NestFactory } from '@nestjs/core';

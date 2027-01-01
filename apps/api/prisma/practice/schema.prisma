@@ -545,11 +545,14 @@ model AuditEvent {
   subjectId String?  @map("subject_id") @db.Uuid
   /// class: personal (keyed hash with a key of this practice, ADR 0005 §4.8)
   ipHash    String?  @map("ip_hash")
+  /// class: personal (done under a support access, or its grant, acceptance or end: M03 part 3b)
+  support   Boolean  @default(false)
 
   @@index([subjectId])
-  // W18 (D18): newest first, and narrowed to one person.
+  // W18 (D18): newest first, and narrowed to one person or to support.
   @@index([at(sort: Desc), id(sort: Desc)])
   @@index([actor, at(sort: Desc)])
+  @@index([at(sort: Desc), id(sort: Desc)], map: "audit_events_support_idx", where: raw("support"))
   @@map("audit_events")
 }
 
@@ -649,8 +652,27 @@ enum MembershipStatus {
   @@map("membership_status")
 }
 
-/// Who works in this practice (A04, ADR 0005 §1.1). The platform's membership index follows this
-/// table through the integration outbox; this table decides.
+/// A member of the team, or someone from support whom practice management let in for a time
+/// (M03 part 3b, ADR 0005 §9.4).
+enum MembershipKind {
+  MEMBER
+  SUPPORT
+
+  @@map("membership_kind")
+}
+
+/// What practice management opens for support (M03 part 3b).
+enum SupportArea {
+  /// Services, opening hours, the practice page, its look and the general settings: no patient data
+  SETTINGS
+  /// What the practice team works with: calendar, appointments and patients
+  DESK
+
+  @@map("support_area")
+}
+
+/// Who works in this practice (A04, ADR 0005 §1.1), and who from support may look in for a time. The
+/// platform's membership index follows this table through the integration outbox; this table decides.
 model Membership {
   /// class: personal
   id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -664,6 +686,12 @@ model Membership {
   managesPractice Boolean          @default(false) @map("manages_practice")
   /// class: personal
   status          MembershipStatus @default(ACTIVE)
+  /// class: personal (SUPPORT: never a manager, never a doctor; CHECK in the migration)
+  kind            MembershipKind   @default(MEMBER)
+  /// class: personal (only for SUPPORT: from then on the row counts as absent)
+  expiresAt       DateTime?        @map("expires_at") @db.Timestamptz(3)
+  /// class: personal (only for SUPPORT: what practice management opened)
+  supportAreas    SupportArea[]    @default([]) @map("support_areas")
   /// class: personal
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   /// class: personal
@@ -679,7 +707,7 @@ model Membership {
 /// Which e-mail a row of the practice's notification outbox sends (ADR 0005 §1.2). N01 adds the
 /// appointment e-mails.
 enum NotificationTemplate {
-  /// E09: practice management invited a person to the team (M03 part 2)
+  /// E09: practice management invited a person to the team (M03 part 2); E16 for support
   STAFF_INVITATION
 
   @@map("notification_template")
@@ -697,40 +725,53 @@ enum NotificationStatus {
 /// An invitation to the team (E09, M03 part 2): practice management names an address, a base role,
 /// practice management, and for a doctor the doctor; the person accepts it signed in with that
 /// address. The link's token is derived when the e-mail is sent and stored nowhere: the row holds its
-/// hash, and a resend makes a new one.
+/// hash, and a resend makes a new one. One of the kind SUPPORT is the grant of a support access (E16,
+/// M03 part 3b): its end is the access's own, and the row stays as its history.
 model StaffInvitation {
   /// class: personal
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// class: personal (trimmed and in lower case; CHECK in the migration)
   email           String
   /// class: personal
   role            StaffRole
   /// class: personal
-  managesPractice Boolean   @default(false) @map("manages_practice")
+  managesPractice Boolean        @default(false) @map("manages_practice")
   /// class: personal (only for DOCTOR: the doctor the account will be; CHECK in the migration)
-  staffMemberId   String?   @map("staff_member_id") @db.Uuid
+  staffMemberId   String?        @map("staff_member_id") @db.Uuid
   /// class: public (the language of the e-mail)
   locale          String
   /// class: secret (SHA-256 of the link's token)
-  tokenHash       String    @unique(map: "staff_invitations_token_hash_key") @map("token_hash")
+  tokenHash       String         @unique(map: "staff_invitations_token_hash_key") @map("token_hash")
   /// class: public (each resend counts up: the link of an older one stops working)
-  tokenVersion    Int       @default(1) @map("token_version")
+  tokenVersion    Int            @default(1) @map("token_version")
   /// class: public (how often it was sent; capped)
-  sendCount       Int       @default(1) @map("send_count") @db.SmallInt
+  sendCount       Int            @default(1) @map("send_count") @db.SmallInt
   /// class: personal (the account of practice management that invited)
-  invitedById     String    @map("invited_by_id") @db.Uuid
+  invitedById     String         @map("invited_by_id") @db.Uuid
   /// class: personal
-  createdAt       DateTime  @map("created_at") @db.Timestamptz(3)
-  /// class: personal (seven days after its last send)
-  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime       @map("created_at") @db.Timestamptz(3)
+  /// class: personal (seven days after its last send; for SUPPORT the end of the access, which a
+  /// resend does not move, at most 72 hours after the grant; CHECK in the migration)
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(3)
   /// class: personal
-  acceptedAt      DateTime? @map("accepted_at") @db.Timestamptz(3)
+  acceptedAt      DateTime?      @map("accepted_at") @db.Timestamptz(3)
   /// class: personal (the account that accepted it)
-  acceptedById    String?   @map("accepted_by_id") @db.Uuid
+  acceptedById    String?        @map("accepted_by_id") @db.Uuid
   /// class: personal (the membership it made or found)
-  membershipId    String?   @map("membership_id") @db.Uuid
+  membershipId    String?        @map("membership_id") @db.Uuid
   /// class: personal (practice management withdrew it)
-  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedAt       DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  /// class: personal
+  kind            MembershipKind @default(MEMBER)
+  /// class: health (only for SUPPORT: why, in words that should name no patient and might; sealed
+  /// with this practice's data key, bound to this row)
+  reasonEncrypted String?        @map("reason_encrypted")
+  /// class: personal (only for SUPPORT: what it opens)
+  supportAreas    SupportArea[]  @default([]) @map("support_areas")
+  /// class: personal (only for SUPPORT: the accepted access was ended before its time)
+  endedAt         DateTime?      @map("ended_at") @db.Timestamptz(3)
+  /// class: personal (only for SUPPORT: the account that withdrew or ended it; null for the operator)
+  endedById       String?        @map("ended_by_id") @db.Uuid
 
   staffMember   StaffMember?         @relation(fields: [staffMemberId], references: [id], onDelete: SetNull)
   membership    Membership?          @relation(fields: [membershipId], references: [id], onDelete: SetNull)

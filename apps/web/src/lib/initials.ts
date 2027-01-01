@@ -24,6 +24,12 @@ export function initialsOf(firstName: string, lastName: string, locale: string):
     .join(ZERO_WIDTH_NON_JOINER);
 }
 
+/** The same for a name in one piece, as the API names a person: its first word and its last. */
+export function fullNameInitialsOf(name: string, locale: string): string {
+  const [first = '', ...others] = name.trim().split(/\s+/u);
+  return initialsOf(first, others.at(-1) ?? '', locale);
+}
+
 /** The letters of an account that carries no name, from its address: "nour.khalil@…" gives NK. */
 export function emailInitialsOf(email: string, locale: string): string {
   const [address = ''] = email.split('@');

@@ -18,14 +18,16 @@ import { negotiateLocale, textFor } from '../public-practice/domain/locale.js';
 import type { OutboxResult } from './account-outbox.js';
 import { LEASE_MINUTES, nextAttemptAfter } from './domain/outbox.rules.js';
 import { EmailSender } from './email-sender.js';
+import { canWrite, WRITING_FALLBACK } from './practice-writing.js';
 import { renderStaffInvitationEmail } from './staff-invitation-email.js';
+import { renderSupportInvitationEmail } from './support-invitation-email.js';
 
 const BATCH_SIZE = 20;
 const CONCURRENCY = 4;
 
 /**
- * Sends the queued e-mails of each practice (ADR 0005 §1.2): E09 now, the appointment e-mails with
- * N01. A run takes one practice's due rows with `FOR UPDATE SKIP LOCKED` and a lease in one short
+ * Sends the queued e-mails of each practice (ADR 0005 §1.2): E09, and E16 for a grant of support
+ * access, now; the appointment e-mails with N01. A run takes one practice's due rows with `FOR UPDATE SKIP LOCKED` and a lease in one short
  * statement, then sends outside any transaction, as the account outbox does: several instances share
  * the work, and a run that dies leaves rows that come back when the lease ends. A change kicks its
  * practice after its commit; a sweep of every practice each RELAY_POLL_SECONDS takes what a failure,
@@ -150,6 +152,7 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
         staffInvitation: {
           select: {
             id: true,
+            kind: true,
             email: true,
             locale: true,
             tokenVersion: true,
@@ -164,9 +167,11 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
     const now = this.clock.now();
     const invitation = row.staffInvitation;
     // A link that cannot work helps nobody: the invitation was accepted, withdrawn, has run out, or
-    // was sent again with a newer token, whose own e-mail is queued.
+    // was sent again with a newer token, whose own e-mail is queued; or it is for support, which the
+    // installation allows no more.
     const gone =
       invitation?.acceptedAt !== null ||
+      (invitation.kind === 'SUPPORT' && !this.env.SUPPORT_ACCESS_ENABLED) ||
       invitation.revokedAt !== null ||
       Temporal.Instant.compare(instantOf(invitation.expiresAt), now) <= 0 ||
       invitation.tokenVersion !== row.tokenVersion;
@@ -175,13 +180,20 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
       return false;
     }
     try {
-      const { supportedLocales, defaultLocale } = await db.practiceSettings.findUniqueOrThrow({
-        where: { id: 1 },
-        select: { supportedLocales: true, defaultLocale: true },
-      });
+      const { supportedLocales, defaultLocale, ...writing } =
+        await db.practiceSettings.findUniqueOrThrow({
+          where: { id: 1 },
+          select: {
+            supportedLocales: true,
+            defaultLocale: true,
+            timeZone: true,
+            numberingSystem: true,
+            hourCycle: true,
+          },
+        });
       // The practice may have given up the language since it invited (M01).
       const locale = negotiateLocale(invitation.locale, supportedLocales, defaultLocale);
-      const email = renderStaffInvitationEmail({
+      const parts = {
         locale,
         webUrl: this.env.PUBLIC_WEB_URL,
         practiceId,
@@ -191,7 +203,15 @@ export class PracticeOutbox implements OnApplicationBootstrap, OnApplicationShut
           invitation.tokenVersion,
         ),
         practiceName: await this.practiceNameIn(practiceId, locale, defaultLocale),
-      });
+      };
+      const email =
+        invitation.kind === 'SUPPORT'
+          ? renderSupportInvitationEmail({
+              ...parts,
+              endsAt: instantOf(invitation.expiresAt),
+              writing: canWrite(writing) ? writing : WRITING_FALLBACK,
+            })
+          : renderStaffInvitationEmail(parts);
       await this.sender.send({ to: invitation.email, ...email });
       await db.notificationOutbox.updateMany({
         where: { id },

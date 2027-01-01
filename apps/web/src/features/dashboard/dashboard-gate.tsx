@@ -16,9 +16,10 @@ import { FormError, useFocusOnArrival } from '../auth/form-parts';
 import { useSessionChangeElsewhere } from '../auth/sign-out-button';
 import { useWaitOut, WaitNote } from '../auth/wait-out';
 import { DashboardShell } from './dashboard-shell';
-import { DeskContext, PracticeFrameContext } from './desk-context';
+import { DeskContext, deskOf, PracticeFrameContext } from './desk-context';
 import { IdleSignOut } from './idle-sign-out';
 import { NoAccess, Notice } from './notice';
+import { SupportEnded, useEndOfSupport } from './support-access';
 import { TwoFactorSetup } from './two-factor-setup';
 import { usePictureRecovery } from './use-picture-recovery';
 
@@ -86,8 +87,9 @@ function SecondFactorNeeded({ onEnabled }: { readonly onEnabled: () => void }): 
 
 /**
  * The way into the practice dashboard (A04, M05): the API says whether this person is on the team of
- * the installation's practice and in which role, and only then does anything of the practice load.
- * Before that, the frame of the account pages: setting up the second factor, or no access.
+ * the installation's practice and what they may do there, and only then does anything of the practice
+ * load. Before that, the frame of the account pages: setting up the second factor, or no access; and
+ * after a support access its end (M03 part 3b).
  */
 export function DashboardGate({
   installation,
@@ -113,11 +115,33 @@ export function DashboardGate({
   const practiceId = practice?.id;
   useSessionChangeElsewhere();
   usePictureRecovery();
+  // A support access that ended stays ended on this page: no later answer, also not a refusal for
+  // another reason, brings the practice back, and nothing asks any more.
+  const [isOver, setOver] = useState(false);
   const membership = useGetMyMembership(practiceId ?? '', {
-    query: { enabled: practiceId !== undefined, retry: false },
+    query: { enabled: practiceId !== undefined && !isOver, retry: false },
   });
+  const ask = (): void => {
+    void membership.refetch();
+  };
+  const support = membership.data?.support ?? null;
+  // FORBIDDEN is the answer to someone who is a patient here too.
+  const isNoMember =
+    isApiError(membership.error, 'NOT_FOUND') || isApiError(membership.error, 'FORBIDDEN');
+  if (support !== null && isNoMember && !isOver) setOver(true);
+  useEndOfSupport(
+    isOver ? undefined : support?.endsAt,
+    Math.max(membership.dataUpdatedAt, membership.errorUpdatedAt),
+    ask,
+  );
+  if (isOver) {
+    return (
+      <AuthShell practice={practice}>
+        <SupportEnded />
+      </AuthShell>
+    );
+  }
   if (practice !== undefined && membership.data !== undefined) {
-    const { role, managesPractice, providerId } = membership.data;
     const refresh = async (): Promise<void> => {
       try {
         setKnown(installationOf(await getInstallation({ 'Accept-Language': locale })));
@@ -126,27 +150,12 @@ export function DashboardGate({
       }
     };
     return (
-      <DeskContext.Provider value={{ practiceId: practice.id, role, managesPractice, providerId }}>
+      <DeskContext.Provider value={deskOf(practice.id, membership.data)}>
         <PracticeFrameContext.Provider value={{ practice, refresh }}>
-          {hasFrame ? (
-            <DashboardShell
-              practice={practice}
-              role={role}
-              managesPractice={managesPractice}
-              hasProfile={providerId !== null}
-            >
-              {children}
-            </DashboardShell>
-          ) : (
-            children
-          )}
+          {hasFrame ? <DashboardShell practice={practice}>{children}</DashboardShell> : children}
         </PracticeFrameContext.Provider>
-        <IdleSignOut
-          onActive={() => {
-            // Asks again whether this person is on the team, which also refreshes the session.
-            void membership.refetch();
-          }}
-        />
+        {/* Asks again whether this person is on the team, which also refreshes the session. */}
+        <IdleSignOut onActive={ask} />
       </DeskContext.Provider>
     );
   }
@@ -159,17 +168,10 @@ export function DashboardGate({
       return <p className="text-body-default">{t('noPractice')}</p>;
     }
     if (membership.isPending) return <Loading />;
-    const { error } = membership;
-    if (isApiError(error, 'MFA_REQUIRED')) {
-      return (
-        <SecondFactorNeeded
-          onEnabled={() => {
-            void membership.refetch();
-          }}
-        />
-      );
+    if (isApiError(membership.error, 'MFA_REQUIRED')) {
+      return <SecondFactorNeeded onEnabled={ask} />;
     }
-    if (isApiError(error, 'NOT_FOUND') || isApiError(error, 'FORBIDDEN')) return <NoAccess />;
+    if (isNoMember) return <NoAccess />;
     return <NoAnswer query={membership} />;
   }
 }

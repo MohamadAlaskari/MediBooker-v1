@@ -41,6 +41,15 @@ export class TeamMemberDto {
   @ApiProperty({ description: 'Practice management (D17)' })
   readonly managesPractice!: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it',
+  })
+  readonly supportEndsAt!: string | null;
+
   @ApiProperty({ description: 'False: deactivated, without access to the team pages' })
   readonly active!: boolean;
 

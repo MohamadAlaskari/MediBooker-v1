@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { InjectTransactionHost } from '@nestjs-cls/transactional';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { PinoLogger } from 'nestjs-pino';
 import type { RequestContext } from '../../common/context/request-context.js';
@@ -19,9 +19,15 @@ import { requirePracticeContext } from '../../common/tenancy/practice-context.js
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import type { Revocation } from '../../common/tenancy/revocation-journal.js';
 import { Clock } from '../../common/time/clock.js';
-import { dbInstantOf } from '../../common/time/convert.js';
+import { dbInstantOf, instantOf } from '../../common/time/convert.js';
+import { ENV } from '../../config/env.module.js';
+import type { Env } from '../../config/env.schema.js';
 import type { AccountNotificationTemplate } from '../../generated/platform/enums.js';
-import type { MembershipStatus, StaffRole } from '../../generated/practice/enums.js';
+import type {
+  MembershipKind,
+  MembershipStatus,
+  StaffRole,
+} from '../../generated/practice/enums.js';
 import { AccountNotifications } from '../notifications/account-notifications.js';
 import { endConsentOf, type Revoked } from './consent-end.js';
 import { requireStillManaging } from './management-lock.js';
@@ -60,6 +66,8 @@ interface Member {
   readonly managesPractice: boolean;
   readonly status: MembershipStatus;
   readonly staffMemberId: string | null;
+  readonly kind: MembershipKind;
+  readonly expiresAt: Date | null;
 }
 
 const MEMBER = {
@@ -69,7 +77,12 @@ const MEMBER = {
   managesPractice: true,
   status: true,
   staffMemberId: true,
+  kind: true,
+  expiresAt: true,
 } as const;
+
+/** The account of a member, for its sessions and its e-mails. */
+type MemberAccount = Pick<Member, 'id' | 'userId'>;
 
 interface DoctorName {
   readonly title: string | null;
@@ -108,6 +121,10 @@ interface RevocationEvent {
  * management too; the last person with it keeps it and stays active. Each change is audited in the
  * practice's log, and the person is told by e-mail, without a link and without the role (E13 to
  * E15). What ends access or the authenticator app also ends every session of the account.
+ *
+ * The list also names who from support may look in now, and until when (M03 part 3b). Nothing else
+ * here is about them: such a membership has no role to change and answers 404, and only
+ * `SupportAccess` ends it.
  */
 @Injectable()
 export class Team {
@@ -122,6 +139,7 @@ export class Team {
     private readonly clock: Clock,
     private readonly cls: ClsService<RequestContext>,
     private readonly logger: PinoLogger,
+    @Inject(ENV) private readonly env: Env,
   ) {
     logger.setContext(Team.name);
   }
@@ -129,6 +147,21 @@ export class Team {
   async list(actor: Actor): Promise<TeamDto> {
     const db = this.practiceTx.tx;
     const members = await db.membership.findMany({
+      where: {
+        OR: [
+          { kind: 'MEMBER' },
+          // An access of support that is over belongs to its history, not to the team.
+          ...(this.env.SUPPORT_ACCESS_ENABLED
+            ? [
+                {
+                  kind: 'SUPPORT' as const,
+                  status: 'ACTIVE' as const,
+                  expiresAt: { gt: dbInstantOf(this.clock.now()) },
+                },
+              ]
+            : []),
+        ],
+      },
       select: MEMBER,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
@@ -173,6 +206,7 @@ export class Team {
         email: account.email,
         role: member.role,
         managesPractice: member.managesPractice,
+        supportEndsAt: member.expiresAt === null ? null : instantOf(member.expiresAt).toString(),
         active: member.status === 'ACTIVE',
         secondFactor: account.totpEnabledAt !== null,
         doctor:
@@ -337,7 +371,7 @@ export class Team {
     const { practice } = requirePracticeContext(this.cls);
     if (!isUuid(membershipId)) throw new DomainException('NOT_FOUND');
     const before = await this.practiceTx.tx.membership.findUnique({
-      where: { id: membershipId },
+      where: { id: membershipId, kind: 'MEMBER' },
       select: MEMBER,
     });
     if (before === null) throw new DomainException('NOT_FOUND');
@@ -386,7 +420,7 @@ export class Team {
     const { practice } = requirePracticeContext(this.cls);
     if (!isUuid(membershipId)) throw new DomainException('NOT_FOUND');
     const member = await this.practiceTx.tx.membership.findUnique({
-      where: { id: membershipId },
+      where: { id: membershipId, kind: 'MEMBER' },
       select: MEMBER,
     });
     if (member === null) throw new DomainException('NOT_FOUND');
@@ -453,7 +487,7 @@ export class Team {
 
   /**
    * The member, and every active manager, locked in one order: two changes at once count each
-   * other, and the last manager cannot leave through a gap between them (D17).
+   * other, and the last manager cannot leave through a gap between them (D17). Support is no member.
    */
   private async lockedMember(membershipId: string): Promise<Member> {
     const db = this.practiceTx.tx;
@@ -466,7 +500,10 @@ export class Team {
       WHERE id = ${membershipId}::uuid OR id = ${callerId}::uuid
         OR (manages_practice AND status = 'ACTIVE')
       ORDER BY id FOR UPDATE`;
-    const member = await db.membership.findUnique({ where: { id: membershipId }, select: MEMBER });
+    const member = await db.membership.findUnique({
+      where: { id: membershipId, kind: 'MEMBER' },
+      select: MEMBER,
+    });
     if (member === null) throw new DomainException('NOT_FOUND');
     // Another manager may have taken the caller's management away since the request began.
     if (caller !== undefined) await requireStillManaging(this.practiceTx, caller.membershipId);
@@ -504,9 +541,10 @@ export class Team {
    * After the practice's change has committed, which already ends the team's pages for the person:
    * every session of the account ends too, and the person is told (E14). A failure here leaves the
    * change in force, is logged, and is the answer: the page does not say the sessions ended, and a
-   * session that lives on ends at the latest when the access comes back (reactivate).
+   * session that lives on ends at the latest when the access comes back (reactivate, and for support
+   * the next acceptance).
    */
-  private async endSessions(actor: Actor, member: Member): Promise<void> {
+  async endSessions(actor: Actor, member: MemberAccount): Promise<void> {
     try {
       await this.platformTx.withTransaction(async () => {
         await this.revokeSessionsOf(actor, member.userId);
@@ -538,7 +576,7 @@ export class Team {
   }
 
   /** E13, after the change has committed; a failure leaves the change in force, and is logged. */
-  private async tell(member: Member, template: AccountNotificationTemplate): Promise<void> {
+  private async tell(member: MemberAccount, template: AccountNotificationTemplate): Promise<void> {
     try {
       await this.platformTx.withTransaction(() => this.enqueueIfConfirmed(member, template));
     } catch (error) {
@@ -551,7 +589,7 @@ export class Team {
    * member, template and hour (NOTICE_WINDOW_MS).
    */
   private async enqueueIfConfirmed(
-    member: Member,
+    member: MemberAccount,
     template: AccountNotificationTemplate,
   ): Promise<void> {
     const user = await this.platformTx.tx.user.findUnique({

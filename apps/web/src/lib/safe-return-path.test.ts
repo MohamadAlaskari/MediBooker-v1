@@ -62,12 +62,19 @@ describe('the way back to an invitation (M03 part 2)', () => {
     expect(isInvitationPath(undefined)).toBe(false);
   });
 
+  it('keeps that an invitation is for support (M03 part 3b)', () => {
+    expect(safeReturnPath(`${INVITATION}&kind=support`)).toBe(`${INVITATION}&kind=support`);
+    expect(isInvitationPath(`${INVITATION}&kind=support`)).toBe(true);
+  });
+
   it.each([
     `/ar/staff-invitation#token=Abc&practice=${PRACTICE}`,
     `/ar/staff-invitation#practice=${PRACTICE}&token=Abc&next=//evil.example`,
     `/ar/staff-invitation#practice=${PRACTICE.toUpperCase()}&token=Abc`,
     `/ar/staff-invitation#practice=${PRACTICE}&token=`,
     `/ar/staff-invitation#practice=${PRACTICE}&token=a%2Fb`,
+    `/ar/staff-invitation#practice=${PRACTICE}&token=Abc&kind=other`,
+    `/ar/staff-invitation#practice=${PRACTICE}&token=Abc&kind=support&kind=support`,
     `/ar/book#practice=${PRACTICE}&token=Abc`,
     `/fr/staff-invitation#practice=${PRACTICE}&token=Abc`,
     `//evil.example/staff-invitation#practice=${PRACTICE}&token=Abc`,

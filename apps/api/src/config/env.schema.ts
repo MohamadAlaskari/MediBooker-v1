@@ -279,6 +279,11 @@ const envObject = z.object({
   OUTBOX_POLL_SECONDS: integer(0, 3600).default(5),
   // B01: how often the relay visits every practice for the membership index; 0 turns it off (tests).
   RELAY_POLL_SECONDS: integer(0, 3600).default(900),
+  // M03 part 3b (ADR 0005 §9.4, D8.4): whether practice management may let someone from support in
+  // for a time, and for how long at most. Off by default: off, nothing is granted and no access that
+  // was granted before works. The 72 hours are also a CHECK of the practice database.
+  SUPPORT_ACCESS_ENABLED: strictBoolean().default(false),
+  SUPPORT_ACCESS_MAX_HOURS: integer(1, 72).default(72),
   // F09: where files live (ADR 0015). Unset: every storage call fails with NOT_CONFIGURED. Not
   // required anywhere yet: R02 requires it in production when files become part of the product.
   STORAGE_PROVIDER: z.enum(['azure']).optional(),

@@ -127,7 +127,7 @@ export function AppointmentsPage(): ReactNode {
     <>
       <header className="mb-6 flex flex-wrap items-end gap-4">
         <div className="me-auto min-w-0">
-          <p className="text-body-default text-text-secondary">
+          <p className="text-body-small text-text-secondary">
             {data === undefined || format === undefined
               ? String.fromCodePoint(0xa0)
               : t('range', { from: format.day(data.from), to: format.day(data.to) })}
@@ -216,7 +216,7 @@ export function AppointmentsPage(): ReactNode {
       </p>
       <section
         aria-label={t('title')}
-        className="rounded-lg border border-border-subtle bg-bg-surface"
+        className="overflow-clip rounded-lg border border-border-subtle bg-bg-surface"
       >
         {data === undefined || format === undefined ? (
           list.isPending ? (
@@ -230,9 +230,8 @@ export function AppointmentsPage(): ReactNode {
           )
         ) : (
           <>
-            <div className="pt-4" />
             {data.items.length === 0 ? (
-              <p className="px-5 pb-5 text-body-default text-text-secondary">{t('empty')}</p>
+              <p className="p-5 text-body-default text-text-secondary">{t('empty')}</p>
             ) : (
               <AppointmentTable
                 groups={byDay(data.items, format, (date) =>

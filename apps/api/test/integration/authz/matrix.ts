@@ -36,6 +36,11 @@ export const AUTHZ_MATRIX: Readonly<Record<string, { readonly account: number }>
   resendStaffInvitation: { account: 403 },
   revokeStaffInvitation: { account: 403 },
   acceptStaffInvitation: { account: 404 },
+  // Temporary access for support (M03 part 3b, ADR 0005 §9.4): practice management only.
+  listSupportAccess: { account: 403 },
+  grantSupportAccess: { account: 403 },
+  resendSupportAccess: { account: 403 },
+  endSupportAccess: { account: 403 },
   // The doctors' profiles and one's own consent (M03 part 2b): MFA_REQUIRED before anything else.
   listDoctorProfiles: { account: 403 },
   createDoctorProfile: { account: 403 },

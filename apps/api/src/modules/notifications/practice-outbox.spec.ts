@@ -14,6 +14,7 @@ const PRACTICE = '00000000-0000-4000-8000-0000000000aa';
 
 interface Invitation {
   id: string;
+  kind: 'MEMBER' | 'SUPPORT';
   email: string;
   locale: string;
   tokenVersion: number;
@@ -25,6 +26,7 @@ interface Invitation {
 function invitationOf(place: Partial<Invitation> = {}): Invitation {
   return {
     id: 'invitation-1',
+    kind: 'MEMBER',
     email: 'sara@clinic.example',
     locale: 'en',
     tokenVersion: 1,
@@ -39,6 +41,8 @@ function setUp({
   rows = [{ id: 'row-1', attempts: 1, tokenVersion: 1, invitation: invitationOf() }],
   practiceName = { en: 'Al Noor Medical Center' },
   languages = { supportedLocales: ['ar', 'en'], defaultLocale: 'ar' },
+  timeZone = 'Asia/Riyadh',
+  supportEnabled = true,
   poll = 5,
 }: {
   readonly rows?: {
@@ -49,11 +53,17 @@ function setUp({
   }[];
   readonly practiceName?: unknown;
   readonly languages?: { readonly supportedLocales: string[]; readonly defaultLocale: string };
+  readonly timeZone?: string;
+  readonly supportEnabled?: boolean;
   readonly poll?: number;
 } = {}) {
   const updates: { id: string; data: Record<string, unknown> }[] = [];
   const db = {
-    practiceSettings: { findUniqueOrThrow: vi.fn(() => Promise.resolve(languages)) },
+    practiceSettings: {
+      findUniqueOrThrow: vi.fn(() =>
+        Promise.resolve({ ...languages, timeZone, numberingSystem: 'latn', hourCycle: 'h23' }),
+      ),
+    },
     $queryRaw: vi.fn(() => Promise.resolve(rows.map(({ id, attempts }) => ({ id, attempts })))),
     notificationOutbox: {
       findUnique: vi.fn(({ where }: { where: { id: string } }) => {
@@ -105,6 +115,7 @@ function setUp({
     OUTBOX_POLL_SECONDS: poll,
     RELAY_POLL_SECONDS: 900,
     PUBLIC_WEB_URL: 'https://practice.example',
+    SUPPORT_ACCESS_ENABLED: supportEnabled,
   } as unknown as Env;
   const outbox = new PracticeOutbox(
     { tx: db } as unknown as PracticeTransactionHost,
@@ -177,6 +188,33 @@ describe('PracticeOutbox', () => {
       'FAILED',
       'FAILED',
     ]);
+  });
+
+  describe('with a grant of support access (E16)', () => {
+    const grant = {
+      id: 'row-1',
+      attempts: 1,
+      tokenVersion: 1,
+      invitation: invitationOf({ kind: 'SUPPORT', expiresAt: new Date('2026-12-01T10:00:00Z') }),
+    };
+
+    it('says when it ends in the zone of the practice, or in UTC where that cannot be written', async () => {
+      const { outbox, sent } = setUp({ rows: [grant] });
+      await outbox.processDue(PRACTICE);
+      expect(sent[0]?.subject).toContain('Support access to');
+      expect(sent[0]?.text).toContain('Tuesday, December 1, 2026 at 13:00 at the latest');
+      expect(sent[0]?.text).toContain('&token=token-invitation-1-1&kind=support');
+      const broken = setUp({ rows: [grant], timeZone: 'Mars/Olympus_Mons' });
+      await broken.outbox.processDue(PRACTICE);
+      expect(broken.sent[0]?.text).toContain('Tuesday, December 1, 2026 at 10:00 at the latest');
+    });
+
+    it('sends nothing where the installation allows no support access any more', async () => {
+      const { outbox, sent, updates } = setUp({ rows: [grant], supportEnabled: false });
+      await expect(outbox.processDue(PRACTICE)).resolves.toEqual({ succeeded: 0, failed: 1 });
+      expect(sent).toEqual([]);
+      expect(updates).toEqual([{ id: 'row-1', data: { status: 'FAILED' } }]);
+    });
   });
 
   it('tries a failed send again later, and gives up after the last attempt', async () => {

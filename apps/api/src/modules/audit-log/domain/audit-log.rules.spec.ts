@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUDIT_CATEGORIES,
   categoryOf,
+  isBySupport,
   isPatientSelfAction,
   parsePosition,
   positionOf,
@@ -17,6 +18,7 @@ describe('the groups of the audit log (W18)', () => {
     ['patient.read', 'PATIENT'],
     ['appointment.cancel_by_practice', 'APPOINTMENT'],
     ['staff.invitation.create', 'TEAM'],
+    ['staff.support.grant', 'TEAM'],
     ['opening_hours.replace', 'SCHEDULE'],
     ['special_day.delete', 'SCHEDULE'],
     ['working_hours.replace', 'SCHEDULE'],
@@ -65,6 +67,7 @@ describe('what a row happened to', () => {
     ['audit.read', 'PATIENT'],
     ['appointment.list', 'APPOINTMENT'],
     ['staff.invitation.accept', 'INVITATION'],
+    ['staff.support.accept', 'INVITATION'],
     ['staff.deactivate', 'MEMBERSHIP'],
     ['staff.join', 'MEMBERSHIP'],
     ['service.update', 'SERVICE'],
@@ -79,6 +82,20 @@ describe('a patient acting for themselves', () => {
   it('is the patient for the actions of the portal, the team member for the others', () => {
     expect(isPatientSelfAction('appointment.book')).toBe(true);
     expect(isPatientSelfAction('appointment.book_by_practice')).toBe(false);
+  });
+});
+
+describe('what support did (ADR 0005 §9.4)', () => {
+  it.each([
+    ['patient.read', true],
+    ['staff.support.accept', true],
+    ['staff.support.grant', false],
+    ['staff.support.resend', false],
+    ['staff.support.withdraw', false],
+    ['staff.support.end', false],
+  ])('%s, marked: %s', (action, expected) => {
+    expect(isBySupport({ action, support: true })).toBe(expected);
+    expect(isBySupport({ action, support: false })).toBe(false);
   });
 });
 

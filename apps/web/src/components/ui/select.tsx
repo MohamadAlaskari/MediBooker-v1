@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   Button as ButtonPrimitive,
@@ -27,24 +27,39 @@ export function Select<T extends object>({
     <SelectPrimitive
       data-slot="select"
       // React Aria's hidden select is fixed to the window at -1 px, which in a right-to-left page is
-      // one pixel of sideways scrolling. Here it stays inside this box.
-      className={cn('w-full min-w-0 [contain:layout]', className)}
+      // one pixel of sideways scrolling. Here it stays inside this box. As a column its label is as
+      // high as that of a text field, and the two stand level in one row.
+      className={cn('flex w-full min-w-0 flex-col [contain:layout]', className)}
       {...props}
     />
   );
 }
 
-export function SelectTrigger({ className }: { readonly className?: string }): ReactNode {
+export function SelectTrigger({
+  className,
+  Icon,
+}: {
+  readonly className?: string;
+  /** What the field is about, before its value. */
+  readonly Icon?: LucideIcon;
+}): ReactNode {
   return (
     <ButtonPrimitive
       data-slot="select-trigger"
       className={cn(
         'flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-bg-surface px-4 text-start text-body-default text-text-primary data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-border-focus data-[hovered]:bg-bg-subtle',
+        'data-[disabled]:border-border-default data-[disabled]:bg-bg-disabled data-[disabled]:text-text-disabled',
         className,
       )}
     >
+      {Icon === undefined ? null : (
+        <Icon aria-hidden className="pointer-events-none size-5 shrink-0 text-icon-secondary" />
+      )}
       <SelectValuePrimitive data-slot="select-value" className="min-w-0 flex-1 truncate" />
-      <ChevronDownIcon aria-hidden className="pointer-events-none size-5 text-icon-secondary" />
+      <ChevronDownIcon
+        aria-hidden
+        className="pointer-events-none size-5 shrink-0 text-icon-secondary"
+      />
     </ButtonPrimitive>
   );
 }

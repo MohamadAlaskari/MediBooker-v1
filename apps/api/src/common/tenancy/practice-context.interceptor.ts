@@ -3,6 +3,7 @@ import {
   type CallHandler,
   type ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
   type NestInterceptor,
   NotFoundException,
@@ -12,16 +13,21 @@ import {
 import { ClsService } from 'nestjs-cls';
 import { PinoLogger } from 'nestjs-pino';
 import { type Observable, catchError, finalize, throwError } from 'rxjs';
+import { ENV } from '../../config/env.module.js';
+import type { Env } from '../../config/env.schema.js';
 import type { RequestContext } from '../context/request-context.js';
 import { isUuid } from '../context/request-id.js';
 import { isConnectionFailure, isDatabaseBusy } from '../database/prisma-errors.js';
 import { DomainException } from '../errors/domain.exception.js';
 import { bindLogFields } from '../logging/bind-log-fields.js';
 import { type Actor, AMR_ONE_TIME_CODE } from '../security/actor.js';
+import { Clock } from '../time/clock.js';
+import { instantOf } from '../time/convert.js';
 import type { PracticeCapacity } from '../../generated/platform/enums.js';
+import type { SupportArea } from '../../generated/practice/enums.js';
 import { PracticeAccessIndex } from './practice-access-index.js';
 import type { PracticeLease } from './practice-client.js';
-import type { StaffMembership } from './practice-context.js';
+import type { StaffMembership, SupportStanding } from './practice-context.js';
 import { PracticeConnectionManager } from './practice-connection-manager.js';
 import { PRACTICE_RETRY_AFTER_SECONDS, PracticeUnavailableError } from './practice-errors.js';
 import { PracticeResolver, type SlugResolution } from './practice-resolver.js';
@@ -77,7 +83,8 @@ interface PracticeScopedRequest {
  * A `{ staff: capability }` route needs a sign-in with both factors first (`MFA_REQUIRED`, whatever
  * the index says), then a STAFF index row, and then an active membership in the practice database,
  * whose base role and practice management give the capability it names (`staff-capability.ts`, D17):
- * otherwise 403.
+ * otherwise 403. A membership of support counts only while the installation allows support access and
+ * it has not run out, whatever the index says (ADR 0005 §9.4): after that it is absent, 404.
  *
  * An `{ invitation: 'staff' }` route needs a signed-in caller and a practice that serves signed-in
  * requests, published or not; the registry check comes before any client, and the handler answers
@@ -96,6 +103,8 @@ export class PracticeContextInterceptor implements NestInterceptor {
     private readonly index: PracticeAccessIndex,
     private readonly cls: ClsService<RequestContext>,
     private readonly logger: PinoLogger,
+    private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
   ) {
     logger.setContext(PracticeContextInterceptor.name);
   }
@@ -208,18 +217,44 @@ export class PracticeContextInterceptor implements NestInterceptor {
   ): Promise<StaffMembership> {
     const membership = await lease.client.membership.findFirst({
       where: { userId: this.actor().userId, status: 'ACTIVE' },
-      select: { id: true, role: true, managesPractice: true, staffMemberId: true },
+      select: {
+        id: true,
+        role: true,
+        managesPractice: true,
+        staffMemberId: true,
+        kind: true,
+        expiresAt: true,
+        supportAreas: true,
+      },
     });
     if (membership === null) throw new NotFoundException();
-    if (capability === undefined || !hasCapability(capability, membership)) {
-      throw new ForbiddenException();
-    }
-    return {
+    const standing: StaffMembership = {
       membershipId: membership.id,
       role: membership.role,
       managesPractice: membership.managesPractice,
       providerId: membership.staffMemberId,
+      support:
+        membership.kind === 'SUPPORT'
+          ? this.supportOf(membership.expiresAt, membership.supportAreas)
+          : null,
     };
+    if (capability === undefined || !hasCapability(capability, standing)) {
+      throw new ForbiddenException();
+    }
+    return standing;
+  }
+
+  /** What support may still do here: nothing once it ran out, or the installation forbids it. */
+  private supportOf(expiresAt: Date | null, areas: readonly SupportArea[]): SupportStanding {
+    const endsAt = expiresAt === null ? undefined : instantOf(expiresAt);
+    if (
+      !this.env.SUPPORT_ACCESS_ENABLED ||
+      endsAt === undefined ||
+      Temporal.Instant.compare(endsAt, this.clock.now()) <= 0
+    ) {
+      throw new NotFoundException();
+    }
+    return { endsAt, areas };
   }
 
   /** The practice database decides: without a profile there, the index row was stale. */

@@ -17,4 +17,6 @@ export interface AuditEventDto {
   category: AuditEventDtoCategory;
   id: string;
   subject: AuditSubjectDto;
+  /** Marked as support: done under a support access, or a step of one */
+  support: boolean;
 }

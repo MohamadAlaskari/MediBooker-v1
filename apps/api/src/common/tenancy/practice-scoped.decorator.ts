@@ -16,8 +16,8 @@ export type PracticeScope = 'id' | 'slug' | 'installation';
  * account, on a published practice, to create its own patient profile. `account`: a signed-in
  * account with a confirmed address, on a published practice, without a row there (B07: the free
  * times); signing up asks for no proof of the address, so without one it would be public. `staff`:
- * an active membership of the practice with this capability (D17: `team`, `planning` or
- * `management`), and a sign-in with both factors (A04). `invitation`: a signed-in account, on a
+ * an active membership of the practice with this capability (`staff-capability.ts`, D17), and a
+ * sign-in with both factors (A04). `invitation`: a signed-in account, on a
  * practice that serves signed-in requests, published or not (M03 part 2): the handler checks the
  * token and the invited address in the practice's database and answers every failure with the same
  * 404; only a route that ends in `-invitations/accept` may name it (architecture test). A route names

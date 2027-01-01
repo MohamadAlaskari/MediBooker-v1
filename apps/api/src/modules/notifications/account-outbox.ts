@@ -18,7 +18,8 @@ import {
   renderAccountEmail,
   type AccountEmailDetails,
 } from './account-email.js';
-import { InstallationPractice, type PracticeWriting } from './installation-practice.js';
+import { InstallationPractice } from './installation-practice.js';
+import type { PracticeWriting } from './practice-writing.js';
 import { LEASE_MINUTES, nextAttemptAfter } from './domain/outbox.rules.js';
 import { EmailSender } from './email-sender.js';
 

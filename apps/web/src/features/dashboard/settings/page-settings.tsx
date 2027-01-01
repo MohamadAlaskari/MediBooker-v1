@@ -25,7 +25,7 @@ import { TextAreaField, TextField } from '@/components/ui/text-field';
 import { initialsOf } from '@/lib/initials';
 import { FormError } from '../../auth/form-parts';
 import { textIn } from '../../portal/appointment-view';
-import { useDesk, usePracticeFrame } from '../desk-context';
+import { can, useDesk, usePracticeFrame } from '../desk-context';
 import { agreedPhotoOf, doctorNameOf, listingOf } from '../doctor-profile-view';
 import { useInvalidatePractice } from '../setup-parts';
 import { oneLine } from '../written-texts';
@@ -34,7 +34,7 @@ import { PracticePictures } from './practice-pictures';
 import { SaveBar } from './save-bar';
 import {
   LanguageTabs,
-  ManagementOnly,
+  OnlyFor,
   OpenPracticePage,
   PreviewPracticePage,
   SettingsCard,
@@ -86,7 +86,10 @@ function Publication({
   readonly onIncomplete: (missing: readonly LegalLink[]) => string;
 }): ReactNode {
   const t = useTranslations('dashboard.page');
-  const { practiceId } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
+  // What everybody sees changes with it: practice management keeps it to itself (M03 part 3b).
+  const mayPublish = can(desk, 'MANAGEMENT');
   const { refresh } = usePracticeFrame();
   const queryClient = useQueryClient();
   const invalidate = useInvalidatePractice();
@@ -160,49 +163,59 @@ function Publication({
               <Copy aria-hidden />
             )}
           </Button>
-          <DialogTrigger
-            isOpen={isOpen}
-            onOpenChange={(open) => {
-              if (open && publishes && missing.length > 0) {
-                tell(onIncomplete(missing), true);
-                return;
-              }
-              setOpen(open);
-              if (!open) run.reset();
-            }}
-          >
-            <Button variant={publishes ? 'default' : 'outline'} className="tablet:ms-auto">
-              {publishes ? t('publish') : t('takeOffline')}
-            </Button>
-            <DialogContent
-              title={publishes ? t('publishTitle') : t('offlineTitle')}
-              description={publishes ? t('publishBody') : t('offlineBody')}
-              isDismissable={!run.isPending}
+          {mayPublish ? (
+            <DialogTrigger
+              isOpen={isOpen}
+              onOpenChange={(open) => {
+                if (open && publishes && missing.length > 0) {
+                  tell(onIncomplete(missing), true);
+                  return;
+                }
+                setOpen(open);
+                if (!open) run.reset();
+              }}
             >
-              {(close) => (
-                <div className="flex flex-col gap-2">
-                  <FormError error={run.error} />
-                  <Button
-                    size="large"
-                    variant={publishes ? 'default' : 'danger'}
-                    isPending={run.isPending}
-                    onPress={() => {
-                      run.mutate({ practiceId, data: { published: publishes } });
-                    }}
-                  >
-                    {publishes ? t('publish') : t('takeOffline')}
-                  </Button>
-                  <Button size="large" variant="outline" isDisabled={run.isPending} onPress={close}>
-                    {publishes ? t('cancel') : t('offlineKeep')}
-                  </Button>
-                </div>
-              )}
-            </DialogContent>
-          </DialogTrigger>
+              <Button variant={publishes ? 'default' : 'outline'} className="tablet:ms-auto">
+                {publishes ? t('publish') : t('takeOffline')}
+              </Button>
+              <DialogContent
+                title={publishes ? t('publishTitle') : t('offlineTitle')}
+                description={publishes ? t('publishBody') : t('offlineBody')}
+                isDismissable={!run.isPending}
+              >
+                {(close) => (
+                  <div className="flex flex-col gap-2">
+                    <FormError error={run.error} />
+                    <Button
+                      size="large"
+                      variant={publishes ? 'default' : 'danger'}
+                      isPending={run.isPending}
+                      onPress={() => {
+                        run.mutate({ practiceId, data: { published: publishes } });
+                      }}
+                    >
+                      {publishes ? t('publish') : t('takeOffline')}
+                    </Button>
+                    <Button
+                      size="large"
+                      variant="outline"
+                      isDisabled={run.isPending}
+                      onPress={close}
+                    >
+                      {publishes ? t('cancel') : t('offlineKeep')}
+                    </Button>
+                  </div>
+                )}
+              </DialogContent>
+            </DialogTrigger>
+          ) : null}
         </div>
         <p className="text-body-small text-text-secondary">
           {page.published ? t('publicHint') : t('notPublicHint')}
         </p>
+        {mayPublish ? null : (
+          <p className="text-body-small text-text-secondary">{t('onlyManagement')}</p>
+        )}
         <p role="status" className="sr-only">
           {news}
         </p>
@@ -293,7 +306,8 @@ function PageForm({
   const general = useTranslations('dashboard.general');
   const items = useTranslations('dashboard.pageItems');
   const locale = useLocale();
-  const { practiceId } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
   const [tab, setTab] = useState<Locale>(locale);
 
   const messageOf = ({ field, code, params }: ApiFieldError): string | undefined => {
@@ -401,7 +415,8 @@ function PageForm({
                 error={errors.legalNoticeUrl}
               />
             </SettingsCard>
-            <TeamOnPage isTeamShown={draft.showTeam} />
+            {/* The list of the doctors' accounts is practice management's (D17). */}
+            {can(desk, 'MANAGEMENT') ? <TeamOnPage isTeamShown={draft.showTeam} /> : null}
             <PracticePictures />
           </>
         }
@@ -517,12 +532,13 @@ export function PageSettings({
   /** Where the page is: the installation's own domain. */
   readonly address: string;
 }): ReactNode {
-  const { practiceId, managesPractice } = useDesk();
+  const desk = useDesk();
+  const { practiceId } = desk;
   const page = useGetPracticePageSettings(practiceId, {
-    query: { enabled: managesPractice, retry: false },
+    query: { enabled: can(desk, 'SETTINGS'), retry: false },
   });
   return (
-    <ManagementOnly>
+    <OnlyFor capability="SETTINGS">
       <SettingsFrame
         current="page"
         action={
@@ -538,6 +554,6 @@ export function PageSettings({
           <PageForm saved={page.data} address={address} />
         )}
       </SettingsFrame>
-    </ManagementOnly>
+    </OnlyFor>
   );
 }

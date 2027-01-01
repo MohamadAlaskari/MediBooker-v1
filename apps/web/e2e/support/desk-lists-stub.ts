@@ -22,6 +22,7 @@ import { bodyOf, problem, respond } from './answers.ts';
 import {
   addedPatientsOf,
   type Appointment,
+  can,
   type DeskAccess,
   dayOf,
   detailsOf,
@@ -320,10 +321,14 @@ export function handleDeskLists(
     problem(response, who.refusal);
     return true;
   }
+  if (!can(who, 'TEAM')) {
+    problem(response, 'FORBIDDEN');
+    return true;
+  }
   if (exported !== undefined) {
     const copy = exportOf(appointmentsOfPatient(who.email, exported));
     if (request.method !== 'GET' || copy === undefined) problem(response, 'NOT_FOUND');
-    else if (!who.managesPractice) problem(response, 'FORBIDDEN');
+    else if (!can(who, 'MANAGEMENT')) problem(response, 'FORBIDDEN');
     else respond(response, 200, copy);
     return true;
   }

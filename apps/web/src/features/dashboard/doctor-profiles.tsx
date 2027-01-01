@@ -41,7 +41,7 @@ import {
 import { languageName } from './setup-view';
 import { useAfterTeamChange } from './team-queries';
 
-const HEADER = 'px-5 py-3 text-start text-body-small text-text-secondary';
+const HEADER = 'px-5 py-3 text-start text-label-small text-text-secondary';
 /** The limits of the API's DTO (doctor-profile.rules.ts). */
 const TITLE_MAX = 30;
 const NAME_MAX = 60;

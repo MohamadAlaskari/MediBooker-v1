@@ -22,7 +22,7 @@ import { FormError } from '../auth/form-parts';
 import { textIn } from '../portal/appointment-view';
 import { AppointmentSheet } from './appointment-sheet';
 import { calendarGrid, minutesOf, type CalendarCell } from './calendar-view';
-import { hasPlanning, useDesk } from './desk-context';
+import { can, useDesk } from './desk-context';
 import { nextDay, statusVariantOf, type StatusVariant } from './desk-view';
 import { useInvalidatePractice } from './setup-parts';
 
@@ -291,7 +291,7 @@ export function CalendarPage(): ReactNode {
       <header className="mb-6 flex flex-wrap items-end gap-4">
         <div className="me-auto min-w-0">
           <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
-          <p className="text-body-default text-text-secondary">
+          <p className="text-body-small text-text-secondary">
             {data === undefined || format === undefined
               ? String.fromCodePoint(0xa0)
               : t('week', { from: format.day(data.from), to: format.day(data.to) })}
@@ -432,7 +432,7 @@ export function CalendarPage(): ReactNode {
                           past={past}
                           format={format}
                           onOpen={setOpenId}
-                          canPlan={hasPlanning(desk) || own === providerId}
+                          canPlan={can(desk, 'PLANNING') || own === providerId}
                           onNews={setNews}
                         />
                       </td>

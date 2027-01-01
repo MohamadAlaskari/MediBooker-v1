@@ -252,6 +252,7 @@ export const ListTeamResponse = zod.object({
   "name": zod.string().nullable().describe('First and last name of the account, when it has them'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team'),
   "secondFactor": zod.boolean().describe('An authenticator app is set up'),
+  "supportEndsAt": zod.iso.datetime({"offset":true}).nullable().describe('Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it'),
   "you": zod.boolean().describe('The membership of whoever asks')
 }))
 })
@@ -343,9 +344,17 @@ export const AcceptStaffInvitationBody = zod.object({
 })
 
 export const AcceptStaffInvitationResponse = zod.object({
+  "capabilities": zod.array(zod.enum(['MEMBER', 'TEAM', 'PLANNING', 'HOURS', 'SETTINGS', 'MANAGEMENT']).describe('What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log')).describe('What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log'),
   "managesPractice": zod.boolean().describe('Practice management (D17): services, the team, settings, exports, the audit log'),
   "providerId": zod.uuid().nullable().describe('The doctor this account is: a doctor changes only its own working hours (M04)'),
-  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill')
+  "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role (D17): STAFF is the practice team, DOCTOR a doctor; what each may do is in the domain skill'),
+  "support": zod.union([zod.object({
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('From then on every request is a 404'),
+  "hourCycle": zod.string().describe('The practice\'s hour cycle'),
+  "numberingSystem": zod.string().describe('The practice\'s digits'),
+  "timeZone": zod.string().describe('The practice\'s IANA time zone')
+}),zod.null()]).describe('Only for someone from support whom practice management let in for a time')
 })
 
 /**
@@ -652,6 +661,7 @@ export const DeactivateTeamMemberResponse = zod.object({
   "name": zod.string().nullable().describe('First and last name of the account, when it has them'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team'),
   "secondFactor": zod.boolean().describe('An authenticator app is set up'),
+  "supportEndsAt": zod.iso.datetime({"offset":true}).nullable().describe('Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it'),
   "you": zod.boolean().describe('The membership of whoever asks')
 })
 
@@ -676,6 +686,7 @@ export const ReactivateTeamMemberResponse = zod.object({
   "name": zod.string().nullable().describe('First and last name of the account, when it has them'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team'),
   "secondFactor": zod.boolean().describe('An authenticator app is set up'),
+  "supportEndsAt": zod.iso.datetime({"offset":true}).nullable().describe('Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it'),
   "you": zod.boolean().describe('The membership of whoever asks')
 })
 
@@ -706,6 +717,7 @@ export const ChangeTeamRoleResponse = zod.object({
   "name": zod.string().nullable().describe('First and last name of the account, when it has them'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team'),
   "secondFactor": zod.boolean().describe('An authenticator app is set up'),
+  "supportEndsAt": zod.iso.datetime({"offset":true}).nullable().describe('Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it'),
   "you": zod.boolean().describe('The membership of whoever asks')
 })
 
@@ -730,6 +742,134 @@ export const ResetTeamSecondFactorResponse = zod.object({
   "name": zod.string().nullable().describe('First and last name of the account, when it has them'),
   "role": zod.enum(['STAFF', 'DOCTOR']).describe('The base role: STAFF the practice team'),
   "secondFactor": zod.boolean().describe('An authenticator app is set up'),
+  "supportEndsAt": zod.iso.datetime({"offset":true}).nullable().describe('Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it'),
   "you": zod.boolean().describe('The membership of whoever asks')
+})
+
+/**
+ * @summary The support accesses of the practice; practice management only
+ */
+export const ListSupportAccessParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const ListSupportAccessResponse = zod.object({
+  "enabled": zod.boolean().describe('Whether this installation allows support access at all; without it nothing is granted and no access works'),
+  "grants": zod.array(zod.object({
+  "acceptedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "canResend": zod.boolean().describe('Its e-mail may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "email": zod.email(),
+  "endedAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was over, before its time or at it; null while it is not'),
+  "endedBy": zod.string().nullable().describe('Who ended or withdrew it before its time; null when it ran out by itself'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends by itself, accepted or not'),
+  "grantedBy": zod.string().nullable().describe('Who granted it: the name, or the address without one; null for a deleted account'),
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership in the list of the team while it is ACTIVE; null otherwise'),
+  "name": zod.string().nullable().describe('First and last name of the account that accepted it, when it has them'),
+  "reason": zod.string().nullable().describe('What it is about, as practice management wrote it; null when it cannot be opened any more'),
+  "state": zod.enum(['INVITED', 'ACTIVE', 'ENDED']).describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out').describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out')
+})).describe('Newest first, with those that are over'),
+  "hourCycle": zod.string().describe('The practice\'s hour cycle'),
+  "locales": zod.array(zod.string()).describe('The practice\'s languages, for the e-mail\'s'),
+  "maxHours": zod.int().describe('The longest access it allows, in hours'),
+  "numberingSystem": zod.string().describe('The practice\'s digits'),
+  "timeZone": zod.string().describe('The practice\'s IANA time zone')
+})
+
+/**
+ * @summary Lets someone from support in for a time and sends E16; SUPPORT_ACCESS_DISABLED, ALREADY_A_MEMBER, ALREADY_INVITED (also for a running access) and INVITATION_LIMIT_REACHED refuse it
+ */
+export const GrantSupportAccessParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+
+export const grantSupportAccessBodyEmailMax = 254;
+
+
+export const grantSupportAccessBodyEmailRegExp = new RegExp('^[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$');
+export const grantSupportAccessBodyHoursMax = 72;
+
+export const grantSupportAccessBodyReasonMax = 300;
+
+
+export const grantSupportAccessBodyReasonRegExp = new RegExp('^(?=[\\s\\S]*[^\\s\\u{200C}\\u{200D}])(?:[^\\p{C}\\p{Zl}\\p{Zp}]|[\\n\\u{200C}\\u{200D}])+$', 'u');
+
+
+export const GrantSupportAccessBody = zod.object({
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])).min(1).describe('SETTINGS: services, opening hours, the practice page and the settings, without patient data. DESK: as the practice team, without clinical notes'),
+  "email": zod.email().max(grantSupportAccessBodyEmailMax).regex(grantSupportAccessBodyEmailRegExp).describe('The address the invitation goes to; the person accepts signed in with it'),
+  "hours": zod.int().min(1).max(grantSupportAccessBodyHoursMax).describe('Hours from now until it ends, accepted or not; at most the `maxHours` of the list'),
+  "locale": zod.enum(['ar', 'de', 'en']).describe('The language of the e-mail'),
+  "reason": zod.string().min(1).max(grantSupportAccessBodyReasonMax).regex(grantSupportAccessBodyReasonRegExp).describe('What it is about, for practice management only: in no e-mail and not in the audit log. It names no patient; stored encrypted, never logged')
+})
+
+export const GrantSupportAccessResponse = zod.object({
+  "acceptedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "canResend": zod.boolean().describe('Its e-mail may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "email": zod.email(),
+  "endedAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was over, before its time or at it; null while it is not'),
+  "endedBy": zod.string().nullable().describe('Who ended or withdrew it before its time; null when it ran out by itself'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends by itself, accepted or not'),
+  "grantedBy": zod.string().nullable().describe('Who granted it: the name, or the address without one; null for a deleted account'),
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership in the list of the team while it is ACTIVE; null otherwise'),
+  "name": zod.string().nullable().describe('First and last name of the account that accepted it, when it has them'),
+  "reason": zod.string().nullable().describe('What it is about, as practice management wrote it; null when it cannot be opened any more'),
+  "state": zod.enum(['INVITED', 'ACTIVE', 'ENDED']).describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out').describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out')
+})
+
+/**
+ * @summary Ends a support access at once, with every session of its account, or withdraws one nobody accepted yet; once more changes nothing
+ */
+export const EndSupportAccessParams = zod.object({
+  "grantId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const EndSupportAccessResponse = zod.object({
+  "acceptedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "canResend": zod.boolean().describe('Its e-mail may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "email": zod.email(),
+  "endedAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was over, before its time or at it; null while it is not'),
+  "endedBy": zod.string().nullable().describe('Who ended or withdrew it before its time; null when it ran out by itself'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends by itself, accepted or not'),
+  "grantedBy": zod.string().nullable().describe('Who granted it: the name, or the address without one; null for a deleted account'),
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership in the list of the team while it is ACTIVE; null otherwise'),
+  "name": zod.string().nullable().describe('First and last name of the account that accepted it, when it has them'),
+  "reason": zod.string().nullable().describe('What it is about, as practice management wrote it; null when it cannot be opened any more'),
+  "state": zod.enum(['INVITED', 'ACTIVE', 'ENDED']).describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out').describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out')
+})
+
+/**
+ * @summary Sends the e-mail of a grant nobody accepted yet again, with a new link; its end does not move
+ */
+export const ResendSupportAccessParams = zod.object({
+  "grantId": zod.uuid(),
+  "practiceId": zod.uuid()
+})
+
+export const ResendSupportAccessResponse = zod.object({
+  "acceptedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "areas": zod.array(zod.enum(['SETTINGS', 'DESK'])),
+  "canResend": zod.boolean().describe('Its e-mail may be sent once more'),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "email": zod.email(),
+  "endedAt": zod.iso.datetime({"offset":true}).nullable().describe('When it was over, before its time or at it; null while it is not'),
+  "endedBy": zod.string().nullable().describe('Who ended or withdrew it before its time; null when it ran out by itself'),
+  "endsAt": zod.iso.datetime({"offset":true}).describe('When it ends by itself, accepted or not'),
+  "grantedBy": zod.string().nullable().describe('Who granted it: the name, or the address without one; null for a deleted account'),
+  "id": zod.uuid(),
+  "membershipId": zod.uuid().nullable().describe('The membership in the list of the team while it is ACTIVE; null otherwise'),
+  "name": zod.string().nullable().describe('First and last name of the account that accepted it, when it has them'),
+  "reason": zod.string().nullable().describe('What it is about, as practice management wrote it; null when it cannot be opened any more'),
+  "state": zod.enum(['INVITED', 'ACTIVE', 'ENDED']).describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out').describe('INVITED: not accepted yet; ENDED: ended, withdrawn or run out')
 })
 

@@ -382,6 +382,10 @@
           },
           "subject": {
             "$ref": "#/components/schemas/AuditSubjectDto"
+          },
+          "support": {
+            "description": "Marked as support: done under a support access, or a step of one",
+            "type": "boolean"
           }
         },
         "required": [
@@ -389,6 +393,7 @@
           "at",
           "action",
           "category",
+          "support",
           "actor",
           "subject"
         ],
@@ -432,6 +437,7 @@
           "actorKind": {
             "enum": [
               "MEMBER",
+              "SUPPORT",
               "PATIENT",
               "OPERATOR",
               "UNKNOWN"
@@ -446,7 +452,7 @@
             ]
           },
           "actorName": {
-            "description": "A member's name; null otherwise",
+            "description": "The name of a member or of someone from support; null otherwise",
             "type": [
               "string",
               "null"
@@ -502,6 +508,10 @@
               "OTHER"
             ],
             "type": "string"
+          },
+          "support": {
+            "description": "Marked as support: done under a support access, or a step of one",
+            "type": "boolean"
           }
         },
         "required": [
@@ -509,6 +519,7 @@
           "at",
           "action",
           "category",
+          "support",
           "actorKind",
           "actorMembershipId",
           "actorName",
@@ -548,6 +559,10 @@
             "description": "A membership of the team (W15): what this person did",
             "format": "uuid",
             "type": "string"
+          },
+          "support": {
+            "description": "True: only what people from support did, whoever they were (M03 part 3b)",
+            "type": "boolean"
           },
           "to": {
             "description": "The last day, included; left out, today. At most 366 days",
@@ -598,6 +613,10 @@
             "description": "A membership of the team (W15): what this person did",
             "format": "uuid",
             "type": "string"
+          },
+          "support": {
+            "description": "True: only what people from support did, whoever they were (M03 part 3b)",
+            "type": "boolean"
           },
           "to": {
             "description": "The last day, included; left out, today. At most 366 days",
@@ -665,7 +684,7 @@
       "AuditPersonDto": {
         "properties": {
           "email": {
-            "description": "A member's address",
+            "description": "The address of a member or of someone from support",
             "type": [
               "string",
               "null"
@@ -674,14 +693,19 @@
           "kind": {
             "enum": [
               "MEMBER",
+              "SUPPORT",
               "PATIENT",
               "OPERATOR",
               "UNKNOWN"
             ],
             "type": "string"
           },
+          "managesPractice": {
+            "description": "Whether a member has practice management today",
+            "type": "boolean"
+          },
           "membershipId": {
-            "description": "For a member",
+            "description": "For a member, and for support",
             "format": "uuid",
             "type": [
               "string",
@@ -702,6 +726,18 @@
               "string",
               "null"
             ]
+          },
+          "role": {
+            "description": "A member's base role today; the log itself says when it changed",
+            "enum": [
+              "STAFF",
+              "DOCTOR",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -709,7 +745,9 @@
           "membershipId",
           "patientId",
           "name",
-          "email"
+          "email",
+          "role",
+          "managesPractice"
         ],
         "type": "object"
       },
@@ -2861,6 +2899,7 @@
           "ALREADY_A_MEMBER",
           "ALREADY_INVITED",
           "INVITATION_LIMIT_REACHED",
+          "SUPPORT_ACCESS_DISABLED",
           "DOCTOR_LIMIT_REACHED",
           "DOCTOR_WITHOUT_ACCOUNT",
           "PICTURE_LIMIT_REACHED",
@@ -2966,6 +3005,55 @@
         ],
         "type": "object"
       },
+      "GrantSupportAccessDto": {
+        "properties": {
+          "areas": {
+            "description": "SETTINGS: services, opening hours, the practice page and the settings, without patient data. DESK: as the practice team, without clinical notes",
+            "items": {
+              "$ref": "#/components/schemas/SupportArea"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "email": {
+            "description": "The address the invitation goes to; the person accepts signed in with it",
+            "format": "email",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$",
+            "type": "string"
+          },
+          "hours": {
+            "description": "Hours from now until it ends, accepted or not; at most the `maxHours` of the list",
+            "maximum": 72,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "locale": {
+            "description": "The language of the e-mail",
+            "enum": [
+              "ar",
+              "de",
+              "en"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "What it is about, for practice management only: in no e-mail and not in the audit log. It names no patient; stored encrypted, never logged",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^(?=[\\s\\S]*[^\\s\\u{200C}\\u{200D}])(?:[^\\p{C}\\p{Zl}\\p{Zp}]|[\\n\\u{200C}\\u{200D}])+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "reason",
+          "areas",
+          "hours",
+          "locale"
+        ],
+        "type": "object"
+      },
       "JoinPracticeDto": {
         "properties": {
           "dateOfBirth": {
@@ -3059,6 +3147,13 @@
       },
       "MembershipDto": {
         "properties": {
+          "capabilities": {
+            "description": "What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log",
+            "items": {
+              "$ref": "#/components/schemas/StaffCapability"
+            },
+            "type": "array"
+          },
           "managesPractice": {
             "description": "Practice management (D17): services, the team, settings, exports, the audit log",
             "type": "boolean"
@@ -3078,12 +3173,25 @@
               "DOCTOR"
             ],
             "type": "string"
+          },
+          "support": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportStandingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for someone from support whom practice management let in for a time"
           }
         },
         "required": [
           "role",
           "managesPractice",
-          "providerId"
+          "providerId",
+          "capabilities",
+          "support"
         ],
         "type": "object"
       },
@@ -5887,6 +5995,18 @@
         ],
         "type": "object"
       },
+      "StaffCapability": {
+        "description": "What this membership may do, so that a client shows only what works. MEMBER: read the setup; TEAM: appointments and patients; PLANNING: every doctor’s schedule; HOURS: opening hours; SETTINGS: services, page, look and settings; MANAGEMENT: the team, exports, the audit log",
+        "enum": [
+          "MEMBER",
+          "TEAM",
+          "PLANNING",
+          "HOURS",
+          "SETTINGS",
+          "MANAGEMENT"
+        ],
+        "type": "string"
+      },
       "StaffInvitationDto": {
         "properties": {
           "canResend": {
@@ -5999,6 +6119,212 @@
         ],
         "type": "object"
       },
+      "SupportAccessDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether this installation allows support access at all; without it nothing is granted and no access works",
+            "type": "boolean"
+          },
+          "grants": {
+            "description": "Newest first, with those that are over",
+            "items": {
+              "$ref": "#/components/schemas/SupportGrantDto"
+            },
+            "type": "array"
+          },
+          "hourCycle": {
+            "description": "The practice's hour cycle",
+            "type": "string"
+          },
+          "locales": {
+            "description": "The practice's languages, for the e-mail's",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxHours": {
+            "description": "The longest access it allows, in hours",
+            "type": "integer"
+          },
+          "numberingSystem": {
+            "description": "The practice's digits",
+            "type": "string"
+          },
+          "timeZone": {
+            "description": "The practice's IANA time zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timeZone",
+          "numberingSystem",
+          "hourCycle",
+          "enabled",
+          "maxHours",
+          "grants",
+          "locales"
+        ],
+        "type": "object"
+      },
+      "SupportArea": {
+        "enum": [
+          "SETTINGS",
+          "DESK"
+        ],
+        "type": "string"
+      },
+      "SupportGrantDto": {
+        "properties": {
+          "acceptedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/SupportArea"
+            },
+            "type": "array"
+          },
+          "canResend": {
+            "description": "Its e-mail may be sent once more",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "endedAt": {
+            "description": "When it was over, before its time or at it; null while it is not",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedBy": {
+            "description": "Who ended or withdrew it before its time; null when it ran out by itself",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endsAt": {
+            "description": "When it ends by itself, accepted or not",
+            "format": "date-time",
+            "type": "string"
+          },
+          "grantedBy": {
+            "description": "Who granted it: the name, or the address without one; null for a deleted account",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "membershipId": {
+            "description": "The membership in the list of the team while it is ACTIVE; null otherwise",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "First and last name of the account that accepted it, when it has them",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "What it is about, as practice management wrote it; null when it cannot be opened any more",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupportGrantState"
+              }
+            ],
+            "description": "INVITED: not accepted yet; ENDED: ended, withdrawn or run out"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "reason",
+          "areas",
+          "state",
+          "grantedBy",
+          "createdAt",
+          "acceptedAt",
+          "membershipId",
+          "endsAt",
+          "endedAt",
+          "endedBy",
+          "canResend"
+        ],
+        "type": "object"
+      },
+      "SupportGrantState": {
+        "description": "INVITED: not accepted yet; ENDED: ended, withdrawn or run out",
+        "enum": [
+          "INVITED",
+          "ACTIVE",
+          "ENDED"
+        ],
+        "type": "string"
+      },
+      "SupportStandingDto": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/SupportArea"
+            },
+            "type": "array"
+          },
+          "endsAt": {
+            "description": "From then on every request is a 404",
+            "format": "date-time",
+            "type": "string"
+          },
+          "hourCycle": {
+            "description": "The practice's hour cycle",
+            "type": "string"
+          },
+          "numberingSystem": {
+            "description": "The practice's digits",
+            "type": "string"
+          },
+          "timeZone": {
+            "description": "The practice's IANA time zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timeZone",
+          "numberingSystem",
+          "hourCycle",
+          "endsAt",
+          "areas"
+        ],
+        "type": "object"
+      },
       "TeamDoctorDto": {
         "properties": {
           "id": {
@@ -6096,6 +6422,14 @@
             "description": "An authenticator app is set up",
             "type": "boolean"
           },
+          "supportEndsAt": {
+            "description": "Only for someone from support (M03 part 3b), listed while the access runs: when it ends. The routes of this page do not change such a membership; `support-access` ends it",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "you": {
             "description": "The membership of whoever asks",
             "type": "boolean"
@@ -6107,6 +6441,7 @@
           "email",
           "role",
           "managesPractice",
+          "supportEndsAt",
           "active",
           "secondFactor",
           "doctor",
@@ -11521,7 +11856,7 @@
             "bearer": []
           }
         ],
-        "summary": "The own role in this practice and whether it manages it, for the dashboard; MFA_REQUIRED without a second factor",
+        "summary": "The own role in this practice and what it may do, for the dashboard; for support also until when; MFA_REQUIRED without a second factor",
         "tags": [
           "staff"
         ]
@@ -13901,7 +14236,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add a service; practice management only",
+        "summary": "Add a service; practice management, or support it let into the settings",
         "tags": [
           "practice-setup"
         ]
@@ -14030,7 +14365,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change or archive a service; practice management only",
+        "summary": "Change or archive a service; practice management, or support it let into the settings",
         "tags": [
           "practice-setup"
         ]
@@ -14159,7 +14494,7 @@
             "bearer": []
           }
         ],
-        "summary": "The doctors who offer a service, through their working hours; practice management only",
+        "summary": "The doctors who offer a service, through their working hours; practice management, or support it let into the settings",
         "tags": [
           "practice-setup"
         ]
@@ -14387,7 +14722,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change them; the name is needed in every language offered; practice management only",
+        "summary": "Change them; the name is needed in every language offered; practice management, or support it let into the settings",
         "tags": [
           "practice-settings"
         ]
@@ -15566,7 +15901,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change the public page; it keeps the legal pages it needs; practice management only",
+        "summary": "Change the public page; it keeps the legal pages it needs; practice management, or support it let into the settings",
         "tags": [
           "practice-settings"
         ]
@@ -18651,6 +18986,472 @@
           }
         ],
         "summary": "Removes a member's lost authenticator app and ends its sessions; a new one at the next sign-in",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/support-access": {
+      "get": {
+        "operationId": "listSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportAccessDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The support accesses of the practice; practice management only",
+        "tags": [
+          "team"
+        ]
+      },
+      "post": {
+        "operationId": "grantSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantSupportAccessDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrantDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lets someone from support in for a time and sends E16; SUPPORT_ACCESS_DISABLED, ALREADY_A_MEMBER, ALREADY_INVITED (also for a running access) and INVITATION_LIMIT_REACHED refuse it",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/support-access/{grantId}/end": {
+      "post": {
+        "operationId": "endSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrantDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ends a support access at once, with every session of its account, or withdraws one nobody accepted yet; once more changes nothing",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/support-access/{grantId}/resend": {
+      "post": {
+        "operationId": "resendSupportAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportGrantDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sends the e-mail of a grant nobody accepted yet again, with a new link; its end does not move",
         "tags": [
           "team"
         ]

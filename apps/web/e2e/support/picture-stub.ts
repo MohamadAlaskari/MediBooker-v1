@@ -16,7 +16,7 @@ import type {
   PublicPictureDto,
 } from '@medibooker/api-client';
 import { bodyOf, done, problem, respond, type Refusal } from './answers.ts';
-import type { DeskAccess } from './desk-stub.ts';
+import { can, type DeskAccess } from './desk-stub.ts';
 import { EXAMPLES, exampleFile, LOGO_PICTURE, PAGE_PICTURE } from './pictures.ts';
 import { textsOf } from './setup-stub.ts';
 
@@ -219,7 +219,7 @@ export function handlePictures(
   const who = access();
   if ('refusal' in who) problem(response, who.refusal);
   else if (teamFile !== null) answerFile(teamFile[1], response);
-  else if (!who.managesPractice) problem(response, 'FORBIDDEN');
+  else if (!can(who, 'SETTINGS')) problem(response, 'FORBIDDEN');
   else if (settings?.[1] === 'logo') {
     if (request.method === 'GET') {
       const picture = logoOf(who.email) ?? null;

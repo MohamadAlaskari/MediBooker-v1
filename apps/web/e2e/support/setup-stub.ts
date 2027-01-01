@@ -23,7 +23,7 @@ import {
   PROVIDER_ID,
   SETTINGS,
   TODAY,
-  hasPlanning,
+  can,
   type DeskAccess,
 } from './desk-stub.ts';
 
@@ -121,7 +121,7 @@ async function answerServices(
     });
     return;
   }
-  if (!who.managesPractice) {
+  if (!can(who, 'SETTINGS')) {
     problem(response, 'FORBIDDEN');
     return;
   }
@@ -188,7 +188,7 @@ async function answerProviders(
     problem(response, 'NOT_FOUND');
     return;
   }
-  if (!who.managesPractice) {
+  if (!can(who, 'SETTINGS')) {
     problem(response, 'FORBIDDEN');
     return;
   }
@@ -223,7 +223,7 @@ async function answerWeek(
   response: ServerResponse,
 ): Promise<void> {
   if (request.method === 'PUT') {
-    if (!hasPlanning(who)) {
+    if (!can(who, 'HOURS')) {
       problem(response, 'FORBIDDEN');
       return;
     }
@@ -269,7 +269,7 @@ async function answerSpecialDays(
     });
     return;
   }
-  if (!hasPlanning(who)) {
+  if (!can(who, 'HOURS')) {
     problem(response, 'FORBIDDEN');
     return;
   }

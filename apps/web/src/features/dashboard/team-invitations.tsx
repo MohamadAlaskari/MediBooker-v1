@@ -11,7 +11,6 @@ import {
 } from '@medibooker/api-client';
 import { CreateStaffInvitationBody } from '@medibooker/api-client/zod';
 import { isLocale, isolate, isolateLtr } from '@medibooker/i18n';
-import { useMutation } from '@tanstack/react-query';
 import { Send, UserPlus, X, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
@@ -26,12 +25,15 @@ import { TextField } from '@/components/ui/text-field';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
 import { FormError } from '../auth/form-parts';
 import { useDesk } from './desk-context';
+import { PersonCell } from './person-cell';
+import { Question } from './question';
+import { RowMenu } from './row-menu';
 import { languageName } from './setup-view';
 import { useAfterTeamChange } from './team-queries';
 import { freeDoctorsOf, invitationOf, inviteLocaleOf } from './team-view';
 
 const LABEL = 'text-label-default text-text-primary';
-const HEADER = 'px-5 py-3 text-start text-body-small text-text-secondary';
+const HEADER = 'px-5 py-3 text-start text-label-small text-text-secondary';
 /** The key of "link later" among the doctors: no doctor has it, as theirs are UUIDs. */
 const LATER = 'later';
 
@@ -228,18 +230,20 @@ interface InvitationActionKind {
   readonly body: 'resendBody' | 'withdrawBody';
   readonly news: 'resentNews' | 'withdrawnNews';
   readonly Icon: LucideIcon;
-  readonly variant: 'default' | 'danger';
+  readonly tone: 'default' | 'danger';
   readonly run: (practiceId: string, invitationId: string) => Promise<unknown>;
 }
 
-const ACTIONS: Readonly<Record<'resend' | 'withdraw', InvitationActionKind>> = {
+type InvitationAction = 'resend' | 'withdraw';
+
+const ACTIONS: Readonly<Record<InvitationAction, InvitationActionKind>> = {
   resend: {
     label: 'resend',
     title: 'resendTitle',
     body: 'resendBody',
     news: 'resentNews',
     Icon: Send,
-    variant: 'default',
+    tone: 'default',
     run: resendStaffInvitation,
   },
   withdraw: {
@@ -248,102 +252,69 @@ const ACTIONS: Readonly<Record<'resend' | 'withdraw', InvitationActionKind>> = {
     body: 'withdrawBody',
     news: 'withdrawnNews',
     Icon: X,
-    variant: 'danger',
+    tone: 'danger',
     run: revokeStaffInvitation,
   },
 };
 
 /** Sending again and withdrawing: each asks first, because each is an e-mail or ends a link. */
-function InvitationAction({
+function InvitationQuestion({
   invitation,
-  kind,
+  action,
   onDone,
+  onClose,
 }: {
   readonly invitation: StaffInvitationDto;
-  readonly kind: keyof typeof ACTIONS;
+  readonly action: InvitationAction;
   readonly onDone: (news: string) => void;
+  readonly onClose: () => void;
 }): ReactNode {
   const t = useTranslations('dashboard.invitations');
   const team = useTranslations('dashboard.team');
-  const confirm = useTranslations('dashboard.invitationConfirm');
+  const ask = useTranslations('dashboard.invitationConfirm');
   const { practiceId } = useDesk();
   const afterChange = useAfterTeamChange();
-  const action = ACTIONS[kind];
-  const [isOpen, setOpen] = useState(false);
+  const { title, body, label, news, tone, run } = ACTIONS[action];
   const email = isolateLtr(invitation.email);
-  const run = useMutation({
-    mutationFn: () => action.run(practiceId, invitation.id),
-    // The news and the closing in the hook, not in a call: a button that leaves the list with the
-    // change (a reset, a deactivation, a withdrawn invitation) unmounts, and react-query skips the
-    // callbacks of a call whose component is gone.
-    onSuccess: () => {
-      setOpen(false);
-      onDone(team(action.news, { email }));
-    },
-    onSettled: afterChange,
-  });
-  const { Icon } = action;
   return (
-    <DialogTrigger
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        setOpen(open);
-        if (!open) run.reset();
+    <Question
+      title={ask(title, { email })}
+      body={ask(body)}
+      confirm={t(label)}
+      keep={ask('cancel')}
+      tone={tone}
+      act={() => run(practiceId, invitation.id)}
+      onDone={() => {
+        onDone(team(news, { email }));
       }}
-    >
-      <Button variant="ghost">
-        <Icon aria-hidden data-icon="inline-start" />
-        {t(action.label)}
-      </Button>
-      <DialogContent
-        title={confirm(action.title, { email })}
-        description={confirm(action.body)}
-        isDismissable={!run.isPending}
-      >
-        {(close) => (
-          <div className="flex flex-col gap-4">
-            <FormError error={run.error} />
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <Button variant="outline" isDisabled={run.isPending} onPress={close}>
-                {confirm('cancel')}
-              </Button>
-              <Button
-                variant={action.variant}
-                isPending={run.isPending}
-                onPress={() => {
-                  run.mutate();
-                }}
-              >
-                {t(action.label)}
-              </Button>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </DialogTrigger>
+      onSettled={afterChange}
+      onClose={onClose}
+    />
   );
 }
 
 function InvitationRow({
   invitation,
   format,
-  onDone,
+  onAction,
 }: {
   readonly invitation: StaffInvitationDto;
   readonly format: PracticeFormat;
-  readonly onDone: (news: string) => void;
+  readonly onAction: (action: InvitationAction) => void;
 }): ReactNode {
   const t = useTranslations('dashboard.invitations');
+  const team = useTranslations('dashboard.team');
   const shell = useTranslations('dashboard.shell');
+  const actions: readonly InvitationAction[] = invitation.canResend
+    ? ['resend', 'withdraw']
+    : ['withdraw'];
   return (
     <tr className="border-t border-border-subtle align-middle">
       <th scope="row" className="px-5 py-4 text-start font-normal">
-        <span dir="ltr" className="text-label-default text-text-primary">
-          {invitation.email}
-        </span>
+        <PersonCell name={null} email={invitation.email} />
       </th>
       <td className="px-5 py-4">
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-col items-start gap-1">
           <span className="text-body-default text-text-primary">
             {shell('role', { role: invitation.role })}
           </span>
@@ -370,20 +341,24 @@ function InvitationRow({
           </span>
         )}
       </td>
-      <td className="px-5 py-4">
-        <div className="flex flex-wrap justify-end gap-2">
-          {invitation.canResend ? (
-            <InvitationAction invitation={invitation} kind="resend" onDone={onDone} />
-          ) : null}
-          <InvitationAction invitation={invitation} kind="withdraw" onDone={onDone} />
-        </div>
+      <td className="px-3 py-4 text-end">
+        <RowMenu
+          label={team('actionsFor', { name: isolateLtr(invitation.email) })}
+          actions={actions.map((id) => ({
+            id,
+            label: t(ACTIONS[id].label),
+            Icon: ACTIONS[id].Icon,
+            tone: ACTIONS[id].tone,
+          }))}
+          onAction={onAction}
+        />
       </td>
     </tr>
   );
 }
 
 /** The open invitations of W15: the address, the place, the doctor and how long the link works. */
-export function InvitationsTable({
+export function InvitationsPanel({
   list,
   onDone,
 }: {
@@ -393,42 +368,64 @@ export function InvitationsTable({
   const t = useTranslations('dashboard.invitations');
   const team = useTranslations('dashboard.team');
   const locale = useLocale();
-  if (list.invitations.length === 0) {
-    return <p className="p-4 text-body-default text-text-secondary">{t('empty')}</p>;
-  }
+  const [asked, setAsked] = useState<
+    { readonly invitation: StaffInvitationDto; readonly action: InvitationAction } | undefined
+  >(undefined);
   const format = practiceFormat(locale, list);
   return (
-    <table className="w-full min-w-[52rem] text-start">
-      <caption className="sr-only">{t('table')}</caption>
-      <thead className="bg-bg-subtle">
-        <tr>
-          <th scope="col" className={HEADER}>
-            {t('address')}
-          </th>
-          <th scope="col" className={HEADER}>
-            {t('role')}
-          </th>
-          <th scope="col" className={HEADER}>
-            {t('doctor')}
-          </th>
-          <th scope="col" className={HEADER}>
-            {t('validity')}
-          </th>
-          <th scope="col" className={HEADER}>
-            <span className="sr-only">{team('actions')}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {list.invitations.map((invitation) => (
-          <InvitationRow
-            key={invitation.id}
-            invitation={invitation}
-            format={format}
-            onDone={onDone}
-          />
-        ))}
-      </tbody>
-    </table>
+    <>
+      <section
+        aria-label={t('table')}
+        className="relative overflow-x-auto rounded-lg border border-border-subtle bg-bg-surface"
+      >
+        {list.invitations.length === 0 ? (
+          <p className="p-4 text-body-default text-text-secondary">{t('empty')}</p>
+        ) : (
+          <table className="w-full min-w-[52rem] text-start">
+            <caption className="sr-only">{t('table')}</caption>
+            <thead className="bg-bg-subtle">
+              <tr>
+                <th scope="col" className={HEADER}>
+                  {t('address')}
+                </th>
+                <th scope="col" className={HEADER}>
+                  {t('role')}
+                </th>
+                <th scope="col" className={HEADER}>
+                  {t('doctor')}
+                </th>
+                <th scope="col" className={HEADER}>
+                  {t('validity')}
+                </th>
+                <th scope="col" className={HEADER}>
+                  <span className="sr-only">{team('actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.invitations.map((invitation) => (
+                <InvitationRow
+                  key={invitation.id}
+                  invitation={invitation}
+                  format={format}
+                  onAction={(action) => {
+                    setAsked({ invitation, action });
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {asked === undefined ? null : (
+        <InvitationQuestion
+          {...asked}
+          onDone={onDone}
+          onClose={() => {
+            setAsked(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }

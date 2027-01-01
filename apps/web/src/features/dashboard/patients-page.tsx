@@ -56,8 +56,8 @@ function PatientRow({
         <div className="flex items-center gap-3">
           <Avatar size="small" initials={initialsOf(patient.firstName, patient.lastName, locale)} />
           <div className="min-w-0">
-            <p dir="auto" className="text-label-default text-text-primary">
-              {fullName}
+            <p className="text-label-default text-text-primary">
+              <bdi>{fullName}</bdi>
             </p>
             <p className="text-body-small text-text-secondary">
               {t('born', { date: format.calendarDate(patient.dateOfBirth), age: patient.age })}
@@ -124,11 +124,11 @@ export function PatientsPage(): ReactNode {
   });
   const data = list.data;
   const format = data === undefined ? undefined : practiceFormat(locale, data);
-  const head = 'px-5 py-3 text-start text-body-small';
+  const head = 'px-5 py-3 text-start text-label-small';
   return (
     <>
       <header className="mb-6">
-        <p className="text-body-default text-text-secondary">
+        <p className="text-body-small text-text-secondary">
           {data === undefined || format === undefined
             ? String.fromCodePoint(0xa0)
             : t('count', { count: format.number(pages.totalOf(data.total)) })}
@@ -162,7 +162,7 @@ export function PatientsPage(): ReactNode {
       </section>
       <section
         aria-label={t('title')}
-        className="rounded-lg border border-border-subtle bg-bg-surface"
+        className="overflow-clip rounded-lg border border-border-subtle bg-bg-surface"
       >
         {data === undefined || format === undefined ? (
           list.isPending ? (

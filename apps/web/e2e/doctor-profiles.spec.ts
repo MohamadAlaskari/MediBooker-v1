@@ -26,7 +26,7 @@ function ownName(code: string): string {
 async function toProfiles(page: Page, locale: Locale): Promise<(name: string) => Locator> {
   const d = messages[locale].dashboard;
   await page.goto(`/${locale}/dashboard/team`);
-  await page.getByRole('tab', { name: new RegExp(selected(d.team.filter, 'PROFILES')) }).click();
+  await page.getByRole('tab', { name: new RegExp(selected(d.team.tab, 'PROFILES')) }).click();
   const table = page.getByRole('region', { name: d.profiles.table });
   return (name) => table.getByRole('row').filter({ hasText: name });
 }
@@ -40,7 +40,7 @@ test.describe('doctor profiles and the public-profile consent (08 M03 part 2b, B
     const locale = await onTheDashboard(page, testInfo, PRACTICE_MANAGEMENT);
     const d = messages[locale].dashboard;
     await page.goto(`/${locale}/dashboard/team`);
-    await page.getByRole('tab', { name: new RegExp(selected(d.team.filter, 'PROFILES')) }).click();
+    await page.getByRole('tab', { name: new RegExp(selected(d.team.tab, 'PROFILES')) }).click();
     const table = page.getByRole('region', { name: d.profiles.table });
     const lina = table.getByRole('row').filter({ hasText: 'Lina Example' });
     await expect(lina).toContainText(selected(d.profiles.listing, 'LISTED'));

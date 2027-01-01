@@ -5,10 +5,11 @@ const PATH = /^\/([a-zA-Z-]+)((?:\/[a-z0-9-]+)*)\/?$/;
 /**
  * The one way back that keeps a fragment (M03 part 2): the page of an invitation to the team, with
  * its practice and token, so that signing in or signing up returns to the invitation. Exactly that
- * page and those two values, in the characters they have: a UUID and a base64url token.
+ * page and those two values, in the characters they have: a UUID and a base64url token; and, for a
+ * support access (M03 part 3b), the one word that says so.
  */
 const INVITATION =
-  /^\/([a-zA-Z-]+)\/staff-invitation#practice=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&token=[A-Za-z0-9_-]{1,128}$/;
+  /^\/([a-zA-Z-]+)\/staff-invitation#practice=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}&token=[A-Za-z0-9_-]{1,128}(?:&kind=support)?$/;
 
 /**
  * A path a page may send a visitor to after signing in, or undefined (03 §7): a page of this site

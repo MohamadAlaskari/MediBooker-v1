@@ -41,14 +41,22 @@ interface Row {
   readonly actor: string;
   readonly action: string;
   readonly subjectId: string | null;
+  readonly support: boolean;
 }
 
 function eventId(n: number): string {
   return `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 }
 
-function row(n: number, actor: string, action: string, subjectId: string | null): Row {
-  return { id: eventId(n), at: new Date(Date.UTC(2026, 11, 1, 11 - n)), actor, action, subjectId };
+function row(
+  n: number,
+  actor: string,
+  action: string,
+  subjectId: string | null,
+  support = false,
+): Row {
+  const at = new Date(Date.UTC(2026, 11, 1, 11 - n));
+  return { id: eventId(n), at, actor, action, subjectId, support };
 }
 
 const ROWS: readonly Row[] = [
@@ -99,10 +107,10 @@ function setUp({ rows = ROWS }: { readonly rows?: readonly Row[] } = {}) {
         Promise.resolve(where.id === M_NOUR ? { userId: NOUR_USER } : null),
       ),
       findMany: vi.fn().mockResolvedValue([
-        { id: M_MANAGER, userId: MANAGER_USER },
-        { id: M_NOUR, userId: NOUR_USER },
-        { id: M_PLAIN, userId: PLAIN_USER },
-        { id: M_DELETED, userId: DELETED_USER },
+        { id: M_MANAGER, userId: MANAGER_USER, role: 'DOCTOR', managesPractice: true },
+        { id: M_NOUR, userId: NOUR_USER, role: 'STAFF', managesPractice: false },
+        { id: M_PLAIN, userId: PLAIN_USER, role: 'STAFF', managesPractice: false },
+        { id: M_DELETED, userId: DELETED_USER, role: 'STAFF', managesPractice: false },
       ]),
     },
     appointment: {
@@ -169,7 +177,13 @@ function setUp({ rows = ROWS }: { readonly rows?: readonly Row[] } = {}) {
       cls.set('practice', {
         practice: { id: 'practice-a', market: 'SA', routeVersion: 1, schemaVersion: 'v' },
         lease: {} as never,
-        staff: { membershipId: M_MANAGER, role: 'STAFF', managesPractice: true, providerId: null },
+        staff: {
+          membershipId: M_MANAGER,
+          role: 'STAFF',
+          managesPractice: true,
+          providerId: null,
+          support: null,
+        },
       });
       return work();
     });
@@ -201,12 +215,15 @@ describe('AuditLog.search (W18, D18)', () => {
       at: '2026-12-01T11:00:00Z',
       action: 'appointment.cancel_by_practice',
       category: 'APPOINTMENT',
+      support: false,
       actor: {
         kind: 'MEMBER',
         membershipId: M_MANAGER,
         patientId: null,
         name: 'Rania Saad',
         email: 'rania@example.test',
+        role: 'DOCTOR',
+        managesPractice: true,
       },
       subject: {
         kind: 'APPOINTMENT',
@@ -222,6 +239,8 @@ describe('AuditLog.search (W18, D18)', () => {
       patientId: P_HUDA,
       name: 'Huda Amin',
       email: null,
+      role: null,
+      managesPractice: false,
     });
     expect(nourBooks?.actor).toMatchObject({ kind: 'PATIENT', patientId: P_NOUR });
     expect(nourReads?.actor).toMatchObject({ kind: 'MEMBER', membershipId: M_NOUR });
@@ -236,6 +255,8 @@ describe('AuditLog.search (W18, D18)', () => {
       patientId: null,
       name: null,
       email: null,
+      role: null,
+      managesPractice: false,
     });
     expect(operator?.subject).toMatchObject({ kind: 'MEMBERSHIP', name: 'Nour Khalil' });
     expect(stranger?.actor.kind).toBe('UNKNOWN');
@@ -257,6 +278,57 @@ describe('AuditLog.search (W18, D18)', () => {
     expect(deleted?.subject.name).toBeNull();
     // An appointment that is gone keeps its id.
     expect(gone?.subject).toMatchObject({ kind: 'APPOINTMENT', name: null, patientId: null });
+  });
+
+  it('says what support did, and who let it in (ADR 0005 §9.4)', async () => {
+    const { log, inPractice } = setUp({
+      rows: [
+        // Nour looked in as support then; that the account is a patient and a member now does not count.
+        row(0, `user:${NOUR_USER}`, 'appointment.list', A_SAMI, true),
+        row(1, `user:${DELETED_USER}`, 'service.update', SERVICE, true),
+        row(2, `user:${NOUR_USER}`, 'staff.support.accept', INVITATION, true),
+        row(3, `user:${MANAGER_USER}`, 'staff.support.grant', INVITATION, true),
+        row(4, 'operator:local:somebody', 'staff.support.end', INVITATION, true),
+      ],
+    });
+    const { items } = await inPractice(() => log.search(ACTOR, search(), undefined));
+    expect(items.map(({ support }) => support)).toEqual([true, true, true, true, true]);
+    expect(items.map(({ actor }) => actor.kind)).toEqual([
+      'SUPPORT',
+      'SUPPORT',
+      'SUPPORT',
+      'MEMBER',
+      'OPERATOR',
+    ]);
+    expect(items[0]?.actor).toEqual({
+      kind: 'SUPPORT',
+      membershipId: M_NOUR,
+      patientId: null,
+      name: 'Nour Khalil',
+      email: 'nour@example.test',
+      role: null,
+      managesPractice: false,
+    });
+    // The account is gone: still support, but nobody by name.
+    expect(items[1]?.actor).toMatchObject({ membershipId: null, name: null, email: null });
+    expect(items[3]?.subject).toMatchObject({
+      kind: 'INVITATION',
+      name: 'new.person@example.test',
+    });
+  });
+
+  it('narrows to what people from support did, without the steps of the practice', async () => {
+    const { log, queries, inPractice } = setUp();
+    await inPractice(() => log.search(ACTOR, search({ support: true }), undefined));
+    expect(queries[0]?.sql).toContain('e.support AND e.action <> ALL(?::text[])');
+    expect(queries[0]?.values).toContainEqual([
+      'staff.support.grant',
+      'staff.support.resend',
+      'staff.support.withdraw',
+      'staff.support.end',
+    ]);
+    await inPractice(() => log.search(ACTOR, search({ support: false }), undefined));
+    expect(queries[1]?.sql).not.toContain('e.action <> ALL');
   });
 
   it('audits the read, once for a patient within some minutes', async () => {
@@ -350,6 +422,7 @@ describe('AuditLog.export (D18)', () => {
       at: '2026-12-01T11:00:00Z',
       action: 'appointment.cancel_by_practice',
       category: 'APPOINTMENT',
+      support: false,
       actorKind: 'MEMBER',
       actorMembershipId: M_MANAGER,
       actorName: 'Rania Saad',
@@ -365,6 +438,19 @@ describe('AuditLog.export (D18)', () => {
       action: 'audit.export',
       subjectId: P_SAMI,
       ipHash: 'ip-hash',
+    });
+  });
+
+  it('names support by name too, and says so', async () => {
+    const { log, inPractice } = setUp({
+      rows: [row(0, `user:${NOUR_USER}`, 'patient.read', P_SAMI, true)],
+    });
+    const file = await inPractice(() => log.export(ACTOR, filter(), undefined));
+    expect(file.items[0]).toMatchObject({
+      support: true,
+      actorKind: 'SUPPORT',
+      actorName: 'Nour Khalil',
+      patientId: P_SAMI,
     });
   });
 

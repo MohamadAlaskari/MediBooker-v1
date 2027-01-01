@@ -5,16 +5,19 @@
  * OpenAPI spec version: 1
  */
 import type { AuditPersonDtoKind } from './auditPersonDtoKind';
+import type { AuditPersonDtoRole } from './auditPersonDtoRole';
 
 export interface AuditPersonDto {
   /**
-     * A member's address
+     * The address of a member or of someone from support
      * @nullable
      */
   email: string | null;
   kind: AuditPersonDtoKind;
+  /** Whether a member has practice management today */
+  managesPractice: boolean;
   /**
-     * For a member
+     * For a member, and for support
      * @nullable
      */
   membershipId: string | null;
@@ -28,4 +31,9 @@ export interface AuditPersonDto {
      * @nullable
      */
   patientId: string | null;
+  /**
+     * A member's base role today; the log itself says when it changed
+     * @nullable
+     */
+  role: AuditPersonDtoRole;
 }

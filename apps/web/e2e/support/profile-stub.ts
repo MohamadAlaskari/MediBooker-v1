@@ -18,7 +18,7 @@ import type {
 } from '@medibooker/api-client';
 import { DOCTOR_PHOTO_CONSENT_VERSION, PUBLIC_PROFILE_CONSENT_VERSION } from '@medibooker/i18n';
 import { bodyOf, problem, respond, type FieldProblem } from './answers.ts';
-import { PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
+import { can, PROVIDER_ID, type DeskAccess } from './desk-stub.ts';
 import { dropPicture, hasStorage, takePicture } from './picture-stub.ts';
 import { DOCTOR_PICTURE } from './pictures.ts';
 import { textsOf } from './setup-stub.ts';
@@ -385,7 +385,7 @@ export function handleProfiles(
     else problem(response, 'NOT_FOUND');
     return true;
   }
-  if (!who.managesPractice) {
+  if (!can(who, 'MANAGEMENT')) {
     problem(response, 'FORBIDDEN');
     return true;
   }

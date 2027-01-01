@@ -99,6 +99,8 @@ describe('parseEnv', () => {
       MAIL_FROM: 'MediBooker <no-reply@medibooker.invalid>',
       OUTBOX_POLL_SECONDS: 5,
       RELAY_POLL_SECONDS: 900,
+      SUPPORT_ACCESS_ENABLED: false,
+      SUPPORT_ACCESS_MAX_HOURS: 72,
     });
   });
 
@@ -170,6 +172,15 @@ describe('parseEnv', () => {
     'rejects the port %j: integers are decimal digits only',
     (port) => {
       expect(parseInvalid({ ...LOCAL, PORT: port }).stderr).toContain('PORT (');
+    },
+  );
+
+  it.each(['0', '73', '1.5'])(
+    'rejects %s as the longest support access in hours: 1 to 72 (ADR 0005 §9.4)',
+    (hours) => {
+      expect(parseInvalid({ ...LOCAL, SUPPORT_ACCESS_MAX_HOURS: hours }).stderr).toContain(
+        'SUPPORT_ACCESS_MAX_HOURS (',
+      );
     },
   );
 

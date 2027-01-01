@@ -168,7 +168,7 @@ export const getChangePracticeSettingsUrl = (practiceId: string,) => {
 }
 
 /**
- * @summary Change them; the name is needed in every language offered; practice management only
+ * @summary Change them; the name is needed in every language offered; practice management, or support it let into the settings
  */
 export const changePracticeSettings = async (practiceId: string,
     practiceSettingsPatchDto: PracticeSettingsPatchDto, options?: Parameters<typeof apiFetch>[1]): Promise<PracticeSettingsDto> => {
@@ -235,7 +235,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ChangePracticeSettingsMutationVariables = {practiceId: string;data: PracticeSettingsPatchDto}
 
     /**
- * @summary Change them; the name is needed in every language offered; practice management only
+ * @summary Change them; the name is needed in every language offered; practice management, or support it let into the settings
  */
 export const useChangePracticeSettings = <TError = ErrorType<ProblemDetailsDto>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePracticeSettings>>, TError,ChangePracticeSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -356,7 +356,7 @@ export const getChangePracticePageSettingsUrl = (practiceId: string,) => {
 }
 
 /**
- * @summary Change the public page; it keeps the legal pages it needs; practice management only
+ * @summary Change the public page; it keeps the legal pages it needs; practice management, or support it let into the settings
  */
 export const changePracticePageSettings = async (practiceId: string,
     practicePagePatchDto: PracticePagePatchDto, options?: Parameters<typeof apiFetch>[1]): Promise<PracticePageSettingsDto> => {
@@ -423,7 +423,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ChangePracticePageSettingsMutationVariables = {practiceId: string;data: PracticePagePatchDto}
 
     /**
- * @summary Change the public page; it keeps the legal pages it needs; practice management only
+ * @summary Change the public page; it keeps the legal pages it needs; practice management, or support it let into the settings
  */
 export const useChangePracticePageSettings = <TError = ErrorType<ProblemDetailsDto>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePracticePageSettings>>, TError,ChangePracticePageSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}

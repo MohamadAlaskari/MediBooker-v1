@@ -19,6 +19,7 @@ import { patientsOf } from './desk-lists-stub.ts';
 import {
   addedPatientsOf,
   type Appointment,
+  can,
   type DeskAccess,
   dayOf,
   NOW,
@@ -340,6 +341,10 @@ export function handleDeskBooking(
   const who = access();
   if ('refusal' in who) {
     problem(response, who.refusal);
+    return true;
+  }
+  if (!can(who, 'TEAM')) {
+    problem(response, 'FORBIDDEN');
     return true;
   }
   const reads = route === 'availability' || route === 'free-times' || route === 'week';

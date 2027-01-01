@@ -32,10 +32,13 @@ export function useSessionChangeElsewhere(): void {
 /** Ends the session here and in the other tabs. */
 export function SignOutButton({
   className,
+  variant = 'outline',
   iconOnly = false,
   next,
 }: {
   readonly className?: string;
+  /** `default` where signing out is the one thing left to do. */
+  readonly variant?: 'default' | 'outline';
   /** Only the arrow out of the door, beside the person it signs out (Figma Sidebar). */
   readonly iconOnly?: boolean;
   /**
@@ -54,7 +57,7 @@ export function SignOutButton({
       <Button
         {...(iconOnly
           ? ({ variant: 'ghost', size: 'icon', 'aria-label': t('signOut') } as const)
-          : ({ variant: 'outline' } as const))}
+          : { variant })}
         {...(className === undefined ? {} : { className })}
         isPending={logout.isPending}
         onPress={() => {

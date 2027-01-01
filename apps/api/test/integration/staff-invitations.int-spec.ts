@@ -234,7 +234,13 @@ describe('invitations to the team on real databases (M03 part 2, E09)', () => {
 
     const invited = await person(email);
     const joined = await accept(invited, link.token).expect(200);
-    expect(joined.body).toEqual({ role: 'DOCTOR', managesPractice: false, providerId: doctorId });
+    expect(joined.body).toEqual({
+      role: 'DOCTOR',
+      managesPractice: false,
+      providerId: doctorId,
+      capabilities: ['MEMBER', 'TEAM'],
+      support: null,
+    });
     const account = await platform().user.findUniqueOrThrow({
       where: { id: invited.userId },
       select: { emailVerifiedAt: true },

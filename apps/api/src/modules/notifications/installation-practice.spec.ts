@@ -4,7 +4,8 @@ import type { PlatformPrismaService } from '../../common/database/platform-prism
 import type { PracticeRunner } from '../../common/tenancy/practice-runner.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import type { Env } from '../../config/env.schema.js';
-import { canWrite, InstallationPractice, WRITING_FALLBACK } from './installation-practice.js';
+import { InstallationPractice } from './installation-practice.js';
+import { WRITING_FALLBACK } from './practice-writing.js';
 
 const NAME = { ar: 'مركز النور الطبي', en: 'Al Noor Medical Centre' };
 const PRACTICE_ID = '00000000-0000-4000-8000-000000000001';
@@ -113,7 +114,5 @@ describe('InstallationPractice (ADR 0016)', () => {
       await expect(practice.voiceFor('en')).resolves.toMatchObject({ writing: WRITING_FALLBACK });
       expect(warn).toHaveBeenCalledTimes(1);
     }
-    expect(canWrite(RIYADH)).toBe(true);
-    expect(canWrite(WRITING_FALLBACK)).toBe(true);
   });
 });
