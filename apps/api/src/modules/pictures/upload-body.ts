@@ -29,7 +29,10 @@ export function readUpload(
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const promised = Number(request.headers['content-length'] ?? 0);
-    let body = Buffer.allocUnsafe(Math.min(promised > 0 ? promised : FIRST_ROOM, maxBytes));
+    // A body that says it is too long is refused below and gets no room for what it says.
+    let body = Buffer.allocUnsafe(
+      promised > 0 && promised <= maxBytes ? promised : Math.min(FIRST_ROOM, maxBytes),
+    );
     let size = 0;
     let pieces = 0;
 

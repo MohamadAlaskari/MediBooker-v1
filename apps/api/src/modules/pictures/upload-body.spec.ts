@@ -5,7 +5,7 @@ import {
   RequestTimeoutException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DomainException } from '../../common/errors/domain.exception.js';
 import { readUpload } from './upload-body.js';
 
@@ -80,6 +80,17 @@ describe('readUpload', () => {
     expect(reason).toBeInstanceOf(DomainException);
     expect(reason).toMatchObject({ code: 'PICTURE_TOO_LARGE', params: { reason: 'BYTES' } });
     expect(stream.destroyed).toBe(false);
+  });
+
+  it('makes no room for what a header promises too much of', async () => {
+    const room = vi.spyOn(Buffer, 'allocUnsafe');
+    try {
+      const { request } = requestOf({ 'content-length': '10000000000' });
+      await reasonOf(readUpload(request, 10_000_000));
+      expect(room.mock.calls.map(([bytes]) => bytes)).toEqual([64 * 1024]);
+    } finally {
+      room.mockRestore();
+    }
   });
 
   it('stops at the limit without a length, and throws the rest away', async () => {
