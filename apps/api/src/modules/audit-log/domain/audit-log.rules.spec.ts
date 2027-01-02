@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { DESK_AUDIT } from '../../appointments/desk-rows.js';
+import { HOURS_AUDIT } from '../../practice-setup/practice-hours.js';
 import {
   AUDIT_CATEGORIES,
+  AUDIT_LOG_AUDIT,
   categoryOf,
+  EXPORT_ACTIONS,
+  HOURS_CHANGED_ACTIONS,
   isBySupport,
   isPatientSelfAction,
+  LIST_ACTIONS,
   parsePosition,
   positionOf,
   prefixesOf,
+  RECORDS_OPENED_ACTIONS,
   subjectKindOf,
   writerOf,
 } from './audit-log.rules.js';
@@ -65,6 +72,9 @@ describe('what a row happened to', () => {
     ['theme.logo.remove', 'PRACTICE'],
     ['patient.export', 'PATIENT'],
     ['audit.read', 'PATIENT'],
+    ['audit.export', 'PATIENT'],
+    ['audit.read_member', 'MEMBERSHIP'],
+    ['audit.export_member', 'MEMBERSHIP'],
     ['appointment.list', 'APPOINTMENT'],
     ['staff.invitation.accept', 'INVITATION'],
     ['staff.support.accept', 'INVITATION'],
@@ -75,6 +85,25 @@ describe('what a row happened to', () => {
     ['slot.unblock', 'OTHER'],
   ] as const)('%s happened to a %s', (action, kind) => {
     expect(subjectKindOf(action)).toBe(kind);
+  });
+});
+
+describe('what the summary counts (M03 part 3c)', () => {
+  it('leaves out what a list showed of a patient or an appointment', () => {
+    expect(LIST_ACTIONS.map(categoryOf)).toEqual(['APPOINTMENT', 'PATIENT']);
+  });
+
+  it('counts a file once: not the rows about the appointments in it or the member named', () => {
+    expect(EXPORT_ACTIONS).toEqual(['patient.export', 'audit.export']);
+    expect(EXPORT_ACTIONS).not.toContain(AUDIT_LOG_AUDIT.exportMember);
+  });
+
+  it('counts an appointment opened by the team too: it shows the service and the note', () => {
+    expect(RECORDS_OPENED_ACTIONS).toEqual(['patient.read', DESK_AUDIT.read]);
+  });
+
+  it('knows every way to change when the practice is open', () => {
+    expect([...HOURS_CHANGED_ACTIONS].sort()).toEqual(Object.values(HOURS_AUDIT).sort());
   });
 });
 

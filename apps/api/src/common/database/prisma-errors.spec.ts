@@ -147,6 +147,12 @@ describe('isDatabaseBusy', () => {
     ).toBe(true);
   });
 
+  it('is true for a statement that took longer than its role may', () => {
+    expect(
+      isDatabaseBusy(reported({ kind: 'postgres', originalCode: '57014', severity: 'ERROR' })),
+    ).toBe(true);
+  });
+
   it('is false for anything else: a failed connection, another error, what is no error', () => {
     expect(isDatabaseBusy(reported({ kind: 'ConnectionClosed' }))).toBe(false);
     expect(isDatabaseBusy(reported({ kind: 'postgres', originalCode: '23514' }))).toBe(false);

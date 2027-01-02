@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1
  */
 import type { AuditLogSearchDtoCategory } from './auditLogSearchDtoCategory';
+import type { AuditLogSearchDtoHighlight } from './auditLogSearchDtoHighlight';
 
 export interface AuditLogSearchDto {
   /** A group of actions */
@@ -16,6 +17,14 @@ export interface AuditLogSearchDto {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   from?: string;
+  /** The entries of one figure of the summary: patients' data opened, exports, or what the team did more than 60 minutes before or after the opening hours */
+  highlight?: AuditLogSearchDtoHighlight;
+  /**
+     * One hour of every day, on the practice's clock: 22 is 22:00 to 23:00
+     * @minimum 0
+     * @maximum 23
+     */
+  hour?: number;
   /**
      * @minimum 1
      * @maximum 100
@@ -23,7 +32,7 @@ export interface AuditLogSearchDto {
   limit?: number;
   /** A patient: what happened to them and to their appointments */
   patientId?: string;
-  /** A membership of the team (W15): what this person did */
+  /** A membership of the team (W15): what this person did; never with a highlight or an hour */
   personId?: string;
   /** True: only what people from support did, whoever they were (M03 part 3b) */
   support?: boolean;
@@ -32,4 +41,6 @@ export interface AuditLogSearchDto {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   to?: string;
+  /** True: without what a list showed (appointment.list, patient.list), by far the most entries */
+  withoutLists?: boolean;
 }

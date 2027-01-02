@@ -160,6 +160,8 @@ describe('parseCommandLine', () => {
     [['provision', ID, '--market', 'SA', '--cluster', 'Bad_Cluster']],
     [['provision', ID, '--market', 'SA', '--practice', ID]],
     [['provision', ID, '--market', 'SA', '--time-zone', 'Not/AZone']],
+    [['provision', ID, '--market', 'SA', '--time-zone', '+03:00']],
+    [['provision', ID, '--market', 'SA', '--time-zone=-03:00']],
     [['provision', ID, '--market', 'SA', '--default-locale', 'Arabic']],
     [['practice', 'create', '--slug', 'a-b', '--name-ar', 'أ', '--name-en', 'A']],
     [['practice', 'create', '--name-ar', 'أ', '--name-en', 'A', '--market', 'SA']],

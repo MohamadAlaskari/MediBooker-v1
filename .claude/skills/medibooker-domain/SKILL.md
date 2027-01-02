@@ -157,7 +157,7 @@ Every member of a practice's team has one base role, `STAFF` (the practice team)
 | Export a patient's copy (Art. 15, RT-97) | – | – | – | ✓ |
 | Manage services | – | – | – | ✓ |
 | Manage the team (W15): base roles, practice management, doctor links, deactivate and reactivate, reset a lost second factor | – | – | – | ✓ (never deactivate or reset its own account) |
-| Practice settings, audit log (D18: with an export for the data protection officer) | – | – | – | ✓ |
+| Practice settings, audit log (D18: with an export for the data protection officer, and an overview that counts for the practice as a whole, never per person, RT-106) | – | – | – | ✓ |
 | Practice page, theme and logo (BR-22, BR-23) | – | read | read | ✓ |
 | Opening hours and special days | – | ✓ | read | ✓ |
 | Own photo and public-profile consent (BR-24) | – | ✓ | ✓ | ✓ |

@@ -529,6 +529,35 @@
         ],
         "type": "object"
       },
+      "AuditGroupCountDto": {
+        "properties": {
+          "category": {
+            "description": "Null for actions of no group, only if there are any",
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "SETTINGS",
+              "AUDIT",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "count"
+        ],
+        "type": "object"
+      },
       "AuditLogFilterDto": {
         "properties": {
           "category": {
@@ -550,13 +579,28 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
+          "highlight": {
+            "description": "The entries of one figure of the summary: patients' data opened, exports, or what the team did more than 60 minutes before or after the opening hours",
+            "enum": [
+              "RECORDS_OPENED",
+              "EXPORTS",
+              "OUTSIDE_HOURS"
+            ],
+            "type": "string"
+          },
+          "hour": {
+            "description": "One hour of every day, on the practice's clock: 22 is 22:00 to 23:00",
+            "maximum": 23,
+            "minimum": 0,
+            "type": "integer"
+          },
           "patientId": {
             "description": "A patient: what happened to them and to their appointments",
             "format": "uuid",
             "type": "string"
           },
           "personId": {
-            "description": "A membership of the team (W15): what this person did",
+            "description": "A membership of the team (W15): what this person did; never with a highlight or an hour",
             "format": "uuid",
             "type": "string"
           },
@@ -569,6 +613,10 @@
             "format": "date",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
+          },
+          "withoutLists": {
+            "description": "True: without what a list showed (appointment.list, patient.list), by far the most entries",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -598,6 +646,21 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
+          "highlight": {
+            "description": "The entries of one figure of the summary: patients' data opened, exports, or what the team did more than 60 minutes before or after the opening hours",
+            "enum": [
+              "RECORDS_OPENED",
+              "EXPORTS",
+              "OUTSIDE_HOURS"
+            ],
+            "type": "string"
+          },
+          "hour": {
+            "description": "One hour of every day, on the practice's clock: 22 is 22:00 to 23:00",
+            "maximum": 23,
+            "minimum": 0,
+            "type": "integer"
+          },
           "limit": {
             "default": 20,
             "maximum": 100,
@@ -610,7 +673,7 @@
             "type": "string"
           },
           "personId": {
-            "description": "A membership of the team (W15): what this person did",
+            "description": "A membership of the team (W15): what this person did; never with a highlight or an hour",
             "format": "uuid",
             "type": "string"
           },
@@ -623,8 +686,29 @@
             "format": "date",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
+          },
+          "withoutLists": {
+            "description": "True: without what a list showed (appointment.list, patient.list), by far the most entries",
+            "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "AuditOpenHoursDto": {
+        "properties": {
+          "closesAt": {
+            "description": "HH:MM; 24:00 is the end of the day",
+            "type": "string"
+          },
+          "opensAt": {
+            "description": "HH:MM",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opensAt",
+          "closesAt"
+        ],
         "type": "object"
       },
       "AuditPageDto": {
@@ -751,6 +835,50 @@
         ],
         "type": "object"
       },
+      "AuditRecordsOpenedDto": {
+        "properties": {
+          "ofPatients": {
+            "description": "How many patients the practice has",
+            "type": "integer"
+          },
+          "patients": {
+            "description": "How many different patients: their record, or one of their appointments",
+            "type": "integer"
+          },
+          "times": {
+            "description": "How often one of both was opened",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patients",
+          "times",
+          "ofPatients"
+        ],
+        "type": "object"
+      },
+      "AuditSpanDto": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "count"
+        ],
+        "type": "object"
+      },
       "AuditSubjectDto": {
         "properties": {
           "id": {
@@ -804,6 +932,185 @@
           "patientId",
           "startsAt"
         ],
+        "type": "object"
+      },
+      "AuditSummaryDto": {
+        "properties": {
+          "byHour": {
+            "description": "Per hour of the day on the practice's clock, from 00:00 on, over all the days",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "minItems": 24,
+            "type": "array"
+          },
+          "exports": {
+            "description": "Files that left the practice: a patient's copy (Art. 15), and this log",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/AuditGroupCountDto"
+            },
+            "type": "array"
+          },
+          "hourCycle": {
+            "description": "The practice's hour cycle, for showing the times",
+            "type": "string"
+          },
+          "hoursChangedAt": {
+            "description": "When the opening hours or a special day last changed since the first of these days, all of which are measured by the hours as they are now; null when they did not",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "numberingSystem": {
+            "description": "The practice's digits, for showing the times",
+            "type": "string"
+          },
+          "openHours": {
+            "description": "The times of the day at which it is open on any of these days: two for hours past midnight, none when it was closed on all of them",
+            "items": {
+              "$ref": "#/components/schemas/AuditOpenHoursDto"
+            },
+            "type": "array"
+          },
+          "outsideHours": {
+            "description": "What the team did more than 60 minutes before or after the opening hours as they are now, without what lists showed; null while the practice has entered none",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "outsideHoursInLists": {
+            "description": "The names that lists showed the team outside the same hours",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "overTime": {
+            "description": "The oldest first, together all the days; the first may be shorter than the others",
+            "items": {
+              "$ref": "#/components/schemas/AuditSpanDto"
+            },
+            "type": "array"
+          },
+          "recordsOpened": {
+            "$ref": "#/components/schemas/AuditRecordsOpenedDto"
+          },
+          "support": {
+            "description": "What people from support did (M03 part 3b), also what lists showed them",
+            "type": "integer"
+          },
+          "timeZone": {
+            "description": "The practice's IANA time zone",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          },
+          "today": {
+            "description": "Today on the practice's calendar",
+            "format": "date",
+            "type": "string"
+          },
+          "total": {
+            "description": "The entries of every filter together, as the diagrams count them: with what lists showed only for support and for the highlight OUTSIDE_HOURS",
+            "type": "integer"
+          },
+          "unit": {
+            "description": "What a column over time stands for: up to 31 days a day, up to 92 a week",
+            "enum": [
+              "DAY",
+              "WEEK",
+              "MONTH"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "today",
+          "total",
+          "unit",
+          "overTime",
+          "byHour",
+          "groups",
+          "recordsOpened",
+          "exports",
+          "outsideHours",
+          "outsideHoursInLists",
+          "support",
+          "openHours",
+          "hoursChangedAt",
+          "timeZone",
+          "numberingSystem",
+          "hourCycle"
+        ],
+        "type": "object"
+      },
+      "AuditSummaryFilterDto": {
+        "properties": {
+          "category": {
+            "description": "A group of actions",
+            "enum": [
+              "PATIENT",
+              "APPOINTMENT",
+              "TEAM",
+              "SCHEDULE",
+              "SERVICE",
+              "SETTINGS",
+              "AUDIT"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "The first day, on the practice's calendar; left out, six days before the last",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "highlight": {
+            "description": "The entries of one figure of the summary: patients' data opened, exports, or what the team did more than 60 minutes before or after the opening hours",
+            "enum": [
+              "RECORDS_OPENED",
+              "EXPORTS",
+              "OUTSIDE_HOURS"
+            ],
+            "type": "string"
+          },
+          "hour": {
+            "description": "One hour of every day, on the practice's clock: 22 is 22:00 to 23:00",
+            "maximum": 23,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "patientId": {
+            "description": "A patient: what happened to them and to their appointments",
+            "format": "uuid",
+            "type": "string"
+          },
+          "support": {
+            "description": "True: only what people from support did, whoever they were (M03 part 3b)",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "The last day, included; left out, today. At most 366 days",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "AvailabilityDayDto": {
@@ -9205,6 +9512,126 @@
           }
         ],
         "summary": "A page of the practice's audit log, newest first; practice management only; reading it is audited",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/practices/{practiceId}/audit-events/summary": {
+      "post": {
+        "operationId": "summarizeAuditEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "practiceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditSummaryFilterDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditSummaryDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            },
+            "description": "An error, as application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "mb_access": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The audit log in figures: over time, by hour, by group, and what stands out; never about one person of the team; practice management only; audited as a read",
         "tags": [
           "audit"
         ]

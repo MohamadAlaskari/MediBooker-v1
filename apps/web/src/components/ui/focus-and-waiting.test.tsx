@@ -3,9 +3,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { Clock } from 'lucide-react';
+import { describe, expect, it, vi } from 'vitest';
+import { BarList } from './bar-list';
 import { Button, LinkButton } from './button';
+import { ColumnChart } from './column-chart';
+import { SegmentedControl } from './segmented-control';
 import { Select, SelectContent, SelectItem, SelectTrigger } from './select';
+import { StatToggle } from './stat-card';
 import { Tab, TabList, TabPanel, Tabs } from './tabs';
 import { PasswordField, TextAreaField, TextField } from './text-field';
 
@@ -27,6 +32,8 @@ function writtenClassListsOf(file: string): readonly string[] {
 function hidesItsRing(classes: string): boolean {
   return classes.includes(':outline-2') && /(?:^|[\s'"`])outline-none(?:$|[\s'"`])/.test(classes);
 }
+
+const press = vi.fn();
 
 const WITH_A_RING: readonly (readonly [string, ReactNode])[] = [
   ['a button', <Button key="button">Send</Button>],
@@ -56,6 +63,50 @@ const WITH_A_RING: readonly (readonly [string, ReactNode])[] = [
         <SelectItem id="one">One</SelectItem>
       </SelectContent>
     </Select>,
+  ],
+  [
+    'a segmented control',
+    <SegmentedControl
+      key="segments"
+      label="View"
+      segments={[{ id: 'one', text: 'One' }]}
+      value="one"
+      onChange={press}
+    />,
+  ],
+  [
+    'a figure',
+    <StatToggle
+      key="figure"
+      label="Exports"
+      value="2"
+      hint="Copies"
+      Icon={Clock}
+      onChange={press}
+    />,
+  ],
+  [
+    'a bar',
+    <BarList
+      key="bars"
+      title="Groups"
+      bars={[{ id: 'one', name: 'One', count: 1 }]}
+      format={String}
+      chosen={undefined}
+      onChange={press}
+    />,
+  ],
+  [
+    'a column',
+    <ColumnChart
+      key="columns"
+      labelledBy="title"
+      columns={[{ count: 1, label: ['One'], name: 'One: 1', tip: { count: '1', of: 'One' } }]}
+      density={{ wide: 1, phone: 1 }}
+      countFrom="LAST"
+      format={String}
+      onPress={press}
+    />,
   ],
 ];
 

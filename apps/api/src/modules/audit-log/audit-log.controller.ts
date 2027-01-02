@@ -16,17 +16,20 @@ import {
   AuditLogFilterDto,
   AuditLogSearchDto,
   AuditPageDto,
+  AuditSummaryDto,
+  AuditSummaryFilterDto,
 } from './audit-log.dto.js';
 import { AuditLog } from './audit-log.service.js';
+import { AuditSummary } from './audit-summary.service.js';
 
-/** Per route, address and minute: pages of the log as a person narrows and scrolls them. */
+/** Per route, address and minute: the log as a person narrows and scrolls it, and its summary. */
 const AUDIT_SEARCH_LIMIT = { default: { limit: 60, ttl: 60_000 } };
 
 /** An export is a long read, done rarely by practice management (D18). */
 const AUDIT_EXPORT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 /**
- * The practice's audit log (W18, D18), for practice management only and read only. Both routes read
+ * The practice's audit log (W18, D18), for practice management only and read only. Every route reads
  * with a POST, so that the patient a person looks up stays out of every URL and its logs.
  */
 @ApiTags('audit')
@@ -35,7 +38,10 @@ const AUDIT_EXPORT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 @ApiParam({ name: 'practiceId', type: String, format: 'uuid' })
 @Controller('practices/:practiceId/audit-events')
 export class AuditLogController {
-  constructor(private readonly log: AuditLog) {}
+  constructor(
+    private readonly log: AuditLog,
+    private readonly summary: AuditSummary,
+  ) {}
 
   @Throttle(AUDIT_SEARCH_LIMIT)
   @PracticeScoped('id', { staff: 'management' })
@@ -52,6 +58,24 @@ export class AuditLogController {
     @Ip() ip: string,
   ): Promise<AuditPageDto> {
     return this.log.search(actor, search, ip);
+  }
+
+  @Throttle(AUDIT_SEARCH_LIMIT)
+  @PracticeScoped('id', { staff: 'management' })
+  @ApiOperation({
+    summary:
+      'The audit log in figures: over time, by hour, by group, and what stands out; never about one ' +
+      'person of the team; practice management only; audited as a read',
+  })
+  @ApiOkResponse({ type: AuditSummaryDto })
+  @HttpCode(200)
+  @Post('summary')
+  async summarizeAuditEvents(
+    @CurrentUser() actor: Actor,
+    @Body() filter: AuditSummaryFilterDto,
+    @Ip() ip: string,
+  ): Promise<AuditSummaryDto> {
+    return this.summary.summarize(actor, filter, ip);
   }
 
   @Throttle(AUDIT_EXPORT_LIMIT)

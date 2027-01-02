@@ -77,8 +77,12 @@ export function commandName(command: Command): string {
   }
 }
 
-/** Whether the runtime knows this IANA time zone. */
+/**
+ * Whether the runtime knows this IANA time zone. It knows offsets such as +03:00 too, which
+ * PostgreSQL reads the other way round: there, +03:00 lies west of Greenwich.
+ */
 function isTimeZone(value: string): boolean {
+  if (/^[+-]/.test(value)) return false;
   try {
     new Intl.DateTimeFormat('en', { timeZone: value });
     return true;

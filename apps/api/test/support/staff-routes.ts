@@ -82,6 +82,7 @@ export const STAFF_ROUTES: Readonly<Record<StaffCapability, readonly string[]>> 
     'PATCH /staff/doctors/:doctorId',
     'POST /audit-events/export',
     'POST /audit-events/search',
+    'POST /audit-events/summary',
     'POST /staff-invitations',
     'POST /staff-invitations/:invitationId/resend',
     'POST /staff-invitations/:invitationId/revoke',

@@ -10,45 +10,17 @@ import {
   Clock,
   RefreshCw,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { StatCard } from '@/components/ui/stat-card';
 import { practiceFormat, type PracticeFormat } from '@/lib/format';
 import { FormError } from '../auth/form-parts';
 import { AppointmentSheet } from './appointment-sheet';
 import { AppointmentTable } from './appointment-table';
 import { useDesk } from './desk-context';
 import { dayPartOf, figuresOf, nextDay } from './desk-view';
-
-function Figure({
-  label,
-  value,
-  hint,
-  Icon,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly hint: string;
-  readonly Icon: LucideIcon;
-}): ReactNode {
-  return (
-    <li className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-surface p-5">
-      <div className="flex items-start gap-3">
-        <p className="me-auto text-body-default text-text-secondary">{label}</p>
-        <span
-          aria-hidden
-          className="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-brand-subtle text-icon-brand"
-        >
-          <Icon className="size-5" />
-        </span>
-      </div>
-      <p className="text-heading-h1 text-text-primary">{value}</p>
-      <p className="text-body-small text-text-secondary">{hint}</p>
-    </li>
-  );
-}
 
 function Figures({ day, format }: { readonly day: DeskDayDto; readonly format: PracticeFormat }) {
   const t = useTranslations('dashboard.today');
@@ -59,34 +31,42 @@ function Figures({ day, format }: { readonly day: DeskDayDto; readonly format: P
         {t('figures')}
       </h2>
       <ul className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
-        <Figure
-          label={t('appointments')}
-          value={format.number(figures.appointments)}
-          hint={t('appointmentsHint', { count: format.number(figures.completed) })}
-          Icon={CalendarDays}
-        />
-        <Figure
-          label={t('arrived')}
-          value={format.number(figures.arrived)}
-          hint={t('arrivedHint', { count: format.number(figures.waiting) })}
-          Icon={Users}
-        />
-        <Figure
-          label={t('openTimes')}
-          value={format.number(figures.openTimes)}
-          hint={
-            figures.nextOpenAt === null
-              ? t('openTimesNone')
-              : t('openTimesNext', { time: format.instantTime(figures.nextOpenAt) })
-          }
-          Icon={Clock}
-        />
-        <Figure
-          label={t('cancelled')}
-          value={format.number(figures.cancelled)}
-          hint={t('cancelledHint', { count: format.number(figures.noShow) })}
-          Icon={CalendarX}
-        />
+        <li>
+          <StatCard
+            label={t('appointments')}
+            value={format.number(figures.appointments)}
+            hint={t('appointmentsHint', { count: format.number(figures.completed) })}
+            Icon={CalendarDays}
+          />
+        </li>
+        <li>
+          <StatCard
+            label={t('arrived')}
+            value={format.number(figures.arrived)}
+            hint={t('arrivedHint', { count: format.number(figures.waiting) })}
+            Icon={Users}
+          />
+        </li>
+        <li>
+          <StatCard
+            label={t('openTimes')}
+            value={format.number(figures.openTimes)}
+            hint={
+              figures.nextOpenAt === null
+                ? t('openTimesNone')
+                : t('openTimesNext', { time: format.instantTime(figures.nextOpenAt) })
+            }
+            Icon={Clock}
+          />
+        </li>
+        <li>
+          <StatCard
+            label={t('cancelled')}
+            value={format.number(figures.cancelled)}
+            hint={t('cancelledHint', { count: format.number(figures.noShow) })}
+            Icon={CalendarX}
+          />
+        </li>
       </ul>
     </section>
   );

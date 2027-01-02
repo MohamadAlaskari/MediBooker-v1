@@ -21,13 +21,17 @@ import type {
   AuditExportDto,
   AuditLogFilterDto,
   AuditLogSearchDto,
-  AuditPageDto
+  AuditPageDto,
+  AuditSummaryDto,
+  AuditSummaryFilterDto
 } from '../../model';
 
 
 export const getExportAuditEventsResponseMock = (overrideResponse: Partial<Extract<AuditExportDto, object>> = {}): AuditExportDto => ({from: faker.date.past().toISOString().slice(0, 10), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: faker.string.alpha({length: {min: 10, max: 20}}), actorKind: faker.helpers.arrayElement(['MEMBER','SUPPORT','PATIENT','OPERATOR','UNKNOWN'] as const), actorMembershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), actorName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), at: faker.date.past().toISOString().slice(0, 19) + 'Z', category: faker.helpers.arrayElement([faker.helpers.arrayElement(['PATIENT','APPOINTMENT','TEAM','SCHEDULE','SERVICE','SETTINGS','AUDIT'] as const), null]), id: faker.string.uuid(), patientId: faker.helpers.arrayElement([faker.string.uuid(), null]), subjectId: faker.helpers.arrayElement([faker.string.uuid(), null]), subjectKind: faker.helpers.arrayElement(['PATIENT','APPOINTMENT','MEMBERSHIP','DOCTOR','INVITATION','SERVICE','PRACTICE','OTHER'] as const), support: faker.datatype.boolean()})), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), to: faker.date.past().toISOString().slice(0, 10), ...overrideResponse})
 
 export const getSearchAuditEventsResponseMock = (overrideResponse: Partial<Extract<AuditPageDto, object>> = {}): AuditPageDto => ({from: faker.date.past().toISOString().slice(0, 10), hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: faker.string.alpha({length: {min: 10, max: 20}}), actor: {email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), kind: faker.helpers.arrayElement(['MEMBER','SUPPORT','PATIENT','OPERATOR','UNKNOWN'] as const), managesPractice: faker.datatype.boolean(), membershipId: faker.helpers.arrayElement([faker.string.uuid(), null]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), patientId: faker.helpers.arrayElement([faker.string.uuid(), null]), role: faker.helpers.arrayElement([faker.helpers.arrayElement(['STAFF','DOCTOR'] as const), null])}, at: faker.date.past().toISOString().slice(0, 19) + 'Z', category: faker.helpers.arrayElement([faker.helpers.arrayElement(['PATIENT','APPOINTMENT','TEAM','SCHEDULE','SERVICE','SETTINGS','AUDIT'] as const), null]), id: faker.string.uuid(), subject: {id: faker.helpers.arrayElement([faker.string.uuid(), null]), kind: faker.helpers.arrayElement(['PATIENT','APPOINTMENT','MEMBERSHIP','DOCTOR','INVITATION','SERVICE','PRACTICE','OTHER'] as const), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), patientId: faker.helpers.arrayElement([faker.string.uuid(), null]), startsAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])}, support: faker.datatype.boolean()})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), to: faker.date.past().toISOString().slice(0, 10), today: faker.date.past().toISOString().slice(0, 10), ...overrideResponse})
+
+export const getSummarizeAuditEventsResponseMock = (overrideResponse: Partial<Extract<AuditSummaryDto, object>> = {}): AuditSummaryDto => ({byHour: Array.from({ length: faker.number.int({min: 24, max: 24}) }, (_, i) => i + 1).map(() => (faker.number.int())), exports: faker.number.int(), from: faker.date.past().toISOString().slice(0, 10), groups: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({category: faker.helpers.arrayElement([faker.helpers.arrayElement(['PATIENT','APPOINTMENT','TEAM','SCHEDULE','SERVICE','SETTINGS','AUDIT'] as const), null]), count: faker.number.int()})), hourCycle: faker.string.alpha({length: {min: 10, max: 20}}), hoursChangedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), numberingSystem: faker.string.alpha({length: {min: 10, max: 20}}), openHours: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({closesAt: faker.string.alpha({length: {min: 10, max: 20}}), opensAt: faker.string.alpha({length: {min: 10, max: 20}})})), outsideHours: faker.helpers.arrayElement([faker.number.int(), null]), outsideHoursInLists: faker.helpers.arrayElement([faker.number.int(), null]), overTime: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({count: faker.number.int(), from: faker.date.past().toISOString().slice(0, 10), to: faker.date.past().toISOString().slice(0, 10)})), recordsOpened: {ofPatients: faker.number.int(), patients: faker.number.int(), times: faker.number.int()}, support: faker.number.int(), timeZone: faker.string.alpha({length: {min: 10, max: 20}}), to: faker.date.past().toISOString().slice(0, 10), today: faker.date.past().toISOString().slice(0, 10), total: faker.number.int(), unit: faker.helpers.arrayElement(['DAY','WEEK','MONTH'] as const), ...overrideResponse})
 
 
 export const getExportAuditEventsMockHandler = (overrideResponse?: AuditExportDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, AuditLogFilterDto>>[0]) => Promise<AuditExportDto> | AuditExportDto), options?: RequestHandlerOptions) => {
@@ -53,7 +57,20 @@ export const getSearchAuditEventsMockHandler = (overrideResponse?: AuditPageDto 
       })
   }, options)
 }
+
+export const getSummarizeAuditEventsMockHandler = (overrideResponse?: AuditSummaryDto | ((info: Parameters<HttpResponseResolver<{ practiceId: string }, AuditSummaryFilterDto>>[0]) => Promise<AuditSummaryDto> | AuditSummaryDto), options?: RequestHandlerOptions) => {
+  return http.post<{ practiceId: string }, AuditSummaryFilterDto>('*/api/v1/practices/:practiceId/audit-events/summary', async (info: Parameters<HttpResponseResolver<{ practiceId: string }, AuditSummaryFilterDto>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSummarizeAuditEventsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getAuditMock = () => [
   getExportAuditEventsMockHandler(),
-  getSearchAuditEventsMockHandler()
+  getSearchAuditEventsMockHandler(),
+  getSummarizeAuditEventsMockHandler()
 ]

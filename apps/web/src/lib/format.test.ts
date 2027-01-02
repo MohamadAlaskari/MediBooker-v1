@@ -43,6 +43,9 @@ describe('practiceFormat', () => {
     expect(english.calendarDate('1990-04-12')).toBe('April 12, 1990');
     expect(english.monthYear('2026-11-04')).toBe('November 2026');
     expect(english.monthShort('2026-11-04')).toBe('Nov');
+    expect(english.dayAndMonth('2026-11-04')).toBe('Nov 4');
+    expect(english.dayWithYear('2026-11-04')).toBe('Wed, Nov 4, 2026');
+    expect(practiceFormat('de', berlin).dayWithYear('2026-11-04')).toBe('Mi., 4. Nov. 2026');
     expect(english.weekdayShort('2026-11-04')).toBe('Wed');
     expect(english.weekdayNarrow('2026-11-04')).toBe('W');
     expect(practiceFormat('ar', riyadh).weekdayNarrow('2026-11-04')).toBe('ر');

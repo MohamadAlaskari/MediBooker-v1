@@ -45,7 +45,11 @@ interface OpenInterval {
  * A local wall-clock time as an instant. 1440 is the next midnight. A time that a DST change skips
  * moves forward and one that it repeats takes the earlier instant (Temporal's `compatible`).
  */
-function instantAt(date: Temporal.PlainDate, minutes: number, timeZone: string): Temporal.Instant {
+export function instantAt(
+  date: Temporal.PlainDate,
+  minutes: number,
+  timeZone: string,
+): Temporal.Instant {
   const minuteOfDay = minutes % MINUTES_PER_DAY;
   return date
     .add({ days: Math.floor(minutes / MINUTES_PER_DAY) })
@@ -57,7 +61,7 @@ function instantAt(date: Temporal.PlainDate, minutes: number, timeZone: string):
 }
 
 /** The hours of one date: a special day replaces its weekday's hours. */
-function hoursOn(
+export function hoursOn(
   date: Temporal.PlainDate,
   schedule: PracticeSchedule,
   specialDays: ReadonlyMap<string, SpecialHours>,

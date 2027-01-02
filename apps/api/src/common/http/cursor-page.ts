@@ -1,8 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsString, Matches, Max, Min } from 'class-validator';
 import { DomainException } from '../errors/domain.exception.js';
 import { FIELD_ERROR_MESSAGES } from '../errors/field-error-codes.js';
+import { IfGiven } from './if-given.decorator.js';
 
 export const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 20;
@@ -10,7 +11,7 @@ const DEFAULT_PAGE_SIZE = 20;
 /** The query of every list (02 §6): how many items, and where the page before stopped. */
 export class CursorQueryDto {
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE_SIZE, default: DEFAULT_PAGE_SIZE })
-  @IsOptional()
+  @IfGiven()
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -18,7 +19,7 @@ export class CursorQueryDto {
   readonly limit: number = DEFAULT_PAGE_SIZE;
 
   @ApiPropertyOptional({ type: String, description: 'The nextCursor of the page before' })
-  @IsOptional()
+  @IfGiven()
   @IsString()
   @Matches(/^[\w-]{1,256}$/)
   readonly cursor?: string;

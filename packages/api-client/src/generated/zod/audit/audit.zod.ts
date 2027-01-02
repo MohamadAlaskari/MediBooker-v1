@@ -15,16 +15,22 @@ export const ExportAuditEventsParams = zod.object({
 })
 
 export const exportAuditEventsBodyFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const exportAuditEventsBodyHourMin = 0;
+export const exportAuditEventsBodyHourMax = 23;
+
 export const exportAuditEventsBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 
 export const ExportAuditEventsBody = zod.object({
   "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'SETTINGS', 'AUDIT']).optional().describe('A group of actions'),
   "from": zod.iso.date().regex(exportAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
+  "highlight": zod.enum(['RECORDS_OPENED', 'EXPORTS', 'OUTSIDE_HOURS']).optional().describe('The entries of one figure of the summary: patients\' data opened, exports, or what the team did more than 60 minutes before or after the opening hours'),
+  "hour": zod.int().min(exportAuditEventsBodyHourMin).max(exportAuditEventsBodyHourMax).optional().describe('One hour of every day, on the practice\'s clock: 22 is 22:00 to 23:00'),
   "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
-  "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did'),
+  "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did; never with a highlight or an hour'),
   "support": zod.boolean().optional().describe('True: only what people from support did, whoever they were (M03 part 3b)'),
-  "to": zod.iso.date().regex(exportAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days')
+  "to": zod.iso.date().regex(exportAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days'),
+  "withoutLists": zod.boolean().optional().describe('True: without what a list showed (appointment.list, patient.list), by far the most entries')
 })
 
 export const ExportAuditEventsResponse = zod.object({
@@ -54,6 +60,9 @@ export const SearchAuditEventsParams = zod.object({
 })
 
 export const searchAuditEventsBodyFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const searchAuditEventsBodyHourMin = 0;
+export const searchAuditEventsBodyHourMax = 23;
+
 export const searchAuditEventsBodyLimitDefault = 20;
 export const searchAuditEventsBodyLimitMax = 100;
 
@@ -64,11 +73,14 @@ export const SearchAuditEventsBody = zod.object({
   "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'SETTINGS', 'AUDIT']).optional().describe('A group of actions'),
   "cursor": zod.string().optional().describe('The nextCursor of the page before'),
   "from": zod.iso.date().regex(searchAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
+  "highlight": zod.enum(['RECORDS_OPENED', 'EXPORTS', 'OUTSIDE_HOURS']).optional().describe('The entries of one figure of the summary: patients\' data opened, exports, or what the team did more than 60 minutes before or after the opening hours'),
+  "hour": zod.int().min(searchAuditEventsBodyHourMin).max(searchAuditEventsBodyHourMax).optional().describe('One hour of every day, on the practice\'s clock: 22 is 22:00 to 23:00'),
   "limit": zod.number().min(1).max(searchAuditEventsBodyLimitMax).default(searchAuditEventsBodyLimitDefault),
   "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
-  "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did'),
+  "personId": zod.uuid().optional().describe('A membership of the team (W15): what this person did; never with a highlight or an hour'),
   "support": zod.boolean().optional().describe('True: only what people from support did, whoever they were (M03 part 3b)'),
-  "to": zod.iso.date().regex(searchAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days')
+  "to": zod.iso.date().regex(searchAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days'),
+  "withoutLists": zod.boolean().optional().describe('True: without what a list showed (appointment.list, patient.list), by far the most entries')
 })
 
 export const SearchAuditEventsResponse = zod.object({
@@ -102,5 +114,69 @@ export const SearchAuditEventsResponse = zod.object({
   "timeZone": zod.string().describe('The practice\'s IANA time zone, in which to show the times'),
   "to": zod.iso.date(),
   "today": zod.iso.date().describe('Today on the practice\'s calendar')
+})
+
+/**
+ * @summary The audit log in figures: over time, by hour, by group, and what stands out; never about one person of the team; practice management only; audited as a read
+ */
+export const SummarizeAuditEventsParams = zod.object({
+  "practiceId": zod.uuid()
+})
+
+export const summarizeAuditEventsBodyFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const summarizeAuditEventsBodyHourMin = 0;
+export const summarizeAuditEventsBodyHourMax = 23;
+
+export const summarizeAuditEventsBodyToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const SummarizeAuditEventsBody = zod.object({
+  "category": zod.enum(['PATIENT', 'APPOINTMENT', 'TEAM', 'SCHEDULE', 'SERVICE', 'SETTINGS', 'AUDIT']).optional().describe('A group of actions'),
+  "from": zod.iso.date().regex(summarizeAuditEventsBodyFromRegExp).optional().describe('The first day, on the practice\'s calendar; left out, six days before the last'),
+  "highlight": zod.enum(['RECORDS_OPENED', 'EXPORTS', 'OUTSIDE_HOURS']).optional().describe('The entries of one figure of the summary: patients\' data opened, exports, or what the team did more than 60 minutes before or after the opening hours'),
+  "hour": zod.int().min(summarizeAuditEventsBodyHourMin).max(summarizeAuditEventsBodyHourMax).optional().describe('One hour of every day, on the practice\'s clock: 22 is 22:00 to 23:00'),
+  "patientId": zod.uuid().optional().describe('A patient: what happened to them and to their appointments'),
+  "support": zod.boolean().optional().describe('True: only what people from support did, whoever they were (M03 part 3b)'),
+  "to": zod.iso.date().regex(summarizeAuditEventsBodyToRegExp).optional().describe('The last day, included; left out, today. At most 366 days')
+})
+
+export const summarizeAuditEventsResponseByHourMin = 24;
+export const summarizeAuditEventsResponseByHourMax = 24;
+
+
+
+export const SummarizeAuditEventsResponse = zod.object({
+  "byHour": zod.array(zod.int()).min(summarizeAuditEventsResponseByHourMin).max(summarizeAuditEventsResponseByHourMax).describe('Per hour of the day on the practice\'s clock, from 00:00 on, over all the days'),
+  "exports": zod.int().describe('Files that left the practice: a patient\'s copy (Art. 15), and this log'),
+  "from": zod.iso.date(),
+  "groups": zod.array(zod.object({
+  "category": zod.union([zod.literal('PATIENT'),zod.literal('APPOINTMENT'),zod.literal('TEAM'),zod.literal('SCHEDULE'),zod.literal('SERVICE'),zod.literal('SETTINGS'),zod.literal('AUDIT'),zod.literal(null)]).nullable().describe('Null for actions of no group, only if there are any'),
+  "count": zod.int()
+})),
+  "hourCycle": zod.string().describe('The practice\'s hour cycle, for showing the times'),
+  "hoursChangedAt": zod.iso.datetime({"offset":true}).nullable().describe('When the opening hours or a special day last changed since the first of these days, all of which are measured by the hours as they are now; null when they did not'),
+  "numberingSystem": zod.string().describe('The practice\'s digits, for showing the times'),
+  "openHours": zod.array(zod.object({
+  "closesAt": zod.string().describe('HH:MM; 24:00 is the end of the day'),
+  "opensAt": zod.string().describe('HH:MM')
+})).describe('The times of the day at which it is open on any of these days: two for hours past midnight, none when it was closed on all of them'),
+  "outsideHours": zod.int().nullable().describe('What the team did more than 60 minutes before or after the opening hours as they are now, without what lists showed; null while the practice has entered none'),
+  "outsideHoursInLists": zod.int().nullable().describe('The names that lists showed the team outside the same hours'),
+  "overTime": zod.array(zod.object({
+  "count": zod.int(),
+  "from": zod.iso.date(),
+  "to": zod.iso.date().describe('Included')
+})).describe('The oldest first, together all the days; the first may be shorter than the others'),
+  "recordsOpened": zod.object({
+  "ofPatients": zod.int().describe('How many patients the practice has'),
+  "patients": zod.int().describe('How many different patients: their record, or one of their appointments'),
+  "times": zod.int().describe('How often one of both was opened')
+}),
+  "support": zod.int().describe('What people from support did (M03 part 3b), also what lists showed them'),
+  "timeZone": zod.string().describe('The practice\'s IANA time zone'),
+  "to": zod.iso.date(),
+  "today": zod.iso.date().describe('Today on the practice\'s calendar'),
+  "total": zod.int().describe('The entries of every filter together, as the diagrams count them: with what lists showed only for support and for the highlight OUTSIDE_HOURS'),
+  "unit": zod.enum(['DAY', 'WEEK', 'MONTH']).describe('What a column over time stands for: up to 31 days a day, up to 92 a week')
 })
 

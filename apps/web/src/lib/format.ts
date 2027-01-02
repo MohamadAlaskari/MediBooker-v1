@@ -14,6 +14,8 @@ export interface PracticeFormat {
   readonly weekday: (isoWeekday: number) => string;
   /** A date of the practice such as `2026-11-19`. */
   readonly day: (isoDate: string) => string;
+  /** The same with its year, for what can lie in another one: "Wed, 4 Nov 2026". */
+  readonly dayWithYear: (isoDate: string) => string;
   /** The year of such a date, with the practice's digits. */
   readonly year: (isoDate: string) => string;
   /** Such a date in full: "Wednesday, 4 November". */
@@ -26,6 +28,8 @@ export interface PracticeFormat {
   readonly monthYear: (isoDate: string) => string;
   /** Its month, short: "Nov", for a date's tile. */
   readonly monthShort: (isoDate: string) => string;
+  /** Its day and month, short: "4 Nov", below a diagram. */
+  readonly dayAndMonth: (isoDate: string) => string;
   /** Its short weekday: "Wed". */
   readonly weekdayShort: (isoDate: string) => string;
   /** Its weekday in one letter, where a short one does not fit: "W". */
@@ -114,6 +118,10 @@ export function practiceFormat(locale: string, settings: PracticeFormatSettings)
       inUtc({ weekday: 'long' }).format(new Date(Date.UTC(FIRST_MONDAY_YEAR, 0, isoWeekday))),
     day: (isoDate) =>
       inUtc({ weekday: 'short', day: 'numeric', month: 'short' }).format(utcDate(isoDate)),
+    dayWithYear: (isoDate) =>
+      inUtc({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(
+        utcDate(isoDate),
+      ),
     year: (isoDate) => inUtc({ year: 'numeric' }).format(utcDate(isoDate)),
     dayLong: (isoDate) =>
       inUtc({ weekday: 'long', day: 'numeric', month: 'long' }).format(utcDate(isoDate)),
@@ -125,6 +133,7 @@ export function practiceFormat(locale: string, settings: PracticeFormatSettings)
       inUtc({ day: 'numeric', month: 'long', year: 'numeric' }).format(utcDate(isoDate)),
     monthYear: (isoDate) => inUtc({ month: 'long', year: 'numeric' }).format(utcDate(isoDate)),
     monthShort: (isoDate) => inUtc({ month: 'short' }).format(utcDate(isoDate)),
+    dayAndMonth: (isoDate) => inUtc({ day: 'numeric', month: 'short' }).format(utcDate(isoDate)),
     weekdayShort: (isoDate) => inUtc({ weekday: 'short' }).format(utcDate(isoDate)),
     weekdayNarrow: (isoDate) => inUtc({ weekday: 'narrow' }).format(utcDate(isoDate)),
     dayOfMonth: (isoDate) => inUtc({ day: 'numeric' }).format(utcDate(isoDate)),

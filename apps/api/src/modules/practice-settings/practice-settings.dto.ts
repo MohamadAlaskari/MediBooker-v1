@@ -18,6 +18,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { IfGiven } from '../../common/http/if-given.decorator.js';
 import { PAGE_ICONS, type PageIconName } from '../practice-setup/domain/page-icons.js';
 import {
   HIGHLIGHTS_MAX,
@@ -64,8 +65,6 @@ const perLocale = (description: string) =>
     description,
   }) as const;
 
-/** Checked when a change names it: left out it stays, and null is no text (M03 part 2b). */
-const IfGiven = (): PropertyDecorator => ValidateIf((_, value: unknown) => value !== undefined);
 /** As IfGiven, for what can be none: null takes it away. */
 const IfGivenOrNone = (): PropertyDecorator =>
   ValidateIf((_, value: unknown) => value !== undefined && value !== null);

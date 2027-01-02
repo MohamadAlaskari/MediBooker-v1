@@ -4,20 +4,15 @@ import { ClsService } from 'nestjs-cls';
 import type { RequestContext } from '../../common/context/request-context.js';
 import { PlatformPrismaService } from '../../common/database/platform-prisma.service.js';
 import { DomainException } from '../../common/errors/domain.exception.js';
-import { FIELD_ERROR_MESSAGES } from '../../common/errors/field-error-codes.js';
 import { cursorPageOf, decodeCursor, invalidCursor } from '../../common/http/cursor-page.js';
 import type { Actor } from '../../common/security/actor.js';
-import { auditActorOf } from '../../common/security/platform-audit.js';
 import { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import { requirePracticeContext } from '../../common/tenancy/practice-context.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
-import { Clock } from '../../common/time/clock.js';
-import { dbInstantOf, instantOf } from '../../common/time/convert.js';
+import { instantOf } from '../../common/time/convert.js';
 import { Prisma } from '../../generated/practice/client.js';
 import type { StaffRole } from '../../generated/practice/enums.js';
-import { dateOfInput, displayNameOf, iso } from '../appointments/desk-rows.js';
-import { dayOf } from '../appointments/domain/desk.rules.js';
-import { dayRange } from '../scheduling/domain/slots.rules.js';
+import { displayNameOf, iso } from '../appointments/desk-rows.js';
 import type {
   AuditEventDto,
   AuditExportDto,
@@ -28,21 +23,19 @@ import type {
   AuditPersonDto,
   AuditSubjectDto,
 } from './audit-log.dto.js';
+import { AuditLogFilters } from './audit-log.filters.js';
+import { AuditLogLimit } from './audit-log.limit.js';
 import {
   AUDIT_LOG_AUDIT,
   type AuditSubjectKind,
   categoryOf,
-  DEFAULT_AUDIT_DAYS,
   isBySupport,
   isPatientSelfAction,
-  MAX_AUDIT_DAYS,
   MAX_EXPORT_ROWS,
   parsePosition,
   positionOf,
-  prefixesOf,
   READ_AUDIT_MINUTES,
   subjectKindOf,
-  SUPPORT_GRANT_ACTIONS,
   writerOf,
 } from './domain/audit-log.rules.js';
 
@@ -54,12 +47,6 @@ interface LogRow {
   readonly action: string;
   readonly subjectId: string | null;
   readonly support: boolean;
-}
-
-interface DayRange {
-  readonly from: Temporal.PlainDate;
-  readonly to: Temporal.PlainDate;
-  readonly today: Temporal.PlainDate;
 }
 
 interface Member {
@@ -95,14 +82,6 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function tooLong(): DomainException {
-  return new DomainException('VALIDATION_FAILED', {
-    fieldErrors: [
-      { field: 'to', code: 'INVALID_VALUE', message: FIELD_ERROR_MESSAGES.INVALID_VALUE },
-    ],
-  });
-}
-
 /** The rows after a cursor, in the order of the log: newest first, the id breaking a tie. */
 function afterOf(cursor: string): Prisma.Sql {
   const position = parsePosition(decodeCursor(cursor, (text) => parsePosition(text) !== undefined));
@@ -121,22 +100,32 @@ const NOBODY = {
 } as const;
 
 /**
- * The practice's audit log for practice management (W18, D18): read only, newest first, narrowed by
- * days, a person of the team, a patient and a group of actions, with an export for the data
- * protection officer. It names who did what to which record and when, never what a visit was for.
- * Opening it is audited too.
+ * The practice's audit log for practice management (W18, D18): read only, newest first, narrowed
+ * (`AuditLogFilters`), with an export for the data protection officer. It names who did what to
+ * which record and when, never what a visit was for. Opening it is audited too, and narrowing it to
+ * one person of the team is a row that names them.
  */
 @Injectable()
 export class AuditLog {
   constructor(
     @InjectTransactionHost('practice') private readonly txHost: PracticeTransactionHost,
     private readonly platform: PlatformPrismaService,
+    private readonly filters: AuditLogFilters,
     private readonly audit: PracticeAudit,
-    private readonly clock: Clock,
+    private readonly limit: AuditLogLimit,
     private readonly cls: ClsService<RequestContext>,
   ) {}
 
-  async search(
+  search(actor: Actor, search: AuditLogSearchDto, ip: string | undefined): Promise<AuditPageDto> {
+    return this.limit.run(() => this.pageOf(actor, search, ip));
+  }
+
+  /** Everything the filter finds, for the data protection officer; a longer list is narrowed first. */
+  export(actor: Actor, filter: AuditLogFilterDto, ip: string | undefined): Promise<AuditExportDto> {
+    return this.limit.run(() => this.fileOf(actor, filter, ip));
+  }
+
+  private async pageOf(
     { userId }: Actor,
     search: AuditLogSearchDto,
     ip: string | undefined,
@@ -147,39 +136,49 @@ export class AuditLog {
       where: { id: 1 },
       select: DISPLAY,
     });
-    const range = this.rangeOf(search, settings.timeZone);
-    const condition = await this.conditionOf(search, range, settings.timeZone);
+    const scope = await this.filters.scopeOf(search, settings.timeZone);
+    const narrowed = await this.filters.rowsOf(search, scope);
     const after = search.cursor === undefined ? Prisma.sql`TRUE` : afterOf(search.cursor);
-    const rows =
-      condition === undefined
-        ? []
-        : await db.$queryRaw<LogRow[]>`
-            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId", e.support
-            FROM audit_events e
-            WHERE ${condition} AND ${after}
-            ORDER BY e.at DESC, e.id DESC
-            LIMIT ${search.limit + 1}`;
-    const page = cursorPageOf(rows, search.limit, positionOf);
+    // Before it is read: whoever opens the log finds their own look in it, and so does its summary.
+    const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.audit.recordUnlessRecent({
       userId,
       action: AUDIT_LOG_AUDIT.read,
       subjectId: search.patientId?.toLowerCase() ?? null,
-      ipHash: await this.audit.ipHashOf(practice.id, ip),
+      ipHash,
       minutes: READ_AUDIT_MINUTES,
     });
+    if (narrowed !== undefined && search.personId !== undefined) {
+      await this.audit.recordUnlessRecent({
+        userId,
+        action: AUDIT_LOG_AUDIT.readMember,
+        subjectId: search.personId.toLowerCase(),
+        ipHash,
+        minutes: READ_AUDIT_MINUTES,
+      });
+    }
+    const rows =
+      narrowed === undefined
+        ? []
+        : await db.$queryRaw<LogRow[]>`
+            SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId", e.support
+            FROM ${narrowed.from}
+            WHERE ${narrowed.where} AND ${after}
+            ORDER BY e.at DESC, e.id DESC
+            LIMIT ${search.limit + 1}`;
+    const page = cursorPageOf(rows, search.limit, positionOf);
     const lookup = await this.lookupOf(page.items);
     return {
       items: page.items.map((row) => this.viewOf(row, lookup)),
       nextCursor: page.nextCursor,
-      from: range.from.toString(),
-      to: range.to.toString(),
-      today: range.today.toString(),
+      from: scope.days.from.toString(),
+      to: scope.days.to.toString(),
+      today: scope.days.today.toString(),
       ...settings,
     };
   }
 
-  /** Everything the filter finds, for the data protection officer; a longer list is narrowed first. */
-  async export(
+  private async fileOf(
     { userId }: Actor,
     filter: AuditLogFilterDto,
     ip: string | undefined,
@@ -190,82 +189,42 @@ export class AuditLog {
       where: { id: 1 },
       select: { timeZone: true },
     });
-    const range = this.rangeOf(filter, timeZone);
-    const condition = await this.conditionOf(filter, range, timeZone);
+    const scope = await this.filters.scopeOf(filter, timeZone);
+    const narrowed = await this.filters.rowsOf(filter, scope);
     const rows =
-      condition === undefined
+      narrowed === undefined
         ? []
         : await db.$queryRaw<LogRow[]>`
             SELECT e.id, e.at, e.actor, e.action, e.subject_id AS "subjectId", e.support
-            FROM audit_events e
-            WHERE ${condition}
+            FROM ${narrowed.from}
+            WHERE ${narrowed.where}
             ORDER BY e.at DESC, e.id DESC
             LIMIT ${MAX_EXPORT_ROWS + 1}`;
     if (rows.length > MAX_EXPORT_ROWS) {
       throw new DomainException('AUDIT_EXPORT_TOO_LARGE', { params: { max: MAX_EXPORT_ROWS } });
     }
+    const ipHash = await this.audit.ipHashOf(practice.id, ip);
     await this.audit.record({
       userId,
       action: AUDIT_LOG_AUDIT.export,
       subjectId: filter.patientId?.toLowerCase() ?? null,
-      ipHash: await this.audit.ipHashOf(practice.id, ip),
+      ipHash,
     });
+    if (narrowed !== undefined && filter.personId !== undefined) {
+      await this.audit.record({
+        userId,
+        action: AUDIT_LOG_AUDIT.exportMember,
+        subjectId: filter.personId.toLowerCase(),
+        ipHash,
+      });
+    }
     const lookup = await this.lookupOf(rows);
     return {
       items: rows.map((row) => this.exportRowOf(row, lookup)),
-      from: range.from.toString(),
-      to: range.to.toString(),
+      from: scope.days.from.toString(),
+      to: scope.days.to.toString(),
       timeZone,
     };
-  }
-
-  /** The days asked for, on the practice's calendar; without them, the last week. */
-  private rangeOf(filter: AuditLogFilterDto, timeZone: string): DayRange {
-    const today = dayOf(this.clock.now(), timeZone);
-    const to = filter.to === undefined ? today : dateOfInput(filter.to, 'to');
-    const from =
-      filter.from === undefined
-        ? to.subtract({ days: DEFAULT_AUDIT_DAYS - 1 })
-        : dateOfInput(filter.from, 'from');
-    const span = from.until(to, { largestUnit: 'days' }).days;
-    if (span < 0 || span >= MAX_AUDIT_DAYS) throw tooLong();
-    return { from, to, today };
-  }
-
-  /** The query's condition; undefined when the person named is no member, whose log is empty. */
-  private async conditionOf(
-    filter: AuditLogFilterDto,
-    range: DayRange,
-    timeZone: string,
-  ): Promise<Prisma.Sql | undefined> {
-    const parts = [
-      Prisma.sql`e.at >= ${dbInstantOf(dayRange(range.from, timeZone).start)}`,
-      Prisma.sql`e.at < ${dbInstantOf(dayRange(range.to, timeZone).end)}`,
-    ];
-    if (filter.personId !== undefined) {
-      const member = await this.txHost.tx.membership.findUnique({
-        where: { id: filter.personId.toLowerCase() },
-        select: { userId: true },
-      });
-      if (member === null) return undefined;
-      parts.push(Prisma.sql`e.actor = ${auditActorOf(member.userId)}`);
-    }
-    if (filter.patientId !== undefined) {
-      const patientId = filter.patientId.toLowerCase();
-      // The patient, and their appointments: a reschedule's cancelled one too.
-      parts.push(Prisma.sql`(e.subject_id = ${patientId}::uuid OR e.subject_id IN (
-        SELECT a.id FROM appointments a WHERE a.patient_id = ${patientId}::uuid))`);
-    }
-    if (filter.support === true) {
-      parts.push(Prisma.sql`e.support AND e.action <> ALL(${[...SUPPORT_GRANT_ACTIONS]}::text[])`);
-    }
-    if (filter.category !== undefined) {
-      const prefixes = prefixesOf(filter.category).map(
-        (prefix) => Prisma.sql`starts_with(e.action, ${prefix})`,
-      );
-      parts.push(Prisma.sql`(${Prisma.join(prefixes, ' OR ')})`);
-    }
-    return Prisma.join(parts, ' AND ');
   }
 
   private async lookupOf(rows: readonly LogRow[]): Promise<Lookup> {

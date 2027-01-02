@@ -275,6 +275,7 @@ describe('temporary access for support on real databases (M03 part 3b, ADR 0005 
       ['get', '/support-access', undefined],
       ['get', '/staff-invitations', undefined],
       ['post', '/audit-events/search', {}],
+      ['post', '/audit-events/summary', {}],
       ['post', '/audit-events/export', {}],
       ['put', '/settings/publication', { published: false }],
     ] as const) {

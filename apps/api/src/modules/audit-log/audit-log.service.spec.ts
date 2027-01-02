@@ -1,5 +1,6 @@
 import { ClsServiceManager } from 'nestjs-cls';
 import { describe, expect, it, vi } from 'vitest';
+import { type RawQuery, rawQueryOf } from '../../../test/support/raw-sql.js';
 import type { RequestContext } from '../../common/context/request-context.js';
 import type { PlatformPrismaService } from '../../common/database/platform-prisma.service.js';
 import { DomainException } from '../../common/errors/domain.exception.js';
@@ -7,10 +8,12 @@ import { encodeCursor } from '../../common/http/cursor-page.js';
 import type { PracticeAudit } from '../../common/tenancy/practice-audit.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { FixedClock } from '../../common/time/fixed-clock.js';
-import { Prisma } from '../../generated/practice/client.js';
+import type { Env } from '../../config/env.schema.js';
 import type { AuditLogFilterDto, AuditLogSearchDto } from './audit-log.dto.js';
+import { AuditLogFilters } from './audit-log.filters.js';
+import { AuditLogLimit } from './audit-log.limit.js';
 import { AuditLog } from './audit-log.service.js';
-import { MAX_EXPORT_ROWS, positionOf } from './domain/audit-log.rules.js';
+import { LIST_ACTIONS, MAX_EXPORT_ROWS, positionOf } from './domain/audit-log.rules.js';
 
 const cls = ClsServiceManager.getClsService<RequestContext>();
 // 15:00 in Riyadh: the practice's today is 2026-12-01.
@@ -76,25 +79,25 @@ const ROWS: readonly Row[] = [
   row(12, `user:${MANAGER_USER}`, 'appointment.read', '30000000-0000-4000-8000-0000000000ff'),
 ];
 
-/** The text of a raw query, with the text of the conditions it holds. */
-function sqlOf(strings: TemplateStringsArray, values: readonly unknown[]): string {
-  return strings.reduce((text, part, index) => {
-    const value = values[index - 1];
-    return `${text}${value instanceof Prisma.Sql ? value.sql : '?'}${part}`;
-  });
-}
-
-function valuesOf(values: readonly unknown[]): unknown[] {
-  return values.flatMap((value) => (value instanceof Prisma.Sql ? value.values : [value]));
-}
-
 function setUp({ rows = ROWS }: { readonly rows?: readonly Row[] } = {}) {
-  const queries: { readonly sql: string; readonly values: unknown[] }[] = [];
+  const queries: RawQuery[] = [];
+  /** What the log audited and read, in this order. */
+  const order: string[] = [];
   const practiceDb = {
     $queryRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
-      queries.push({ sql: sqlOf(strings, values), values: valuesOf(values) });
+      queries.push(rawQueryOf(strings, values));
+      order.push('read');
       return Promise.resolve(rows);
     }),
+    // Sunday to Thursday, 09:00 to 20:00.
+    openingHours: {
+      findMany: vi
+        .fn()
+        .mockResolvedValue(
+          [7, 1, 2, 3, 4].map((weekday) => ({ weekday, opensAt: 540, closesAt: 1200 })),
+        ),
+    },
+    specialDay: { findMany: vi.fn().mockResolvedValue([]) },
     practiceSettings: {
       findUniqueOrThrow: vi.fn().mockResolvedValue({
         timeZone: 'Asia/Riyadh',
@@ -160,16 +163,23 @@ function setUp({ rows = ROWS }: { readonly rows?: readonly Row[] } = {}) {
     },
   };
   const audit = {
-    record: vi.fn().mockResolvedValue(undefined),
-    recordUnlessRecent: vi.fn().mockResolvedValue(undefined),
+    record: vi.fn(({ action }: { action: string }) => {
+      order.push(action);
+      return Promise.resolve();
+    }),
+    recordUnlessRecent: vi.fn(({ action }: { action: string }) => {
+      order.push(action);
+      return Promise.resolve();
+    }),
     ipHashOf: vi.fn().mockResolvedValue('ip-hash'),
   };
   const txHost = { tx: practiceDb } as unknown as PracticeTransactionHost;
   const log = new AuditLog(
     txHost,
     platform as unknown as PlatformPrismaService,
+    new AuditLogFilters(txHost, new FixedClock(NOW)),
     audit as unknown as PracticeAudit,
-    new FixedClock(NOW),
+    new AuditLogLimit({ PRACTICE_POOL_MAX: 3 } as Env, cls),
     cls,
   );
   const inPractice = <T>(work: () => Promise<T>) =>
@@ -187,7 +197,7 @@ function setUp({ rows = ROWS }: { readonly rows?: readonly Row[] } = {}) {
       });
       return work();
     });
-  return { log, practiceDb, audit, queries, inPractice };
+  return { log, practiceDb, audit, queries, order, inPractice };
 }
 
 const search = (fields: Partial<AuditLogSearchDto> = {}): AuditLogSearchDto => ({
@@ -331,6 +341,78 @@ describe('AuditLog.search (W18, D18)', () => {
     expect(queries[1]?.sql).not.toContain('e.action <> ALL');
   });
 
+  it('leaves out what a list showed, in the words of its index', async () => {
+    const { log, queries, inPractice } = setUp();
+    await inPractice(() => log.search(ACTOR, search({ withoutLists: true }), undefined));
+    await inPractice(() => log.search(ACTOR, search({ withoutLists: false }), undefined));
+    expect(LIST_ACTIONS.every((action) => queries[0]?.sql.includes(`'${action}'`))).toBe(true);
+    expect(queries[1]?.sql).not.toContain('NOT IN');
+  });
+
+  it('narrows to what the summary counts: records opened and exports', async () => {
+    const { log, practiceDb, queries, inPractice } = setUp();
+    await inPractice(() =>
+      log.search(ACTOR, search({ highlight: 'RECORDS_OPENED', hour: 22 }), undefined),
+    );
+    await inPractice(() => log.search(ACTOR, search({ highlight: 'EXPORTS' }), undefined));
+    expect(queries[0]?.values).toContainEqual(['patient.read', 'appointment.read']);
+    // On the practice's clock.
+    expect(queries[0]?.sql).toContain('extract(hour FROM e.at AT TIME ZONE ?) = ?');
+    expect(queries[0]?.values.slice(-2)).toEqual([22, 21]);
+    expect(queries[1]?.values).toContainEqual(['patient.export', 'audit.export']);
+    // Neither is ever in a list, and the smaller index answers.
+    expect(queries.every(({ sql }) => sql.includes('e.action NOT IN'))).toBe(true);
+    expect(practiceDb.openingHours.findMany).not.toHaveBeenCalled();
+  });
+
+  it('narrows to what the team did outside the opening hours, never what a patient did', async () => {
+    const { log, practiceDb, queries, inPractice } = setUp();
+    await inPractice(() =>
+      log.search(
+        ACTOR,
+        search({ highlight: 'OUTSIDE_HOURS', from: '2026-11-27', to: '2026-11-29' }),
+        undefined,
+      ),
+    );
+    expect(queries[0]?.sql).toContain('NOT (e.at <@ ?::tstzmultirange)');
+    // Only the rows of those times are read: from the days asked for, what is ordinary is taken out.
+    expect(queries[0]?.sql).toContain('unnest(?::tstzmultirange - ?::tstzmultirange)');
+    expect(queries[0]?.values).toContain('{[2026-11-26T21:00:00Z,2026-11-29T21:00:00Z)}');
+    // Friday and Saturday are closed; Sunday is ordinary from 08:00 to 21:00 in Riyadh, as are the
+    // Thursday before these days and the Monday after them.
+    expect(queries[0]?.values).toContain(
+      '{[2026-11-26T05:00:00Z,2026-11-26T18:00:00Z),[2026-11-29T05:00:00Z,2026-11-29T18:00:00Z),' +
+        '[2026-11-30T05:00:00Z,2026-11-30T18:00:00Z)}',
+    );
+    expect(queries[0]?.values).toContainEqual(expect.arrayContaining(['appointment.book']));
+    practiceDb.openingHours.findMany.mockResolvedValue([]);
+    await inPractice(() => log.search(ACTOR, search({ highlight: 'OUTSIDE_HOURS' }), undefined));
+    // Without opening hours nothing is outside them.
+    expect(queries[1]?.sql).toContain('FALSE');
+    expect(queries[1]?.sql).not.toContain('tstzmultirange');
+  });
+
+  it('audits the read before it reads, so that whoever looks finds their own look', async () => {
+    const { log, order, inPractice } = setUp();
+    await inPractice(() => log.search(ACTOR, search(), undefined));
+    expect(order).toEqual(['audit.read', 'read']);
+  });
+
+  it('audits, in a row that names them, that the log was narrowed to a member (M03 part 3b, F10)', async () => {
+    const { log, audit, order, inPractice } = setUp();
+    await inPractice(() =>
+      log.search(ACTOR, search({ personId: M_NOUR.toUpperCase() }), undefined),
+    );
+    expect(order).toEqual(['audit.read', 'audit.read_member', 'read']);
+    expect(audit.recordUnlessRecent).toHaveBeenLastCalledWith({
+      userId: MANAGER_USER,
+      action: 'audit.read_member',
+      subjectId: M_NOUR,
+      ipHash: 'ip-hash',
+      minutes: 10,
+    });
+  });
+
   it('audits the read, once for a patient within some minutes', async () => {
     const { log, audit, inPractice } = setUp();
     await inPractice(() =>
@@ -379,6 +461,38 @@ describe('AuditLog.search (W18, D18)', () => {
     expect(page.items).toEqual([]);
     expect(queries).toEqual([]);
     expect(audit.recordUnlessRecent).toHaveBeenCalledOnce();
+  });
+
+  it('gives no figure and no hour of one member, and audits no such look (RT-106)', async () => {
+    const { log, audit, queries, inPractice } = setUp();
+    for (const pressed of [{ highlight: 'EXPORTS' }, { hour: 0 }] as const) {
+      const fields = { personId: M_NOUR, ...pressed };
+      for (const look of [
+        () => log.search(ACTOR, search(fields), undefined),
+        () => log.export(ACTOR, fields, undefined),
+      ]) {
+        const refusal = await inPractice<unknown>(look).catch((error: unknown) => error);
+        expect((refusal as DomainException).fieldErrors?.[0]?.field).toBe('personId');
+      }
+    }
+    expect(queries).toEqual([]);
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(audit.recordUnlessRecent).not.toHaveBeenCalled();
+  });
+
+  it('leaves a connection to the front desk: too many looks at a time are refused', async () => {
+    const { log, audit, practiceDb, inPractice } = setUp();
+    const waiting = Promise.withResolvers<readonly Row[]>();
+    practiceDb.$queryRaw.mockReturnValue(waiting.promise);
+    const running = [1, 2].map(() => inPractice(() => log.search(ACTOR, search(), undefined)));
+    await expect(
+      inPractice(() => log.export(ACTOR, { patientId: P_SAMI }, undefined)),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(audit.record).not.toHaveBeenCalled();
+    waiting.resolve([]);
+    await Promise.all(running);
+    await inPractice(() => log.export(ACTOR, { patientId: P_SAMI }, undefined));
+    expect(audit.record).toHaveBeenCalledOnce();
   });
 
   it('pages: the next cursor starts after the last row', async () => {
@@ -437,6 +551,18 @@ describe('AuditLog.export (D18)', () => {
       userId: MANAGER_USER,
       action: 'audit.export',
       subjectId: P_SAMI,
+      ipHash: 'ip-hash',
+    });
+  });
+
+  it('audits, in a row that names them, that the file is about a member', async () => {
+    const { log, audit, order, inPractice } = setUp();
+    await inPractice(() => log.export(ACTOR, filter({ personId: M_NOUR }), undefined));
+    expect(order).toEqual(['read', 'audit.export', 'audit.export_member']);
+    expect(audit.record).toHaveBeenLastCalledWith({
+      userId: MANAGER_USER,
+      action: 'audit.export_member',
+      subjectId: M_NOUR,
       ipHash: 'ip-hash',
     });
   });

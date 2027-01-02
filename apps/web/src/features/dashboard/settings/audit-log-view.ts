@@ -3,6 +3,7 @@ import type {
   AuditExportRowDto,
   AuditLogFilterDto,
   AuditPersonDto,
+  AuditSummaryFilterDto,
 } from '@medibooker/api-client';
 
 /** The groups of events (D18), in the order of the filter. */
@@ -56,6 +57,9 @@ export function isAnswered({ from, to }: DayRange): boolean {
 export const EVERYONE = 'everyone';
 export const ANY_SUPPORT = 'support';
 
+/** The figures of the overview whose entries the log can show alone. */
+export type Highlight = NonNullable<AuditLogFilterDto['highlight']>;
+
 export interface AuditFilters {
   readonly period: Period;
   /** The days of `CUSTOM` that were last right. */
@@ -63,6 +67,17 @@ export interface AuditFilters {
   readonly person: string;
   readonly patientId: string | undefined;
   readonly group: AuditGroup | undefined;
+  /** A figure pressed in the overview. */
+  readonly highlight: Highlight | undefined;
+  /** An hour pressed in the overview, 0 to 23: this hour of every day. */
+  readonly hour: number | undefined;
+  /** Days pressed in the overview, each inside those before it: the last ones are shown. */
+  readonly pressed: readonly DayRange[];
+  /**
+   * Also what a list only showed, where someone said so or said not to. Undefined as long as the
+   * other filters decide it (`showsLists`).
+   */
+  readonly withLists: boolean | undefined;
 }
 
 export const NO_FILTERS: AuditFilters = {
@@ -71,7 +86,68 @@ export const NO_FILTERS: AuditFilters = {
   person: EVERYONE,
   patientId: undefined,
   group: undefined,
+  highlight: undefined,
+  hour: undefined,
+  pressed: [],
+  withLists: undefined,
 };
+
+/** Whether the log is narrowed to one member of the team, for whom there is no overview (RT-106). */
+export function isOneMember(person: string): boolean {
+  return person !== EVERYONE && person !== ANY_SUPPORT;
+}
+
+/** The choice of a person. What was pressed in the overview goes where there is none. */
+export function personChoice(person: string): Partial<AuditFilters> {
+  return isOneMember(person)
+    ? { person, highlight: undefined, hour: undefined, pressed: [] }
+    : { person };
+}
+
+type ListFilters = Pick<AuditFilters, 'person' | 'patientId' | 'highlight' | 'withLists'>;
+
+/**
+ * Whether the overview counts what a list only showed, as the API does: for support, and outside the
+ * opening hours. Nobody reads through a list then without it being seen.
+ */
+export function countsLists({
+  person,
+  highlight,
+}: Pick<AuditFilters, 'person' | 'highlight'>): boolean {
+  return person === ANY_SUPPORT || highlight === 'OUTSIDE_HOURS';
+}
+
+/** Where the log shows it without being asked: also who came across one patient in a list. */
+function showsListsItself(filters: ListFilters): boolean {
+  return filters.patientId !== undefined || countsLists(filters);
+}
+
+/** Whether the log shows what a list only showed: nearly all of it, and nothing anybody opened. */
+export function showsLists(filters: ListFilters): boolean {
+  return filters.withLists ?? showsListsItself(filters);
+}
+
+/** The choice of the box above the entries. What the other filters say anyway is not kept. */
+export function listsChoice(filters: ListFilters, withLists: boolean): Partial<AuditFilters> {
+  return { withLists: withLists === showsListsItself(filters) ? undefined : withLists };
+}
+
+/**
+ * The filters after a choice. "Without what a list showed" was said about the entries until now:
+ * another person, patient or figure is another question, whose answer hides nothing unasked.
+ */
+export function withChoice(filters: AuditFilters, next: Partial<AuditFilters>): AuditFilters {
+  const isNewQuestion = 'person' in next || 'patientId' in next || 'highlight' in next;
+  const withLists = isNewQuestion && filters.withLists === false ? undefined : filters.withLists;
+  return { ...filters, withLists, ...next };
+}
+
+/** The days pressed so far and now these: they stand inside those that hold them, and no others. */
+export function pressedWith(pressed: readonly DayRange[], days: DayRange): readonly DayRange[] {
+  const isAround = ({ from, to }: DayRange): boolean =>
+    from <= days.from && to >= days.to && (from !== days.from || to !== days.to);
+  return [...pressed.filter(isAround), days];
+}
 
 /**
  * The days the filters ask for, once an answer has said which day it is on the practice's calendar.
@@ -90,12 +166,10 @@ export function daysOf(
  * The filters as the API takes them. The last seven days are its own default and go unsaid: only its
  * answer tells which day it is, and every other range counts from there.
  */
-export function filterToSend(
-  { period, range, person, patientId, group }: AuditFilters,
-  today: string | undefined,
-): AuditLogFilterDto {
+export function filterToSend(filters: AuditFilters, today: string | undefined): AuditLogFilterDto {
+  const { period, range, person, patientId, group, highlight, hour, pressed } = filters;
   const isDefault = period === 'DAYS_7' || (period === 'CUSTOM' && range === undefined);
-  const days = isDefault ? undefined : daysOf({ period, range }, today);
+  const days = pressed.at(-1) ?? (isDefault ? undefined : daysOf({ period, range }, today));
   return {
     ...(days ?? {}),
     ...(person === ANY_SUPPORT
@@ -105,7 +179,21 @@ export function filterToSend(
         : { personId: person }),
     ...(patientId === undefined ? {} : { patientId }),
     ...(group === undefined ? {} : { category: group }),
+    ...(highlight === undefined ? {} : { highlight }),
+    ...(hour === undefined ? {} : { hour }),
+    ...(showsLists(filters) ? {} : { withoutLists: true }),
   };
+}
+
+/**
+ * What the overview above a page of the log is asked for: the same filters, on the days of that
+ * page. Which lists it counts the API decides (`countsLists`), and it counts nothing of one person.
+ */
+export function summaryFilterOf(
+  { patientId, support, category, highlight, hour }: AuditLogFilterDto,
+  { from, to }: DayRange,
+): AuditSummaryFilterDto {
+  return { from, to, patientId, support, category, highlight, hour };
 }
 
 /** What a person is in the log: a member's place on the team, or the kind of anybody else. */
@@ -147,6 +235,29 @@ export interface FileWords {
   readonly event: (action: string) => string;
   readonly recordKind: (kind: AuditExportRowDto['subjectKind']) => string;
   readonly yesOrNo: (value: boolean) => string;
+}
+
+/**
+ * What the file is called: its days, and what it does not hold, for whoever gets it without having
+ * seen the page.
+ */
+export function auditFileNameOf(
+  { from, to }: DayRange,
+  filters: AuditFilters,
+  words: { readonly name: string; readonly filtered: string; readonly withoutLists: string },
+): string {
+  const { person, patientId, group, highlight, hour } = filters;
+  const isFiltered =
+    person !== EVERYONE ||
+    [patientId, group, highlight, hour].some((narrowed) => narrowed !== undefined);
+  const parts = [
+    words.name,
+    from,
+    to,
+    ...(isFiltered ? [words.filtered] : []),
+    ...(showsLists(filters) ? [] : [words.withoutLists]),
+  ];
+  return `${parts.join('-')}.csv`;
 }
 
 /**

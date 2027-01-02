@@ -26,6 +26,7 @@ export default defineConfig({
           searchDeskAppointments: { query: { useQuery: true, useMutation: false } },
           searchDeskPatients: { query: { useQuery: true, useMutation: false } },
           searchAuditEvents: { query: { useQuery: true, useMutation: false } },
+          summarizeAuditEvents: { query: { useQuery: true, useMutation: false } },
         },
       },
     },

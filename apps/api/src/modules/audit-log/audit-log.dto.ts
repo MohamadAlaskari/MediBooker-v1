@@ -1,15 +1,23 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsString, IsUUID, Matches, Max, Min } from 'class-validator';
 import { CursorQueryDto } from '../../common/http/cursor-page.js';
+import { IfGiven } from '../../common/http/if-given.decorator.js';
 import type { StaffRole } from '../../generated/practice/enums.js';
 import { STAFF_ROLES } from '../staff/staff-roles.js';
 import {
   AUDIT_CATEGORIES,
+  AUDIT_HIGHLIGHTS,
   AUDIT_SUBJECT_KINDS,
   type AuditCategory,
+  type AuditHighlight,
   type AuditSubjectKind,
   MAX_AUDIT_DAYS,
 } from './domain/audit-log.rules.js';
+import {
+  HOURS_MARGIN_MINUTES,
+  SUMMARY_UNITS,
+  type SummaryUnit,
+} from './domain/audit-summary.rules.js';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -20,17 +28,19 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const AUDIT_PERSON_KINDS = ['MEMBER', 'SUPPORT', 'PATIENT', 'OPERATOR', 'UNKNOWN'] as const;
 export type AuditPersonKind = (typeof AUDIT_PERSON_KINDS)[number];
 
+const LAST_HOUR = 23;
+
 /**
- * What W18 narrows the log to (D18): days, a person of the team, a patient and a group of actions.
- * The body of a POST that only reads, as W5's: which patient someone looks up stays out of every URL.
+ * What the figures and diagrams above the log are narrowed to (M03 part 3c). Not to a person of the
+ * team: the log protects the patients' data and does not measure anyone's work (RT-106).
  */
-export class AuditLogFilterDto {
+export class AuditSummaryFilterDto {
   @ApiPropertyOptional({
     format: 'date',
     pattern: ISO_DATE.source,
     description: "The first day, on the practice's calendar; left out, six days before the last",
   })
-  @IsOptional()
+  @IfGiven()
   @IsString()
   @Matches(ISO_DATE)
   readonly from?: string;
@@ -40,38 +50,76 @@ export class AuditLogFilterDto {
     pattern: ISO_DATE.source,
     description: `The last day, included; left out, today. At most ${String(MAX_AUDIT_DAYS)} days`,
   })
-  @IsOptional()
+  @IfGiven()
   @IsString()
   @Matches(ISO_DATE)
   readonly to?: string;
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description: 'A membership of the team (W15): what this person did',
-  })
-  @IsOptional()
-  @IsUUID('all')
-  readonly personId?: string;
-
-  @ApiPropertyOptional({
-    format: 'uuid',
     description: 'A patient: what happened to them and to their appointments',
   })
-  @IsOptional()
+  @IfGiven()
   @IsUUID('all')
   readonly patientId?: string;
 
   @ApiPropertyOptional({
     description: 'True: only what people from support did, whoever they were (M03 part 3b)',
   })
-  @IsOptional()
+  @IfGiven()
   @IsBoolean()
   readonly support?: boolean;
 
   @ApiPropertyOptional({ enum: AUDIT_CATEGORIES, description: 'A group of actions' })
-  @IsOptional()
+  @IfGiven()
   @IsIn(AUDIT_CATEGORIES)
   readonly category?: AuditCategory;
+
+  @ApiPropertyOptional({
+    enum: AUDIT_HIGHLIGHTS,
+    description:
+      `The entries of one figure of the summary: patients' data opened, exports, or what the team ` +
+      `did more than ${String(HOURS_MARGIN_MINUTES)} minutes before or after the opening hours`,
+  })
+  @IfGiven()
+  @IsIn(AUDIT_HIGHLIGHTS)
+  readonly highlight?: AuditHighlight;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    maximum: LAST_HOUR,
+    description: "One hour of every day, on the practice's clock: 22 is 22:00 to 23:00",
+  })
+  @IfGiven()
+  @IsInt()
+  @Min(0)
+  @Max(LAST_HOUR)
+  readonly hour?: number;
+}
+
+/**
+ * What W18 narrows the log to (D18): days, a person of the team, a patient, a group of actions, and
+ * what the summary counts. The body of a POST that only reads, as W5's: which patient someone looks
+ * up stays out of every URL.
+ */
+export class AuditLogFilterDto extends AuditSummaryFilterDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'A membership of the team (W15): what this person did; never with a highlight or an hour',
+  })
+  @IfGiven()
+  @IsUUID('all')
+  readonly personId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'True: without what a list showed (appointment.list, patient.list), by far the most entries',
+  })
+  @IfGiven()
+  @IsBoolean()
+  readonly withoutLists?: boolean;
 }
 
 export class AuditLogSearchDto extends IntersectionType(CursorQueryDto, AuditLogFilterDto) {}
@@ -258,4 +306,159 @@ export class AuditExportDto {
 
   @ApiProperty({ description: "The practice's IANA time zone" })
   readonly timeZone!: string;
+}
+
+/** A column over time: how many entries its days hold. */
+export class AuditSpanDto {
+  @ApiProperty({ format: 'date' })
+  readonly from!: string;
+
+  @ApiProperty({ format: 'date', description: 'Included' })
+  readonly to!: string;
+
+  @ApiProperty({ type: 'integer' })
+  readonly count!: number;
+}
+
+export class AuditGroupCountDto {
+  @ApiProperty({
+    enum: AUDIT_CATEGORIES,
+    nullable: true,
+    description: 'Null for actions of no group, only if there are any',
+  })
+  readonly category!: AuditCategory | null;
+
+  @ApiProperty({ type: 'integer' })
+  readonly count!: number;
+}
+
+export class AuditRecordsOpenedDto {
+  @ApiProperty({
+    type: 'integer',
+    description: 'How many different patients: their record, or one of their appointments',
+  })
+  readonly patients!: number;
+
+  @ApiProperty({ type: 'integer', description: 'How often one of both was opened' })
+  readonly times!: number;
+
+  @ApiProperty({ type: 'integer', description: 'How many patients the practice has' })
+  readonly ofPatients!: number;
+}
+
+export class AuditOpenHoursDto {
+  @ApiProperty({ description: 'HH:MM' })
+  readonly opensAt!: string;
+
+  @ApiProperty({ description: 'HH:MM; 24:00 is the end of the day' })
+  readonly closesAt!: string;
+}
+
+/**
+ * The audit log in figures (M03 part 3c, W18), and nothing about one person of the team. What lists
+ * showed counts only for support and outside the opening hours. Every part leaves its own filter out
+ * and says what choosing it would show: the figures the highlight, the groups the group, the hours
+ * the hour.
+ */
+export class AuditSummaryDto {
+  @ApiProperty({ format: 'date' })
+  readonly from!: string;
+
+  @ApiProperty({ format: 'date' })
+  readonly to!: string;
+
+  @ApiProperty({ format: 'date', description: "Today on the practice's calendar" })
+  readonly today!: string;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'The entries of every filter together, as the diagrams count them: with what lists showed ' +
+      'only for support and for the highlight OUTSIDE_HOURS',
+  })
+  readonly total!: number;
+
+  @ApiProperty({
+    enum: SUMMARY_UNITS,
+    description: 'What a column over time stands for: up to 31 days a day, up to 92 a week',
+  })
+  readonly unit!: SummaryUnit;
+
+  @ApiProperty({
+    type: [AuditSpanDto],
+    description:
+      'The oldest first, together all the days; the first may be shorter than the others',
+  })
+  readonly overTime!: readonly AuditSpanDto[];
+
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'integer' },
+    minItems: 24,
+    maxItems: 24,
+    description: "Per hour of the day on the practice's clock, from 00:00 on, over all the days",
+  })
+  readonly byHour!: readonly number[];
+
+  @ApiProperty({ type: [AuditGroupCountDto] })
+  readonly groups!: readonly AuditGroupCountDto[];
+
+  @ApiProperty({ type: AuditRecordsOpenedDto })
+  readonly recordsOpened!: AuditRecordsOpenedDto;
+
+  @ApiProperty({
+    type: 'integer',
+    description: "Files that left the practice: a patient's copy (Art. 15), and this log",
+  })
+  readonly exports!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      `What the team did more than ${String(HOURS_MARGIN_MINUTES)} minutes before or after the ` +
+      `opening hours as they are now, without what lists showed; null while the practice has ` +
+      `entered none`,
+  })
+  readonly outsideHours!: number | null;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: 'The names that lists showed the team outside the same hours',
+  })
+  readonly outsideHoursInLists!: number | null;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'What people from support did (M03 part 3b), also what lists showed them',
+  })
+  readonly support!: number;
+
+  @ApiProperty({
+    type: [AuditOpenHoursDto],
+    description:
+      'The times of the day at which it is open on any of these days: two for hours past ' +
+      'midnight, none when it was closed on all of them',
+  })
+  readonly openHours!: readonly AuditOpenHoursDto[];
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the opening hours or a special day last changed since the first of these days, all ' +
+      'of which are measured by the hours as they are now; null when they did not',
+  })
+  readonly hoursChangedAt!: string | null;
+
+  @ApiProperty({ description: "The practice's IANA time zone" })
+  readonly timeZone!: string;
+
+  @ApiProperty({ description: "The practice's digits, for showing the times" })
+  readonly numberingSystem!: string;
+
+  @ApiProperty({ description: "The practice's hour cycle, for showing the times" })
+  readonly hourCycle!: string;
 }

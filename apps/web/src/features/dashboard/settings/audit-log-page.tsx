@@ -21,6 +21,7 @@ import { Label } from 'react-aria-components';
 import { ToneAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, LinkButton } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ComboBox } from '@/components/ui/combo-box';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
@@ -38,19 +39,25 @@ import { nameOf, sortedTeam } from '../team-view';
 import {
   ANY_SUPPORT,
   AUDIT_GROUPS,
+  auditFileNameOf,
   auditFileOf,
   daysOf,
   eventKeyOf,
   EVERYONE,
   filterToSend,
   isAnswered,
+  listsChoice,
   MAX_DAYS,
   NO_FILTERS,
   PERIODS,
+  personChoice,
+  showsLists,
   whoOf,
+  withChoice,
   type AuditFilters,
   type DayRange,
 } from './audit-log-view';
+import { AuditOverview, PressedFilters } from './audit-overview';
 import { OnlyFor } from './settings-parts';
 
 const LABEL = 'text-label-default text-text-primary';
@@ -412,9 +419,10 @@ function AuditLog(): ReactNode {
   if (newest !== undefined && newest !== calendar) setCalendar(newest);
   const team = useListTeam(practiceId, { query: { retry: false } });
   const save = useMutation({
-    mutationFn: () => exportAuditEvents(practiceId, filter),
+    mutationFn: (asked: AuditFilters) =>
+      exportAuditEvents(practiceId, filterToSend(asked, calendar?.today)),
     gcTime: 0,
-    onSuccess: ({ items, timeZone, from, to }) => {
+    onSuccess: ({ items, timeZone, from, to }, asked) => {
       const text = auditFileOf(
         items,
         timeZone,
@@ -441,11 +449,17 @@ function AuditLog(): ReactNode {
         },
         locale,
       );
-      saveFile(text, 'text/csv;charset=utf-8', `${file('name')}-${from}-${to}.csv`);
+      const name = auditFileNameOf({ from, to }, asked, {
+        name: file('name'),
+        filtered: file('filtered'),
+        withoutLists: file('withoutLists'),
+      });
+      saveFile(text, 'text/csv;charset=utf-8', name);
     },
   });
   const wait = useWaitOut(log.error);
   const filterFields = useRef<HTMLElement>(null);
+  const entries = useRef<HTMLHeadingElement>(null);
   const table = useRef<HTMLElement>(null);
   const [firstNew, setFirstNew] = useState<number | undefined>(undefined);
   useEffect(() => {
@@ -461,14 +475,18 @@ function AuditLog(): ReactNode {
   const number = new Intl.NumberFormat(locale);
   const events = log.data?.pages.flatMap(({ items }) => items) ?? [];
   const isEmpty = log.data !== undefined && events.length === 0;
+  const withLists = showsLists(filters);
   const change = (next: Partial<AuditFilters>): void => {
-    setFilters({ ...filters, ...next });
+    setFilters(withChoice(filters, next));
     setFirstNew(undefined);
     if (!save.isPending) save.reset();
   };
   const choosePatient = (next: ChosenPatient | undefined): void => {
     setPatient(next);
     change({ patientId: next?.id });
+  };
+  const toTheEntries = (): void => {
+    entries.current?.focus();
   };
   const head = (text: string, width: string): ReactNode => (
     <th scope="col" className={`${HEADER} ${width}`}>
@@ -485,24 +503,25 @@ function AuditLog(): ReactNode {
         <ArrowLeft aria-hidden data-icon="inline-start" className="rtl:rotate-180" />
         {settings('title')}
       </LinkButton>
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4">
+      <header className="flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between tablet:gap-6">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-heading-h1 text-text-primary">{t('title')}</h1>
           <p className="text-body-small text-text-secondary">{t('intro')}</p>
         </div>
-        <div className="flex flex-col items-start gap-1 tablet:items-end">
+        <div className="flex min-w-0 flex-col items-start gap-1 tablet:items-end">
           <Button
             variant="outline"
             isPending={save.isPending}
             onPress={() => {
-              save.mutate();
+              save.mutate(filters);
             }}
           >
             <Download aria-hidden data-icon="inline-start" />
             {t('export')}
           </Button>
-          <p className="text-body-small text-text-secondary">
-            {t('exportNote', { max: number.format(EXPORT_MAX) })}
+          <p className="text-body-small text-balance text-text-secondary tablet:text-end">
+            {t('exportNote', { max: number.format(EXPORT_MAX) })}{' '}
+            {withLists ? null : <span className="tablet:block">{t('exportWithoutLists')}</span>}
           </p>
         </div>
       </header>
@@ -529,7 +548,7 @@ function AuditLog(): ReactNode {
               onChange={(key) => {
                 const period = PERIODS.find((each) => each === key);
                 if (period === undefined) return;
-                change({ period, range: period === 'CUSTOM' ? days : undefined });
+                change({ period, range: period === 'CUSTOM' ? days : undefined, pressed: [] });
               }}
             >
               <Label className={LABEL}>{t('period')}</Label>
@@ -553,7 +572,7 @@ function AuditLog(): ReactNode {
           <Select
             value={filters.person}
             onChange={(key) => {
-              change({ person: String(key) });
+              change(personChoice(String(key)));
             }}
           >
             <Label className={LABEL}>{t('person')}</Label>
@@ -592,7 +611,7 @@ function AuditLog(): ReactNode {
             start={days}
             today={calendar?.today}
             onRange={(range) => {
-              change({ range });
+              change({ range, pressed: [] });
             }}
           />
         ) : null}
@@ -607,6 +626,40 @@ function AuditLog(): ReactNode {
               ? t('exportedNews')
               : ''}
       </p>
+      <AuditOverview
+        filters={filters}
+        filter={filter}
+        page={newest}
+        hasFailed={log.isError && log.data === undefined}
+        onChange={change}
+        onGone={toTheEntries}
+      />
+      <div className="flex flex-col gap-3 tablet:flex-row tablet:flex-wrap tablet:items-center tablet:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 ref={entries} tabIndex={-1} className="text-heading-h2 text-text-primary">
+            {t('entries')}
+          </h2>
+          {format === undefined ? null : (
+            <PressedFilters
+              filters={filters}
+              format={format}
+              onRemove={(without) => {
+                change(without);
+                // The button goes with what it took away.
+                toTheEntries();
+              }}
+            />
+          )}
+        </div>
+        <Checkbox
+          isSelected={withLists}
+          onChange={(isWanted) => {
+            change(listsChoice(filters, isWanted));
+          }}
+        >
+          {t('withLists')}
+        </Checkbox>
+      </div>
       {log.isError && log.data === undefined ? (
         <div className="flex flex-col items-start gap-3">
           <ToneAlert tone="danger" role="alert" title={t('failedTitle')}>
@@ -680,6 +733,10 @@ function AuditLog(): ReactNode {
               }
             >
               {t('emptyBody')}
+              {/* Nobody opens or exports anything in a list: there, showing them would add nothing. */}
+              {withLists || filters.highlight !== undefined ? null : (
+                <span className="mt-2 block">{t('emptyLists')}</span>
+              )}
             </EmptyState>
           ) : null}
           {log.hasNextPage ? (
