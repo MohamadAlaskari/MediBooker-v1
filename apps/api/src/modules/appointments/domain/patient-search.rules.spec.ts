@@ -122,6 +122,27 @@ describe('patientSearchOf', () => {
     expect(patientSearchOf('Sara')).toMatchObject({ insuranceNumber: undefined });
   });
 
+  it('searches by an insurance number alone when it has too few digits for a phone number', () => {
+    // Undefined here would be no search at all: the team would see everybody instead of one patient.
+    expect(patientSearchOf('syn-0000 101')).toEqual({
+      words: [],
+      phoneDigits: undefined,
+      dateOfBirth: undefined,
+      insuranceNumber: 'SYN0000101',
+    });
+    expect(patientSearchOf('ABCDE1')).toMatchObject({ insuranceNumber: 'ABCDE1' });
+  });
+
+  it('takes nothing for an insurance number that no market would', () => {
+    // Five characters are a phone number at most, and no number has more than 40.
+    expect(patientSearchOf('12345')).toMatchObject({
+      phoneDigits: '12345',
+      insuranceNumber: undefined,
+    });
+    expect(patientSearchOf('abcd1')).toBeUndefined();
+    expect(patientSearchOf('A'.repeat(40) + '1')).toBeUndefined();
+  });
+
   it('finds nothing to look for in a letter or three digits', () => {
     expect(patientSearchOf('s')).toBeUndefined();
     expect(patientSearchOf('123')).toBeUndefined();

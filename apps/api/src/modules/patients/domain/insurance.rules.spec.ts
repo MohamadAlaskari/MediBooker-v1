@@ -3,6 +3,7 @@ import {
   checkedInsurance,
   type InsuranceRules,
   isValidInsuranceNumber,
+  mayBeInsuranceNumber,
   normalizedInsuranceNumber,
 } from './insurance.rules.js';
 
@@ -56,6 +57,17 @@ describe('isValidInsuranceNumber', () => {
     expect(isValidInsuranceNumber('DE', 'PRIVATE', 'ABC123')).toBe(true);
     expect(isValidInsuranceNumber('SA', 'PUBLIC', '12345678')).toBe(true);
     expect(isValidInsuranceNumber('SA', 'PUBLIC', '12345')).toBe(false);
+  });
+});
+
+describe('mayBeInsuranceNumber', () => {
+  it('takes what any market could take, from six to forty letters and digits', () => {
+    for (const number of ['A123456789', 'ABC123', '12345678', 'A'.repeat(40)]) {
+      expect(mayBeInsuranceNumber(number)).toBe(true);
+    }
+    for (const number of ['', '12345', 'a123456789', 'A12-345678', 'A'.repeat(41)]) {
+      expect(mayBeInsuranceNumber(number)).toBe(false);
+    }
   });
 });
 

@@ -6,7 +6,10 @@
  * marks and letters below), so both sides compare like with like.
  */
 
-import { normalizedInsuranceNumber } from '../../patients/domain/insurance.rules.js';
+import {
+  mayBeInsuranceNumber,
+  normalizedInsuranceNumber,
+} from '../../patients/domain/insurance.rules.js';
 
 /**
  * What a search ignores after NFD: Latin accents, the Arabic tashkeel, the superscript alef, madda
@@ -100,7 +103,10 @@ export interface PatientSearch {
   readonly insuranceNumber: string | undefined;
 }
 
-/** Undefined: nothing in it to look for, such as a single letter. */
+/**
+ * Undefined: nothing in it to look for, such as a single letter, and the lists then show everybody.
+ * So whatever could find a patient is a search, also a number that is neither a name nor a phone.
+ */
 export function patientSearchOf(input: string): PatientSearch | undefined {
   const words = [
     ...new Set(
@@ -118,8 +124,14 @@ export function patientSearchOf(input: string): PatientSearch | undefined {
   const phoneDigits =
     dateOfBirth === undefined && digits.length >= MIN_PHONE_DIGITS ? digits : undefined;
   const number = normalizedInsuranceNumber(input);
-  const insuranceNumber = number !== undefined && /\d/u.test(number) ? number : undefined;
-  if (words.length === 0 && phoneDigits === undefined && dateOfBirth === undefined) {
+  const insuranceNumber =
+    number !== undefined && mayBeInsuranceNumber(number) && /\d/u.test(number) ? number : undefined;
+  if (
+    words.length === 0 &&
+    phoneDigits === undefined &&
+    dateOfBirth === undefined &&
+    insuranceNumber === undefined
+  ) {
     return undefined;
   }
   return { words, phoneDigits, dateOfBirth, insuranceNumber };

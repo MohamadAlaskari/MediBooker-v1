@@ -636,7 +636,7 @@ export class DeskPatients {
    * compared with the stored `search_name`, so a search folds no name of the database.
    */
   async conditionOf(search: PatientSearch): Promise<Prisma.Sql> {
-    const match = allOf([
+    const parts = [
       ...search.words.map((word) => Prisma.sql`position(${word} in p.search_name) > 0`),
       ...(search.phoneDigits === undefined
         ? []
@@ -646,11 +646,13 @@ export class DeskPatients {
       ...(search.dateOfBirth === undefined
         ? []
         : [Prisma.sql`p.date_of_birth = ${search.dateOfBirth}::date`]),
-    ]);
-    if (search.insuranceNumber === undefined) return Prisma.sql`(${match})`;
+    ];
+    if (search.insuranceNumber === undefined) return Prisma.sql`(${allOf(parts)})`;
     const { practice } = requirePracticeContext(this.cls);
     const hash = await insuranceNumberIndexOf(this.keys, practice.id, search.insuranceNumber);
-    return Prisma.sql`((${match}) OR p.insurance_number_index = ${hash})`;
+    const isTheirs = Prisma.sql`p.insurance_number_index = ${hash}`;
+    // Nothing but the number: no part is no match here, and not everybody.
+    return parts.length === 0 ? isTheirs : Prisma.sql`((${allOf(parts)}) OR ${isTheirs})`;
   }
 
   /**

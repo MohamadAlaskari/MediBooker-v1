@@ -60,12 +60,18 @@ const NUMBER_FORMATS: Readonly<Record<string, Partial<Record<InsuranceTypeName, 
 };
 const ANY_MARKET_FORMAT = /^[A-Z0-9]{6,40}$/;
 
+/** What some market could take for a number, so that a search knows one without the market. */
+export function mayBeInsuranceNumber(number: string): boolean {
+  return ANY_MARKET_FORMAT.test(number);
+}
+
 export function isValidInsuranceNumber(
   market: string,
   type: InsuranceTypeName,
   number: string,
 ): boolean {
-  return (NUMBER_FORMATS[market]?.[type] ?? ANY_MARKET_FORMAT).test(number);
+  // A market's own format only narrows the general one: nobody could search for a wider number.
+  return mayBeInsuranceNumber(number) && (NUMBER_FORMATS[market]?.[type]?.test(number) ?? true);
 }
 
 /** A self-payer never keeps a provider or a number, whatever a practice's settings say (BR-10). */

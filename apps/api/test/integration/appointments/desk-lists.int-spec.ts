@@ -70,6 +70,24 @@ describe('the team’s lists on real databases (08 M05)', () => {
       return Number(rows[0]?.count ?? 0);
     });
 
+  /** A number as B01 keeps it: only its keyed hash can be compared. */
+  const insure = async (patientId: string, number: string): Promise<void> => {
+    const { practice } = world.alNoor();
+    const hash = await world
+      .app()
+      .get(PracticeKeys)
+      .keyedHash(practice.practiceId, 'insurance-number', number);
+    await world.asOwner(world.alNoor(), (owner) =>
+      owner.query(
+        `UPDATE patients SET insurance_type = 'PUBLIC', insurance_provider = 'Synthetic Insurance',
+           insurance_number_encrypted = 'sealed', insurance_number_end = right($3, 4),
+           insurance_number_index = $1
+         WHERE id = $2`,
+        [hash, patientId, number],
+      ),
+    );
+  };
+
   beforeAll(async () => {
     const practice = world.alNoor();
     sara = await world.person();
@@ -100,20 +118,7 @@ describe('the team’s lists on real databases (08 M05)', () => {
       dateOfBirth: '1969-12-31',
       insuranceType: 'SELF_PAY',
     });
-    // A number as B01 keeps it: only its keyed hash can be compared.
-    const hash = await world
-      .app()
-      .get(PracticeKeys)
-      .keyedHash(practice.practice.practiceId, 'insurance-number', 'A123456789');
-    await world.asOwner(practice, (owner) =>
-      owner.query(
-        `UPDATE patients SET insurance_type = 'PUBLIC', insurance_provider = 'Synthetic Insurance',
-           insurance_number_encrypted = 'sealed', insurance_number_end = '6789',
-           insurance_number_index = $1
-         WHERE id = $2`,
-        [hash, ids.sami],
-      ),
-    );
+    await insure(ids.sami, 'A123456789');
     team = await member();
   });
 
@@ -184,6 +189,16 @@ describe('the team’s lists on real databases (08 M05)', () => {
         ids.sami,
       ]);
       expect((await patients({ query: 'A12345678' })).total).toBe(0);
+    });
+
+    it('finds a number with few digits, and lists nobody for one that no patient has', async () => {
+      // Nothing in it is a name, a phone number or a date: only the number itself can match.
+      await insure(ids.sami, 'SYN0000101');
+      const found = await patients({ query: 'syn-0000-101' });
+      expect(found.items.map(({ id }) => id)).toEqual([ids.sami]);
+      expect(found.total).toBe(1);
+      expect(await patients({ query: 'SYN0000102' })).toMatchObject({ items: [], total: 0 });
+      await insure(ids.sami, 'A123456789');
     });
 
     it('goes through the patients a page at a time, counting on the first page only', async () => {
