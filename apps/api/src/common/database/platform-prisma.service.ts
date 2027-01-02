@@ -5,6 +5,7 @@ import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
 import { type Prisma, PrismaClient } from '../../generated/platform/client.js';
 import { PRISMA_LOG_EVENTS } from './prisma-log-events.js';
+import { UTC_SESSION } from './utc-session.js';
 
 type PlatformClientOptions = Prisma.PrismaClientOptions & { log: typeof PRISMA_LOG_EVENTS };
 
@@ -30,6 +31,7 @@ export class PlatformPrismaService
       adapter: new PrismaPg({
         connectionString: env.PLATFORM_DATABASE_URL,
         max: env.PLATFORM_DATABASE_POOL_MAX,
+        options: UTC_SESSION,
       }),
       errorFormat: 'minimal',
       log: PRISMA_LOG_EVENTS,

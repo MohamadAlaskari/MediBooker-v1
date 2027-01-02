@@ -4,6 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PinoLogger } from 'nestjs-pino';
 import { PrismaClient } from '../../generated/practice/client.js';
 import { PRISMA_LOG_EVENTS } from '../database/prisma-log-events.js';
+import { UTC_SESSION } from '../database/utc-session.js';
 
 /** A client of one practice database: the generated practice Prisma client (02 §5). */
 export type PracticeClient = PrismaClient;
@@ -51,6 +52,7 @@ export class PracticeClientFactory {
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 2_000,
         application_name: 'medibooker-api',
+        options: UTC_SESSION,
       }),
       errorFormat: 'minimal',
       log: PRISMA_LOG_EVENTS,
