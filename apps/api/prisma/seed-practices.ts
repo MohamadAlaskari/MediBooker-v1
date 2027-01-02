@@ -109,9 +109,9 @@ export interface SeedPracticeData {
   }[];
 }
 
-/** A fixed id: the practice's number, the kind of row and a running number. */
+/** A fixed id: the practice's number, the kind of row (1 to 15) and a running number. */
 export function rowId(practice: number, kind: number, row: number): string {
-  return `0000000${String(practice)}-0000-4000-8${String(kind)}00-${String(row).padStart(12, '0')}`;
+  return `0000000${String(practice)}-0000-4000-8${kind.toString(16)}00-${String(row).padStart(12, '0')}`;
 }
 
 const SERVICE = 1;

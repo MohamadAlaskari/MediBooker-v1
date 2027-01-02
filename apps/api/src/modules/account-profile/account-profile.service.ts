@@ -8,6 +8,7 @@ import { FieldCipher } from '../../common/security/field-cipher.js';
 import { auditActorOf, PlatformAudit } from '../../common/security/platform-audit.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbDateOf, plainDateOf } from '../../common/time/convert.js';
+import { accountNumberContextOf } from './account-number.js';
 import type { UpdateProfileDto } from './account-profile.dto.js';
 import {
   insuranceNumberEnd,
@@ -70,7 +71,7 @@ export class AccountProfileService {
     const dateOfBirth = this.birthDateOf(input.dateOfBirth);
     const type = input.insuranceType;
     const insured = needsInsuranceDetails(type);
-    const context = `account-profile:${actor.userId}:insurance-number`;
+    const context = accountNumberContextOf(actor.userId);
     const encrypted =
       insured && input.insuranceNumber !== undefined
         ? await this.cipher.encrypt(input.insuranceNumber, context)

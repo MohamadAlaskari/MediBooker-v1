@@ -77,6 +77,17 @@ describe('medibooker', () => {
     expect(shown.out.indexOf('MediBooker prod', shownCommand)).toBeGreaterThan(shownCommand);
   });
 
+  it('ends the demo data with who can sign in, but prints no password in a pipeline', () => {
+    for (const entry of ['seed', 'demo-accounts']) {
+      const here = run(['dev', entry, '--dry-run'], '', { CI: '' });
+      expect(here.out.trimEnd().split('\n').at(-1)).toMatch(/ db:demo-accounts$/);
+      const pipeline = run(['dev', entry, '--dry-run'], '', { CI: 'true' });
+      expect(pipeline.code).toBe(0);
+      expect(pipeline.out).not.toContain('db:demo-accounts');
+      expect(pipeline.out).toContain('Keine Zugangsdaten in einer Pipeline');
+    }
+  });
+
   it('starts directly and prints the links after the commands', () => {
     const { code, out } = run(['dev', 'up', '--dry-run']);
     expect(code).toBe(0);

@@ -78,15 +78,18 @@ services:
       db:
         condition: service_healthy
 
-  # The synthetic demo practices with their accounts and pictures, only on request: an installation
-  # starts empty (the user's wish of 2026-12-01; menu: "Demo-Daten einspielen"). A second run
-  # changes nothing.
+  # The synthetic demo practices with their team, patients, appointments and pictures, only on
+  # request: an installation starts empty (the user's wish of 2026-12-01; menu: "Demo-Daten
+  # einspielen"). A second run changes nothing.
   seed:
     <<: *dev-image
     profiles: [demo]
     command: ['pnpm', '--filter', '@medibooker/api', 'db:seed']
     environment:
       <<: [*tool-env, *storage-env]
+      # For the list of the demo accounts: where they sign in, and which practice the web shows.
+      PUBLIC_WEB_URL: http://localhost:3000
+      PRACTICE_SLUG: ${PRACTICE_SLUG:-al-noor}
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -1,13 +1,14 @@
 /**
- * The synthetic accounts of the demo practices (the user's wish of 2026-12-01: an installation
- * starts empty, and the menu's "Demo-Daten einspielen" adds a practice with its management and its
- * doctors). Each account is confirmed, has its place in the practice's team and sets up its
- * authenticator app at its first sign-in, as every member of a team does (A04).
+ * The synthetic accounts of the demo practices' teams (the user's wish of 2026-12-01: an
+ * installation starts empty, and the menu's "Demo-Daten einspielen" adds a practice with its
+ * management and its doctors; its patients are in `seed-patients.ts`). Each account is confirmed,
+ * has its place in the practice's team and sets up its authenticator app at its first sign-in, as
+ * every member of a team does (A04).
  *
  * Passwords are no constants: each derives from DEV_SECRET_SEED (`dev:` secrets of the development
  * secret store, local and CI only), so none is in git, the seed prints none, and the same
- * installation always derives the same. Only the menu's "Demo-Konten anzeigen" shows them, in the
- * terminal of whoever runs the installation (`demo-accounts.ts`).
+ * installation always derives the same. Only the menu shows them, in the terminal of whoever runs
+ * the installation (`demo-accounts.ts`).
  */
 import type { SecretStore } from '@medibooker/db-migrate';
 import { PRIVACY_NOTICE_VERSION } from '@medibooker/i18n';

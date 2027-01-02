@@ -1,10 +1,20 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+} from 'node:crypto';
 import type { SecretStore } from '../database/secret-store.js';
 
 const ALGORITHM = 'aes-256-gcm';
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const KEY_ID_LENGTH = 16;
+
+/** What a keyed hash is for: a key per purpose and practice, so that none compares with another. */
+export type KeyedHashPurpose = 'insurance-number' | 'ip-address' | 'idempotency-request';
 
 /** A data key and the id a value names it by, so that a key can be replaced row by row. */
 export interface FieldKey {
@@ -44,4 +54,15 @@ export function openField(keys: readonly FieldKey[], value: string, context: str
     decipher.update(Buffer.from(ciphertext, 'base64url')),
     decipher.final(),
   ]).toString('utf8');
+}
+
+/** HMAC-SHA256 under HKDF(deployment key, practice id, purpose): for equality, not for reading. */
+export function keyedHashOf(
+  deploymentKey: Buffer,
+  practiceId: string,
+  purpose: KeyedHashPurpose,
+  value: string,
+): string {
+  const derived = hkdfSync('sha256', deploymentKey, practiceId, purpose, KEY_BYTES);
+  return createHmac('sha256', Buffer.from(derived)).update(value, 'utf8').digest('base64url');
 }

@@ -52,7 +52,7 @@
 | `test:integration` | `vitest run --project integration`: Testcontainers, so Docker is needed (§12) | F04 |
 | `db:generate` | `prisma generate --config prisma.platform.config.ts && prisma generate --config prisma.practice.config.ts && node scripts/write-schema-versions.ts` (§9); needs no database variable | F04 |
 | `db:migrate:dev:platform` · `db:migrate:dev:practice` | `prisma migrate dev --create-only --config prisma.platform.config.ts` · `--config prisma.practice.config.ts`, against the local authoring databases (§9) | F04 |
-| `db:seed` | `tsx prisma/seed.ts`: provisions the two seed practices as `medibooker_provisioner`, registers their slugs and keeps `practice_template` current (§9); from P01 it also writes synthetic data, from M01 part 3 also pictures where a file storage is configured | F04 |
+| `db:seed` | `tsx prisma/seed.ts`: provisions the two seed practices as `medibooker_provisioner`, registers their slugs and keeps `practice_template` current (§9); from P01 it also writes synthetic data, from M01 part 3 also pictures where a file storage is configured, and since 2027-01-02 20 patients in each practice with their appointments | F04 |
 | `generate` | `node dist/openapi/generate.js` | X02 |
 | `slots:generate` | slot generation for one practice and a date range | P04 |
 | `cli` | `node dist/cli/<name>.js`: operator commands that need the API's modules (`staff-role`, the first person with practice management of ADR 0016 and D17; `send-test-mail`; `check-storage`). A practice is created by `medibooker-db practice create` (§6), and its first manager comes from `staff-role`, so there is no `practice:invite-admin` | A04 |
@@ -66,7 +66,8 @@ apps/api/
   prisma/
     platform/schema.prisma · platform/migrations/
     practice/schema.prisma · practice/migrations/
-    seed.ts · seed-pictures/     the demo practices and the files of their pictures (M01 part 3)
+    seed.ts · seed-*.ts          the demo practices, their team and their patients (§9)
+    seed-pictures/               the files of their pictures (M01 part 3)
   prisma.platform.config.ts · prisma.practice.config.ts
   scripts/write-schema-versions.ts
   openapi.json                   generated and committed (X02)
@@ -507,6 +508,8 @@ Deterministic, synthetic, fixed UUIDs, idempotent (upserts):
 | `lindenhof` | `00000000-0000-4000-8000-000000000002` | `Europe/Berlin` (DST) | `DE` | Default locale `en` |
 
 The seed provisions both practices through `provisionPractice()` as `medibooker_provisioner` (the platform rows as `platform_owner`, `PLATFORM_MIGRATION_URL`), registers their current slugs in the platform database and keeps `practice_template` current (as the cluster superuser, `DATABASE_ADMIN_URL`). F04 seeds the ids, markets and slugs; names, time zones, locales and the practice data arrive with P01, which fills every practice table in both databases, so cross-practice HTTP tests always have real ids on both sides. A practice that is already `ACTIVE` at the newest practice migration is left alone, so a second run writes nothing, not even audit rows, and every row count stays the same; a practice behind it is provisioned again, which migrates it. The seed refuses to run outside `local` and `ci` and prints JSON lines only (a summary `{ command: "seed", … }`). Since M01 part 3 it also gives each practice pictures, al-noor a logo and two photos of doctors as well, through the encoder and the storage port of the API ([ADR 0018](../adr/0018-pictures.md)): only where `STORAGE_*` is set (otherwise the summary says `"pictures": null`), and only for a practice without a picture, so a second run adds none.
+
+Since 2027-01-02 each practice also gets 20 invented patients (the user's wish), 14 with an account and 6 that the team keeps, with their appointments of the last 40 working days, of the day and of the next 18 working days, and the rows of the audit log that belong to them. `seed-visits.ts` plans them as a pure function of the practice and the day, so that they keep the rules of the product: no doctor and no patient twice at one time (BR-01, BR-25), at most two appointments to come (BR-02) but for one booked past the limit with its reason, and only doctors who offer the service, in their working hours. `seed-visit-log.ts` derives the log from that plan, and `seed-patients.ts` writes both in one transaction per practice. What the API seals (the insurance number, notes, reasons) the seed seals with the API's own functions, key store and contexts (`common/security/field-crypto.ts`, `PracticeSealing`), so the API opens it like its own. The ids are fixed and a practice that has the demo patients is left alone: a second run adds nothing, and a demo practice of before gets them next to the patients somebody added there. The days are counted from the day of the fill and do not move on. The patients' passwords derive from `DEV_SECRET_SEED` like those of the team.
 
 ## 10. Health
 

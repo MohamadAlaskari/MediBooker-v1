@@ -404,9 +404,18 @@ function removeStorage(stack: Stack, session: Session): number {
   return 0;
 }
 
+/** Where others read the output: GitHub sets it, and shows the log of a public repository to all. */
+function isPipeline(): boolean {
+  return !['', '0', 'false'].includes(process.env.CI ?? '');
+}
+
 async function runStep(step: Step, stack: Stack, session: Session): Promise<number> {
   switch (step.kind) {
     case 'compose': {
+      if (step.showsPasswords === true && isPipeline()) {
+        console.log('Keine Zugangsdaten in einer Pipeline: ihr Protokoll lesen auch andere.');
+        return 0;
+      }
       if (step.practice === true) {
         // One reader for every question of this step: a direct call reads them from one input.
         return withLines(session, async (lines) => {

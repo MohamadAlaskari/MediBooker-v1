@@ -55,6 +55,8 @@
       "cache": false,
       "passThroughEnv": [
         "STORAGE_*",
+        "FIELD_ENCRYPTION_KEY_REFS",
+        "BLIND_INDEX_KEY_REF",
         "PLATFORM_DATABASE_URL",
         "PLATFORM_MIGRATION_URL",
         "PRACTICE_MIGRATION_URL",

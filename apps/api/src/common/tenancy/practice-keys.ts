@@ -1,19 +1,21 @@
-import { createHmac, hkdfSync } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENV } from '../../config/env.module.js';
 import type { Env } from '../../config/env.schema.js';
 import { PlatformPrismaService } from '../database/platform-prisma.service.js';
 import { SecretStore } from '../database/secret-store.js';
-import { type FieldKey, fieldKeyOf, openField, sealField } from '../security/field-crypto.js';
+import {
+  type FieldKey,
+  fieldKeyOf,
+  type KeyedHashPurpose,
+  keyedHashOf,
+  openField,
+  sealField,
+} from '../security/field-crypto.js';
 import { Clock } from '../time/clock.js';
 import { PracticeUnavailableError } from './practice-errors.js';
 
-const DERIVED_KEY_BYTES = 32;
 /** Less would make the hashes computable: nothing else about them is secret. */
 const DEPLOYMENT_KEY_MIN_BYTES = 32;
-
-/** What a keyed hash is for: a key per purpose and practice, so that none compares with another. */
-export type KeyedHashPurpose = 'insurance-number' | 'ip-address' | 'idempotency-request';
 
 interface CachedKeys {
   readonly keys: readonly FieldKey[];
@@ -55,16 +57,9 @@ export class PracticeKeys {
     return openField(await this.keysOf(practiceId), value, context);
   }
 
-  /** HMAC-SHA256 under HKDF(deployment key, practice id, purpose): for equality, not for reading. */
+  /** For equality, not for reading (`keyedHashOf`). */
   async keyedHash(practiceId: string, purpose: KeyedHashPurpose, value: string): Promise<string> {
-    const derived = hkdfSync(
-      'sha256',
-      await this.deploymentKeyBytes(practiceId),
-      practiceId,
-      purpose,
-      DERIVED_KEY_BYTES,
-    );
-    return createHmac('sha256', Buffer.from(derived)).update(value, 'utf8').digest('base64url');
+    return keyedHashOf(await this.deploymentKeyBytes(practiceId), practiceId, purpose, value);
   }
 
   private async keysOf(practiceId: string): Promise<readonly FieldKey[]> {
@@ -108,3 +103,6 @@ export class PracticeKeys {
     }
   }
 }
+
+/** What sealing takes of them: a text under the practice's key, and the hash a search compares. */
+export type PracticeSealing = Pick<PracticeKeys, 'encrypt' | 'keyedHash'>;

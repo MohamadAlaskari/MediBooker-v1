@@ -55,9 +55,9 @@ services:
       db:
         condition: service_healthy
 
-  # The synthetic demo practices, only on request: the seed is a development tool, so this one
-  # service uses the development image. Their pictures need a file storage, as for the API below, and
-  # edge is the way out to it.
+  # The synthetic demo practices with their patients, only on request: the seed is a development
+  # tool, so this one service uses the development image. Their pictures need a file storage, as for
+  # the API below, and edge is the way out to it.
   seed:
     image: medibooker-dev:local
     build:
@@ -70,6 +70,9 @@ services:
     environment:
       <<: [*cluster-env, *storage-env]
       NODE_ENV: development
+      # For the list of the demo accounts: where they sign in, and which practice the web shows.
+      PUBLIC_WEB_URL: http://localhost:8080
+      PRACTICE_SLUG: ${PRACTICE_SLUG:-al-noor}
       PLATFORM_MIGRATION_URL: postgresql://platform_owner:${PLATFORM_OWNER_PASSWORD}@db:5432/medibooker_platform
       PROVISIONER_DATABASE_URL: postgresql://medibooker_provisioner:${PROVISIONER_PASSWORD}@db:5432/postgres
       DATABASE_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres

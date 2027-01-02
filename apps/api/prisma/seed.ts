@@ -2,11 +2,12 @@
  * `pnpm db:seed` (02 §9, 07 §2): provisions the two seed practices with the real provisioning
  * code, as medibooker_provisioner and never as the superuser, fills their databases, adds their
  * demo accounts (management, doctors, practice team; seed-accounts.ts), registers and publishes
- * them, adds their pictures where there is a file storage to keep them in (seed-pictures.ts), and
- * keeps a migrated practice_template for the test copies. Only on request: an
- * installation starts empty, and the menu's "Demo-Daten einspielen" runs it (2026-12-01). Deterministic,
- * synthetic, fixed ids: a second run changes no row count. Local and CI only; run by tsx after
- * `pnpm db:migrate`.
+ * them, adds 20 patients with their visits (seed-patients.ts) and the pictures where there is a file
+ * storage to keep them in (seed-pictures.ts), and keeps a migrated practice_template for the test
+ * copies. Only on request: an installation starts empty, and the menu's "Demo-Daten einspielen" runs
+ * it (2026-12-01). Synthetic, with fixed ids: a second run changes no row count. Everything but the
+ * visits is the same on every day; those lie around the day of the first run. Local and CI only; run
+ * by tsx after `pnpm db:migrate`.
  * Prints JSON lines only, never a host, user, connection string or password.
  */
 import path from 'node:path';
@@ -36,17 +37,21 @@ import {
   provisionPractice,
 } from '@medibooker/db-migrate/testing';
 import { Client } from 'pg';
+import { secretStoreFor } from '../src/common/database/secret-store.js';
+import type { Clock } from '../src/common/time/clock.js';
 import { SystemClock } from '../src/common/time/system-clock.js';
-import { parseEnv } from '../src/config/env.schema.js';
+import { type Env, parseEnv } from '../src/config/env.schema.js';
 import { objectStorageFor } from '../src/modules/storage/object-storage.factory.js';
 import { type ObjectStorage, ObjectStorageError } from '../src/modules/storage/object-storage.js';
 import { fillAccounts, hasAccounts, SEED_ACCOUNTS } from './seed-accounts.js';
+import { SEED_PATIENTS } from './seed-patient-data.js';
+import { fillPatients, type SeedKeys } from './seed-patients.js';
 import { fillPictures, SEED_PICTURES } from './seed-pictures.js';
 import { fillPractice, SEED_PRACTICES } from './seed-practices.js';
 
 export { SEED_PRACTICES } from './seed-practices.js';
 
-/** A fixed publication time: the seed never reads the clock, so its result is deterministic. */
+/** A fixed publication time, as for every row that says nothing about a visit. */
 const SEED_PUBLISHED_AT = '2026-11-01T00:00:00.000Z';
 
 export interface SeedOptions {
@@ -58,6 +63,9 @@ export interface SeedOptions {
   /** DATABASE_ADMIN_URL: the cluster superuser, only for practice_template. */
   readonly adminUrl: string;
   readonly secretStore: SecretStore;
+  readonly keys: SeedKeys;
+  /** The patients' visits lie around its now. */
+  readonly clock?: Clock;
   /** Where the pictures go; without one, or with one that keeps nothing, the practices have none. */
   readonly storage?: ObjectStorage;
   readonly prismaRoot?: string;
@@ -71,6 +79,8 @@ export interface SeedOptions {
 export interface SeedResult {
   /** Practices this run provisioned; 0 when both were already current. */
   readonly provisioned: number;
+  /** Patients this run added; 0 when both practices had theirs. */
+  readonly patients: number;
   /** Pictures this run added; null without a file storage. */
   readonly pictures: number | null;
   readonly templateRefreshed: boolean;
@@ -136,9 +146,9 @@ async function publishPractice(
  * Seeds one cluster with explicit connections, so the integration harness can run it against
  * its own cluster. A practice that is ACTIVE at the newest migration, published and with its demo
  * accounts is left alone, so a second run writes nothing, not even audit rows; any other practice
- * is provisioned and filled again, which migrates it and adds what is missing. Pictures come last
- * and on their own: a practice of before there were any gets them too, and one whose files cannot be
- * stored is complete without them.
+ * is provisioned and filled again, which migrates it and adds what is missing. Patients and pictures
+ * come after that and on their own, so a practice of before there were any gets them too; one whose
+ * files cannot be stored is complete without them.
  */
 export async function seed(options: SeedOptions): Promise<SeedResult> {
   if (!isLocalOrCi(options.appEnv)) throw new ToolError('LOCAL_ONLY');
@@ -146,7 +156,9 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
   const migrationTimeoutMs = options.migrationTimeoutMs ?? DEFAULT_MIGRATION_TIMEOUT_MS;
   const newest = newestMigration(prismaRoot, 'practice');
   const storage = options.storage?.configured === true ? options.storage : undefined;
+  const now = (options.clock ?? new SystemClock()).now();
   let provisioned = 0;
+  let patients = 0;
   let pictures = 0;
   for (const practice of SEED_PRACTICES) {
     const accounts = SEED_ACCOUNTS[practice.slug] ?? [];
@@ -155,7 +167,6 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
       (await withPlatform(options.platformUrl, (platform) =>
         hasAccounts(platform, practice.id, accounts),
       ));
-    if (current && storage === undefined) continue;
     const place = {
       practiceId: practice.id,
       appEnv: options.appEnv,
@@ -188,6 +199,22 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
         await publishPractice(options.platformUrl, practice.id, practice.name);
         provisioned += 1;
       }
+      const people = SEED_PATIENTS[practice.slug];
+      if (people !== undefined) {
+        patients += await withPlatform(options.platformUrl, (platform) =>
+          fillPatients({
+            platform,
+            owner,
+            practiceId: practice.id,
+            locale: practice.defaultLocale,
+            people,
+            team: accounts,
+            secretStore: options.secretStore,
+            keys: options.keys,
+            now,
+          }),
+        );
+      }
       if (storage !== undefined) {
         const examples = SEED_PICTURES[practice.slug] ?? [];
         pictures += await fillPictures(owner, practice.id, examples, storage);
@@ -204,24 +231,34 @@ export async function seed(options: SeedOptions): Promise<SeedResult> {
   });
   return {
     provisioned,
+    patients,
     pictures: storage === undefined ? null : pictures,
     templateRefreshed: template.refreshed,
   };
 }
 
+/** Which keys seal a field, and where they are. */
+const KEY_SETTINGS: readonly string[] = [
+  'SECRET_STORE',
+  'DEV_SECRET_SEED',
+  'FIELD_ENCRYPTION_KEY_REFS',
+  'BLIND_INDEX_KEY_REF',
+];
+
 /**
- * The file storage as the API reads it from the same environment. Nothing else of the environment is
- * checked, so a mistake elsewhere does not stop the demo data; one in STORAGE_* ends the run as it
- * ends the start of the API, with the names of the keys alone.
+ * The file storage and the keys as the API reads them from the same environment. Nothing else of the
+ * environment is checked, so a mistake elsewhere does not stop the demo data; one in these ends the
+ * run as it ends the start of the API, with the names of the variables alone.
  */
-function storageOf(appEnv: AppEnv, platformUrl: string): ObjectStorage {
-  const settings = Object.entries(process.env).filter(([key]) => key.startsWith('STORAGE_'));
-  const env = parseEnv({
+function apiEnvironmentOf(appEnv: AppEnv, platformUrl: string): Env {
+  const settings = Object.entries(process.env).filter(
+    ([name]) => name.startsWith('STORAGE_') || KEY_SETTINGS.includes(name),
+  );
+  return parseEnv({
     ...Object.fromEntries(settings),
     APP_ENV: appEnv,
     PLATFORM_DATABASE_URL: platformUrl,
   });
-  return objectStorageFor(env, new SystemClock());
 }
 
 /** Why a run failed: only the code, never the error itself, whose message could name a host or a role. */
@@ -238,7 +275,9 @@ async function main(): Promise<number> {
   const summary = (
     errorCode: ErrorCode | null,
     practices: number,
-    more: { readonly pictures?: number | null; readonly invalidKeys?: readonly string[] } = {},
+    more: Partial<Pick<SeedResult, 'patients' | 'pictures'>> & {
+      readonly invalidKeys?: readonly string[];
+    } = {},
   ): number => {
     output.write({
       command: 'seed',
@@ -271,6 +310,7 @@ async function main(): Promise<number> {
       ].filter((key) => key !== '');
       return summary('ENVIRONMENT_INVALID', 0, { invalidKeys: missing });
     }
+    const api = apiEnvironmentOf(env.appEnv, platformUrl);
     const result = await seed({
       appEnv: env.appEnv,
       platformUrl,
@@ -281,14 +321,20 @@ async function main(): Promise<number> {
         seed: env.devSecretSeed,
         environment: process.env,
       }),
-      storage: storageOf(env.appEnv, platformUrl),
+      keys: {
+        store: secretStoreFor(api),
+        fieldKeyRefs: api.FIELD_ENCRYPTION_KEY_REFS,
+        blindIndexKeyRef: api.BLIND_INDEX_KEY_REF,
+      },
+      storage: objectStorageFor(api, new SystemClock()),
       prismaRoot: env.prismaRoot,
       clusterEndpoints: env.clusterEndpoints,
       connectionLimits: env.connectionLimits,
       migrationTimeoutMs: env.migrationTimeoutMs,
       output,
     });
-    return summary(null, result.provisioned, { pictures: result.pictures });
+    const { patients, pictures } = result;
+    return summary(null, result.provisioned, { patients, pictures });
   } catch (error) {
     return summary(codeOf(error), 0);
   }

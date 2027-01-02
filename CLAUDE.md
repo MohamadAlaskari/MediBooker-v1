@@ -121,7 +121,7 @@ Run from the repository root with Node 26.13.0 and pnpm 12.16.1; gitleaks (the v
 | Dev servers (API on http://localhost:3001 with values from the root `.env`, web on http://localhost:3000) | `pnpm dev` |
 | Start only the local PostgreSQL, for tools on the host (`compose.dev.yaml`; Docker Desktop must run) | `pnpm db:up` |
 | Apply all migrations (platform and every practice database) | `pnpm db:migrate` |
-| Seed the synthetic practices with their demo accounts (the stacks start empty; menu: "Demo-Daten einspielen", then "Demo-Konten mit Passwörtern anzeigen") | `pnpm db:seed` |
+| Seed the synthetic practices with their team and 20 patients each, with appointments (the stacks start empty; menu: "Demo-Daten einspielen", which also builds and starts and ends with every account and its password; the entry behind it shows them again) | `pnpm db:seed` |
 | Reset the local databases | `pnpm db:reset` |
 | Integration tests (Docker, Testcontainers; run before a commit that changes database code) | `pnpm test:integration` |
 | Web end-to-end tests in a real browser, against the production build (once: `pnpm --filter @medibooker/web exec playwright install chromium`) | `pnpm test:e2e` |

@@ -20,6 +20,7 @@ import { PracticeKeys } from '../../common/tenancy/practice-keys.js';
 import type { PracticeTransactionHost } from '../../common/tenancy/practice-transactional.adapter.js';
 import { Clock } from '../../common/time/clock.js';
 import { dbDateOf, dbInstantOf, instantOf, plainDateOf } from '../../common/time/convert.js';
+import { accountNumberContextOf } from '../account-profile/account-number.js';
 import type { InsuranceTypeName } from '../account-profile/domain/profile.rules.js';
 import { birthDateOf } from './domain/birth-date.rules.js';
 import { sealedInsuranceNumber } from './insurance-number.js';
@@ -349,7 +350,7 @@ export class PatientsService {
   /** The number of the account; none when it cannot be opened, and then the person is asked. */
   private async profileNumberOf(userId: string, sealed: string): Promise<string | undefined> {
     try {
-      return await this.cipher.decrypt(sealed, `account-profile:${userId}:insurance-number`);
+      return await this.cipher.decrypt(sealed, accountNumberContextOf(userId));
     } catch (error) {
       if (error instanceof SecretUnavailableError) throw error;
       this.logger.warn({ err: error }, 'insurance number of an account not readable');

@@ -110,25 +110,35 @@ describe('the commands', () => {
     ]);
   });
 
-  it('seed production through its own profile', () => {
+  it('seed production through its own profile, and start what does not run yet', () => {
+    const [up] = composeCommands('prod', 'up');
     expect(composeCommands('prod', 'seed')).toEqual([
+      'compose --env-file .env.prod -f compose.prod.yaml --profile demo build seed',
       'compose --env-file .env.prod -f compose.prod.yaml --profile demo run --rm seed',
+      up,
       'compose --env-file .env.prod -f compose.prod.yaml --profile demo exec api node dist/cli/generate-slots.js',
+      ...composeCommands('prod', 'demo-accounts'),
     ]);
   });
 
   it('seed development only on request: an installation starts empty (2026-12-01)', () => {
+    const [, up] = composeCommands('dev', 'up');
+    // Built first: the demo data are those of the sources as they are, not of the last build.
     expect(composeCommands('dev', 'seed')).toEqual([
+      'compose --env-file .env -f compose.dev.yaml --profile app --profile demo build seed',
       'compose --env-file .env -f compose.dev.yaml --profile app --profile demo run --rm seed',
+      up,
       'compose --env-file .env -f compose.dev.yaml --profile app --profile demo exec api node dist/cli/generate-slots.js',
+      ...composeCommands('dev', 'demo-accounts'),
     ]);
+    expect(action('dev', 'seed').steps.at(-2)).toEqual({ kind: 'links' });
     // Neither "Starten" nor "Neu starten" names the profile of the seed.
     for (const id of ['up', 'restart']) {
       expect(composeCommands('dev', id).join(' ')).not.toContain('demo');
     }
   });
 
-  it('shows the demo accounts on request only, never as a step of the seed', () => {
+  it('show who can sign in after the seed, and again in the entry right behind it', () => {
     expect(composeCommands('dev', 'demo-accounts')).toEqual([
       'compose --env-file .env -f compose.dev.yaml --profile app --profile demo run --rm --no-deps seed pnpm --filter @medibooker/api db:demo-accounts',
     ]);
@@ -136,7 +146,13 @@ describe('the commands', () => {
       'compose --env-file .env.prod -f compose.prod.yaml --profile demo run --rm --no-deps seed pnpm --filter @medibooker/api db:demo-accounts',
     ]);
     for (const mode of ['dev', 'prod'] as const) {
-      expect(composeCommands(mode, 'seed').join(' ')).not.toContain('demo-accounts');
+      const ids = actionsOf(STACKS[mode]).map(({ id }) => id);
+      expect(ids.indexOf('demo-accounts')).toBe(ids.indexOf('seed') + 1);
+      // The one step that prints passwords says so: a pipeline leaves it out (medibooker.test.ts).
+      const printing = actionsOf(STACKS[mode]).flatMap(({ id, steps }) =>
+        steps.flatMap((step) => (step.kind === 'compose' && step.showsPasswords ? [id] : [])),
+      );
+      expect(printing).toEqual(['seed', 'demo-accounts']);
     }
   });
 
@@ -174,9 +190,9 @@ describe('the commands', () => {
     for (const mode of ['dev', 'prod'] as const) {
       expect(
         actionsOf(STACKS[mode])
-          .slice(-3)
+          .slice(-2)
           .map(({ id }) => id),
-      ).toEqual(['staff-admin', 'practice-create', 'demo-accounts']);
+      ).toEqual(['staff-admin', 'practice-create']);
     }
   });
 

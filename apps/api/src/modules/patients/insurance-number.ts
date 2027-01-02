@@ -1,4 +1,4 @@
-import type { PracticeKeys } from '../../common/tenancy/practice-keys.js';
+import type { PracticeKeys, PracticeSealing } from '../../common/tenancy/practice-keys.js';
 import { insuranceNumberEnd } from '../account-profile/domain/profile.rules.js';
 
 /**
@@ -7,7 +7,7 @@ import { insuranceNumberEnd } from '../account-profile/domain/profile.rules.js';
  * and a search (W8): a second spelling of it would make numbers unsearchable.
  */
 export function insuranceNumberIndexOf(
-  keys: PracticeKeys,
+  keys: PracticeSealing,
   practiceId: string,
   number: string,
 ): Promise<string> {
@@ -21,7 +21,7 @@ function insuranceNumberContextOf(patientId: string): string {
 
 /** The number under this practice's key, bound to its patient's row, its end, and its index. */
 export async function sealedInsuranceNumber(
-  keys: PracticeKeys,
+  keys: PracticeSealing,
   practiceId: string,
   patientId: string,
   number: string,

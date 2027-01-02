@@ -96,4 +96,16 @@ describe('PracticeKeys', () => {
     expect(await keys.keyedHash(PRACTICE_A, 'ip-address', 'A123456789')).not.toBe(first);
     expect(first).not.toContain('A123456789');
   });
+
+  it('hashes as every version before: the stored indexes are compared with it', async () => {
+    const store = {
+      get: () => Promise.resolve(Buffer.alloc(32, 7).toString('base64url')),
+    } as unknown as SecretStore;
+    const env = { PRACTICE_SECRET_TTL_MS: 0, BLIND_INDEX_KEY_REF: 'hosted:fixed' } as Env;
+    const keys = new PracticeKeys({} as PlatformPrismaService, store, new FixedClock(NOW), env);
+    // Computed without this code: HKDF-SHA256 (RFC 5869), then HMAC-SHA256.
+    await expect(keys.keyedHash(PRACTICE_A, 'insurance-number', 'A123456789')).resolves.toBe(
+      'FSdzIsTEjRtJeAwlvRyTAc2cRL0vh7Kydu9WOgFuerA',
+    );
+  });
 });
