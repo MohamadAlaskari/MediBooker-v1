@@ -336,16 +336,13 @@ export class StaffInvitations {
     });
     if (account === null) throw new DomainException('NOT_FOUND');
     const address = invitationEmailOf(account.email);
-    const found = await this.practiceTx.tx.staffInvitation.findUnique({
-      where: { tokenHash },
-      select: INVITATION,
-    });
-    if (found === null || !(await this.acceptableBy(found, address))) {
-      throw new DomainException('NOT_FOUND');
-    }
+    const found = await this.behindLink(tokenHash, address);
     await this.requirePassword(account.email, actor.userId, password);
     const before = await this.placeOf(actor.userId);
     if (placementOf(found.kind, before, this.clock.now()) === 'REFUSE') {
+      // The link first, as under the lock below: a grant used twice at the same moment may have
+      // opened this very access while the password was checked, and then the link is used up.
+      await this.behindLink(tokenHash, address);
       throw new DomainException('ALREADY_A_MEMBER');
     }
     await this.passwordGiven(actor, {
@@ -534,6 +531,18 @@ export class StaffInvitations {
     });
     if (row === null) return null;
     return { ...row, expiresAt: row.expiresAt === null ? null : instantOf(row.expiresAt) };
+  }
+
+  /** The invitation a link opens for this address; every other link gets the same answer. */
+  private async behindLink(tokenHash: string, address: string): Promise<InvitationRow> {
+    const invitation = await this.practiceTx.tx.staffInvitation.findUnique({
+      where: { tokenHash },
+      select: INVITATION,
+    });
+    if (invitation === null || !(await this.acceptableBy(invitation, address))) {
+      throw new DomainException('NOT_FOUND');
+    }
+    return invitation;
   }
 
   /**

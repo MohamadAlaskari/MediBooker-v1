@@ -988,6 +988,26 @@ describe('StaffInvitations.accept', () => {
     }
   });
 
+  it('answers NOT_FOUND to the second use of a grant at the same moment, however late it is', async () => {
+    const grant = grantOf();
+    const second = setUp({ invitations: [grant] });
+    second.attempts.count.mockImplementationOnce(() => {
+      // While this request checks its password, the first one commits: the link is used, and the
+      // access it opened is there.
+      grant.acceptedAt = new Date('2026-11-29T10:00:00Z');
+      second.memberships.push(saraAs(RUNNING));
+      return Promise.resolve({
+        userId: SARA_ID,
+        passwordHash,
+        waiting: false,
+        knownDeviceId: undefined,
+      });
+    });
+    await expect(second.accept()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(second.platformDb.user.updateMany).not.toHaveBeenCalled();
+    expect(second.actions()).toEqual([]);
+  });
+
   it('answers NOT_FOUND when the invitation was sent again while the request waited', async () => {
     const { accept, practiceDb, actions } = setUp();
     // The first read sees the old token; under the lock the row has the new one.
