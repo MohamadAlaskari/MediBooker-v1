@@ -279,7 +279,7 @@ describe('AuditLog.search (W18, D18)', () => {
       patientId: null,
       startsAt: null,
     });
-    expect(read?.subject).toMatchObject({ kind: 'PATIENT', id: null, patientId: null });
+    expect(read?.subject).toMatchObject({ kind: 'OTHER', id: null, patientId: null });
     const [unknown, plain, deleted, gone] = page.items.slice(9);
     expect(unknown).toMatchObject({ category: null, actor: { kind: 'UNKNOWN' } });
     expect(unknown?.subject.kind).toBe('OTHER');

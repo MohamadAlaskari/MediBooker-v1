@@ -124,7 +124,7 @@ const MONAS_VISIT = subject('APPOINTMENT', {
 });
 
 const ENTRIES: readonly AuditEventDto[] = [
-  entry(1, '2026-11-08T06:55:00.000Z', MANAGER, 'AUDIT', 'audit.read', subject('PATIENT')),
+  entry(1, '2026-11-08T06:55:00.000Z', MANAGER, 'AUDIT', 'audit.read', subject('OTHER')),
   entry(
     2,
     '2026-11-08T06:41:00.000Z',

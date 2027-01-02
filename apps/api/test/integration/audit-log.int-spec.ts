@@ -299,6 +299,7 @@ describe('the audit log on real databases (M03 part 3, W18)', () => {
     expect(page.items[0]).toMatchObject({
       category: 'AUDIT',
       actor: { membershipId: await membershipOf(management) },
+      subject: { kind: 'PATIENT', id: sami, name: 'Synthetic Readings', patientId: sami },
     });
     expect(page.items[1]).toMatchObject({
       category: 'PATIENT',
@@ -329,6 +330,30 @@ describe('the audit log on real databases (M03 part 3, W18)', () => {
       'audit.read',
       'audit.read',
     ]);
+  });
+
+  it('says nothing about a patient when the whole log was read or exported', async () => {
+    const management = await member({ manages: true });
+    const own = { personId: await membershipOf(management) };
+    await search(management, {});
+    await as(request(server()).post(log('export')), management.token)
+      .send({})
+      .expect(200);
+    const nobody = { kind: 'OTHER', id: null, name: null, patientId: null, startsAt: null };
+    expect(
+      (await search(management, own)).items.map(({ action, subject }) => ({ action, subject })),
+    ).toEqual(
+      expect.arrayContaining([
+        { action: 'audit.export', subject: nobody },
+        { action: 'audit.read', subject: nobody },
+      ]),
+    );
+    const file = await as(request(server()).post(log('export')), management.token)
+      .send(own)
+      .expect(200);
+    expect((file.body as { items: unknown[] }).items).toContainEqual(
+      expect.objectContaining({ action: 'audit.read', subjectKind: 'OTHER', subjectId: null }),
+    );
   });
 
   it('writes whose log was looked at, when it is narrowed to one member (M03 part 3b, F10)', async () => {

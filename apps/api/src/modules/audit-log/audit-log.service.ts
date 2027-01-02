@@ -354,7 +354,9 @@ export class AuditLog {
   }
 
   private subjectOf({ action, subjectId: id }: LogRow, lookup: Lookup): AuditSubjectDto {
-    const kind = subjectKindOf(action);
+    // About no record of its own, such as a look at the whole log: its action says all there is.
+    const byAction = subjectKindOf(action);
+    const kind = id === null && byAction !== 'PRACTICE' ? 'OTHER' : byAction;
     const subject = (
       name: string | null = null,
       patientId: string | null = null,
